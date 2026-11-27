@@ -75,6 +75,10 @@ tasks:
     desc: "Run workspace bun:test suites"
     cmds: ["bun run test"]
 
+  test:db:
+    desc: "Run the database smoke tests (*.db.spec.ts) against PostgreSQL and MySQL containers; not part of test or check, needs a container engine"
+    cmds: ["bun run test:db"]
+
   test:node:
     desc: "Run the library and CLI smoke tests that execute dist/ under Node (the mise-pinned node)"
     cmds:
