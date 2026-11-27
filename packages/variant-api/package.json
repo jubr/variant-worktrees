@@ -68,5 +68,10 @@
     "variant-config": "workspace:*",
     "variant-log": "workspace:*",
     "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@testcontainers/mariadb": "^12.2.2",
+    "@testcontainers/postgresql": "^12.2.2",
+    "testcontainers": "^12.2.2"
   }
 }

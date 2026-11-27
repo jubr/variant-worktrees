@@ -50,7 +50,7 @@ export const selectEngine = (): void => {
 
 const IMAGES = {
   postgres: { variable: "VARIANT_DB_TEST_POSTGRES_IMAGE", image: "postgres:17-alpine" },
-  mysql: { variable: "VARIANT_DB_TEST_MYSQL_IMAGE", image: "mysql:8.4" },
+  mariadb: { variable: "VARIANT_DB_TEST_MARIADB_IMAGE", image: "mariadb:11" },
 } as const;
 
 /** The image of the smoke test server: small by default, replaceable by an environment variable. */

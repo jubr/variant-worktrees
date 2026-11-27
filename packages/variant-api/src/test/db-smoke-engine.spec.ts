@@ -76,11 +76,11 @@ describe("dockerContextEndpoint", () => {
 describe("smokeImage", () => {
   it("defaults to small images", () => {
     expect(smokeImage("postgres", {})).toBe("postgres:17-alpine");
-    expect(smokeImage("mysql", {})).toBe("mysql:8.4");
+    expect(smokeImage("mariadb", {})).toBe("mariadb:11");
   });
 
   it("takes the image from the environment", () => {
-    expect(smokeImage("mysql", { VARIANT_DB_TEST_MYSQL_IMAGE: "mariadb:11" })).toBe("mariadb:11");
+    expect(smokeImage("mariadb", { VARIANT_DB_TEST_MARIADB_IMAGE: "mariadb:lts" })).toBe("mariadb:lts");
     expect(smokeImage("postgres", { VARIANT_DB_TEST_POSTGRES_IMAGE: "postgres:16-alpine" })).toBe("postgres:16-alpine");
   });
 });
