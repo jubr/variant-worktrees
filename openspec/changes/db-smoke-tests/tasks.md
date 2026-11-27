@@ -1,0 +1,22 @@
+## 1. The third test class
+
+- [ ] 1.1 Red then green in `scripts/test-split.spec.ts`: a `*.db.spec.ts` file belongs to neither the fast nor the slow script, `variant-api`'s `test` script ignores `**/*.db.spec.ts`, its `test:db` script runs only those files, and the root `package.json` and `Taskfile.yaml` have `test:db`. Add the scripts and the Taskfile entry. Verify `bun test scripts` passes.
+- [ ] 1.2 Red then green in `packages/variant-api/src/test/containers.spec.ts`: the engine helper keeps an existing `DOCKER_HOST`, reads the endpoint of the Docker context when it is unset (with a stubbed `docker` on `PATH`, as `engine-stub.ts` does), sets the socket override for a non-default endpoint, and throws a message naming the engine when `docker` answers nothing. Implement `src/test/containers.ts` (engine selection, image variables). Verify the spec passes.
+- [ ] 1.3 Task-group commit (`test: ...`) with the code and tests of 1.1 and 1.2.
+
+## 2. PostgreSQL and MySQL smoke tests
+
+- [ ] 2.1 Add `testcontainers`, `@testcontainers/postgresql` and `@testcontainers/mysql` as dev dependencies of `variant-api` (`bun.lock` updated). Red then green in `packages/variant-api/src/db/postgres.db.spec.ts`: against `postgres:17-alpine` the adapter is reachable, `create("demo-a")` returns `v_demo_a` and the schema is listed, `matchingSchemas`, `createSchema` and `dropSchema` round-trip, a second `create` does not fail, `destroy` removes the schema, and a schema `vXdecoy` is not listed. Verify with `bun run test:db`.
+- [ ] 2.2 Red then green in `packages/variant-api/src/db/mysql.db.spec.ts`: against `mysql:8.4` with `database: proj__${schema}` the adapter is reachable, `create("demo-a")` returns `proj__v_demo_a`, `list` returns `v_demo_a`, `destroy` drops the database, and a decoy database `projXXv_decoy` is not listed. Verify with `bun run test:db`.
+- [ ] 2.3 Verify `task test` and `task check:all` run no `*.db.spec.ts` and start no container, and `rg test:db .github` finds nothing.
+- [ ] 2.4 Task-group commit (`test(variant-api): ...`) with the code and tests of 2.1 to 2.3.
+
+## 3. Documentation and gates
+
+- [ ] 3.1 `CONTRIBUTING.md`: the third test class (`*.db.spec.ts`, `bun run test:db` / `task test:db`, not in CI, needs a container engine, the image variables, run it when `src/db/` changes). Verify the text and `task check:all` pass.
+- [ ] 3.2 `openspec validate --all --strict --no-interactive` passes and `task check:full` passes.
+- [ ] 3.3 Task-group commit (`docs: ...`) with 3.1.
+
+## 4. Rebase before the push
+
+- [ ] 4.1 Late task, before `vw-spec-pipeline` pushes: once `feat/db-config-and-docs` is merged, `git fetch origin`, working tree clean, `git rebase --onto origin/main feat/db-config-and-docs` (the `--onto` form also works after a squash merge of the base), resolve conflicts, then `task format:write` and `task check:full` again. Push only after it is green, with `--force-with-lease`. Show `git log --oneline origin/main..HEAD` in chat: only this change's commits remain.
