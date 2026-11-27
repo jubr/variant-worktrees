@@ -1,13 +1,13 @@
 ## 1. The third test class
 
 - [ ] 1.1 Red then green in `scripts/test-split.spec.ts`: a `*.db.spec.ts` file belongs to neither the fast nor the slow script, `variant-api`'s `test` script ignores `**/*.db.spec.ts`, its `test:db` script runs only those files, and the root `package.json` and `Taskfile.yaml` have `test:db`. Add the scripts and the Taskfile entry. Verify `bun test scripts` passes.
-- [ ] 1.2 Red then green in `packages/variant-api/src/test/containers.spec.ts`: the engine helper keeps an existing `DOCKER_HOST`, reads the endpoint of the Docker context when it is unset (with a stubbed `docker` on `PATH`, as `engine-stub.ts` does), sets the socket override for a non-default endpoint, and throws a message naming the engine when `docker` answers nothing. Implement `src/test/containers.ts` (engine selection, image variables). Verify the spec passes.
+- [ ] 1.2 Red then green in `packages/variant-api/src/test/db-smoke-engine.spec.ts`: the engine helper keeps an existing `DOCKER_HOST`, reads the endpoint of the Docker context when it is unset (with a stubbed `docker` on `PATH`, as `engine-stub.ts` does), sets the socket override for a non-default endpoint, and throws a message naming the engine when `docker` answers nothing. Implement `src/test/db-smoke.ts` (engine selection, image variables). Verify the spec passes.
 - [ ] 1.3 Task-group commit (`test: ...`) with the code and tests of 1.1 and 1.2.
 
-## 2. PostgreSQL and MySQL smoke tests
+## 2. PostgreSQL and MariaDB smoke tests
 
-- [ ] 2.1 Add `testcontainers`, `@testcontainers/postgresql` and `@testcontainers/mysql` as dev dependencies of `variant-api` (`bun.lock` updated). Red then green in `packages/variant-api/src/db/postgres.db.spec.ts`: against `postgres:17-alpine` the adapter is reachable, `create("demo-a")` returns `v_demo_a` and the schema is listed, `matchingSchemas`, `createSchema` and `dropSchema` round-trip, a second `create` does not fail, `destroy` removes the schema, and a schema `vXdecoy` is not listed. Verify with `bun run test:db`.
-- [ ] 2.2 Red then green in `packages/variant-api/src/db/mysql.db.spec.ts`: against `mysql:8.4` with `database: proj__${schema}` the adapter is reachable, `create("demo-a")` returns `proj__v_demo_a`, `list` returns `v_demo_a`, `destroy` drops the database, and a decoy database `projXXv_decoy` is not listed. Verify with `bun run test:db`.
+- [ ] 2.1 Add `testcontainers`, `@testcontainers/postgresql` and `@testcontainers/mariadb` as dev dependencies of `variant-api` (`bun.lock` updated). Red then green in `packages/variant-api/src/db/postgres.db.spec.ts`: against `postgres:17-alpine` the adapter is reachable, `create("demo-a")` returns `v_demo_a` and the schema is listed, `matchingSchemas`, `createSchema` and `dropSchema` round-trip, a second `create` does not fail, `destroy` removes the schema, and a schema `vXdecoy` is not listed. Verify with `bun run test:db`.
+- [ ] 2.2 Red then green in `packages/variant-api/src/db/mysql.db.spec.ts`: against `mariadb:11` with `database: proj__${schema}` the adapter is reachable, `create("demo-a")` returns `proj__v_demo_a`, `list` returns `v_demo_a`, `destroy` drops the database, and a decoy database `projXXv_decoy` is not listed. Verify with `bun run test:db`.
 - [ ] 2.3 Verify `task test` and `task check:all` run no `*.db.spec.ts` and start no container, and `rg test:db .github` finds nothing.
 - [ ] 2.4 Task-group commit (`test(variant-api): ...`) with the code and tests of 2.1 to 2.3.
 
