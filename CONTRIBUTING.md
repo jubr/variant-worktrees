@@ -97,6 +97,16 @@ A package may split its slowest test files into a second step, `packages/<name>:
 (`--path-ignore-patterns`); `scripts/test-split.spec.ts` fails when the two lists disagree or name a missing file. To move a file,
 edit both scripts, and give the package the `test-slow` step in its `hk.pkl` when it has none (copy the one of `variant-api`).
 `task test` runs `test` and then `test:slow`.
+
+A third class, the **database smoke tests**, are the files named `*.db.spec.ts` (today `variant-api/src/db/postgres.db.spec.ts` and
+`mysql.db.spec.ts`). They start a throwaway PostgreSQL (`postgres:17-alpine`) and MariaDB (`mariadb:11`, served by the `mysql` adapter type)
+in a container with [testcontainers](https://node.testcontainers.org/) and drive the real adapters through create, list and destroy.
+`bun run test:db` (or `task test:db`) runs them; `test`, `test:slow`, every `hk` profile and CI never do, so they need a container
+engine only when you ask. Run them when a change touches `src/db/`. The engine is read from `DOCKER_HOST`, else from the current Docker
+context (Docker Desktop, Colima, Podman); without one the run fails naming it. `VARIANT_DB_TEST_POSTGRES_IMAGE` and
+`VARIANT_DB_TEST_MARIADB_IMAGE` replace the images (for example `VARIANT_DB_TEST_MARIADB_IMAGE=mysql:8.4` runs the MySQL file against real
+MySQL). Containers are removed when the run ends, also after a failure or a kill. A package script `test:db` is `bun test .db.spec.ts`;
+`scripts/test-split.spec.ts` fails when a `test` script does not ignore those files.
 A new package needs its own `hk.pkl` (copy the one-liner); `scripts/hk-config.spec.ts` fails without it.
 A package-specific step goes into that package's `hk.pkl` below the `amends` line, in the hook that should run it.
 
@@ -130,6 +140,7 @@ task lint              # biome check packages/
 task format:write      # biome check --write packages/
 task build             # bun run build (libraries, variant-ui, then the extensions)
 task test              # bun run test
+task test:db           # bun run test:db: the *.db.spec.ts smoke tests, in containers (not part of test or check)
 task docs:dev          # vitepress dev
 task commitlint        # mise-pinned commitlint on origin/main..HEAD
 ```
