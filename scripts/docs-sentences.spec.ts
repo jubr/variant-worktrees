@@ -2,10 +2,9 @@
  * Specification: openspec/specs/docs/site/spec.md
  */
 import { describe, expect, test } from "bun:test";
-import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { sentenceLines } from "./docs-sentences.ts";
+import { docsMarkdown, sentenceLines } from "./docs-sentences.ts";
 
 const root = join(import.meta.dir, "..");
 
@@ -82,13 +81,17 @@ describe("sentenceLines", () => {
   });
 });
 
-describe("docs prose", () => {
-  test("every Markdown file under docs/ puts sentences on lines as the rule says", () => {
-    const listed = spawnSync("git", ["ls-files", "docs"], { cwd: root, encoding: "utf8" });
-    const files = listed.stdout
-      .split("\n")
-      .filter((file) => file.endsWith(".md") && existsSync(join(root, file)));
-    expect(files.length).toBeGreaterThan(10);
+describe("prose files", () => {
+  test("docsMarkdown lists the docs pages, CONTRIBUTING.md and AGENTS.md", () => {
+    const files = docsMarkdown();
+    expect(files.filter((file) => file.startsWith("docs/")).length).toBeGreaterThan(10);
+    expect(files).toContain("CONTRIBUTING.md");
+    expect(files).toContain("AGENTS.md");
+    expect(files).not.toContain("README.md");
+  });
+
+  test("every listed Markdown file puts sentences on lines as the rule says", () => {
+    const files = docsMarkdown();
     const offenders = files.filter((file) => {
       const text = readFileSync(join(root, file), "utf8");
       return sentenceLines(text) !== text;

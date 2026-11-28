@@ -143,9 +143,12 @@ export const sentenceLines = (markdown: string): string => {
 
 const root = join(import.meta.dir, "..");
 
-/** The tracked Markdown files under docs/. */
+/** The contributor files at the repository root that follow the same rule. */
+const ROOT_FILES = ["CONTRIBUTING.md", "AGENTS.md"];
+
+/** The tracked Markdown files under docs/, then the contributor files. */
 export const docsMarkdown = (): string[] => {
-  const listed = spawnSync("git", ["ls-files", "docs"], { cwd: root, encoding: "utf8" });
+  const listed = spawnSync("git", ["ls-files", "docs", ...ROOT_FILES], { cwd: root, encoding: "utf8" });
   return listed.stdout
     .split("\n")
     .filter((file) => file.endsWith(".md") && existsSync(join(root, file)));
