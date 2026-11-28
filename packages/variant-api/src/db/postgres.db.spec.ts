@@ -4,7 +4,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from "@testcontainers/postgresql";
-import { selectEngine, smokeImage } from "../test/db-smoke.js";
+import { selectEngine, smokeImage, withSmokeProject } from "../test/db-smoke.js";
 import { PostgresAdapter } from "./postgres.js";
 
 describe("PostgresAdapter against a server", () => {
@@ -82,5 +82,42 @@ describe("PostgresAdapter against a server", () => {
       await adapter.destroy("demo-c");
       await adapter.dropSchema("vXdecoy");
     }
+  });
+
+  describe("db.multi", () => {
+    const projectYaml = (tenants: string): string =>
+      [
+        "db:",
+        "  type: postgres",
+        `  host: ${server.getHost()}`,
+        `  port: ${server.getPort()}`,
+        `  user: ${server.getUsername()}`,
+        `  password: ${server.getPassword()}`,
+        `  database: ${server.getDatabase()}`,
+        "  multi:",
+        `    tenants: ${tenants}`,
+        "variant: {}",
+        "",
+      ].join("\n");
+
+    it("provisions one schema per tenant and deprovision drops them with the leftovers of the prefix", () =>
+      withSmokeProject(projectYaml("east,west"), async ({ client }) => {
+        await adapter.createSchema("v_other-east");
+        const variants = client();
+        try {
+          await variants.provision("demo");
+          expect((await adapter.matchingSchemas("v_demo-")).sort()).toEqual(["v_demo-east", "v_demo-west"]);
+
+          await variants.provision("demo");
+          expect((await adapter.matchingSchemas("v_demo-")).sort()).toEqual(["v_demo-east", "v_demo-west"]);
+
+          await adapter.createSchema("v_demo-old");
+          await variants.deprovision("demo");
+          expect(await adapter.matchingSchemas("v_demo-")).toEqual([]);
+          expect(await adapter.matchingSchemas("v_other-")).toEqual(["v_other-east"]);
+        } finally {
+          await adapter.dropSchema("v_other-east");
+        }
+      }));
   });
 });

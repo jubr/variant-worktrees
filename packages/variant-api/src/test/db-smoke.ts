@@ -1,4 +1,9 @@
 import { spawnSync } from "node:child_process";
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { loadConfig } from "variant-config";
+import { createVariantClient } from "../variant-client.js";
 
 /**
  * Helpers of the database smoke tests (`*.db.spec.ts`, `bun run test:db`).
@@ -56,3 +61,30 @@ const IMAGES = {
 /** The image of the smoke test server: small by default, replaceable by an environment variable. */
 export const smokeImage = (type: keyof typeof IMAGES, env: NodeJS.ProcessEnv = process.env): string =>
   env[IMAGES[type].variable] || IMAGES[type].image;
+
+export interface SmokeProject {
+  /** The temporary project directory that holds `variants.yaml`. */
+  directory: string;
+  /** Loads the configuration and creates the client; throws when the configuration is refused. */
+  client: () => ReturnType<typeof createVariantClient>;
+}
+
+/** A temporary project with this `variants.yaml`, with no worktrees and no ambient environment. Removed when `run` ends. */
+export const withSmokeProject = async <T>(yaml: string, run: (project: SmokeProject) => Promise<T>): Promise<T> => {
+  const directory = realpathSync(mkdtempSync(join(tmpdir(), "variant-db-smoke-")));
+  try {
+    writeFileSync(join(directory, "variants.yaml"), yaml);
+    return await run({
+      directory,
+      client: () =>
+        createVariantClient({
+          config: loadConfig({ cwd: directory, env: {}, environment: () => ({}) }),
+          cwd: directory,
+          stateDir: join(directory, ".cache", "variants"),
+          worktree: false,
+        }),
+    });
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+};

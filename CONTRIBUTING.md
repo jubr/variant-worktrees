@@ -86,17 +86,18 @@ A package may split its slowest test files into a second step, `packages/<name>:
 The files are named in the `test:slow` script and ignored in the `test` script (`--path-ignore-patterns`); `scripts/test-split.spec.ts` fails when the two lists disagree or name a missing file.
 To move a file, edit both scripts, and give the package the `test-slow` step in its `hk.pkl` when it has none (copy the one of `variant-api`).
 `task test` runs `test` and then `test:slow`.
+A new package needs its own `hk.pkl` (copy the one-liner); `scripts/hk-config.spec.ts` fails without it.
+A package-specific step goes into that package's `hk.pkl` below the `amends` line, in the hook that should run it.
 
-A third class, the **database smoke tests**, are the files named `*.db.spec.ts` (today `variant-api/src/db/postgres.db.spec.ts` and `mysql.db.spec.ts`).
-They start a throwaway PostgreSQL (`postgres:17-alpine`) and MariaDB (`mariadb:11`, served by the `mysql` adapter type) in a container with [testcontainers](https://node.testcontainers.org/) and drive the real adapters through create, list and destroy.
-`bun run test:db` (or `task test:db`) runs them; `test`, `test:slow`, every `hk` profile and CI never do, so they need a container engine only when you ask.
+A third class, the **database smoke tests**, are the files named `*.db.spec.ts` (today `postgres.db.spec.ts`, `mysql.db.spec.ts` and `sqlite.db.spec.ts` in `variant-api/src/db/`).
+They start a throwaway PostgreSQL (`postgres:17-alpine`) and MariaDB (`mariadb:11`, served by the `mysql` adapter type) in a container with [testcontainers](https://node.testcontainers.org/), use real files for SQLite, and drive the real adapters through create, list and destroy.
+They also cover `db.multi` through the library client: PostgreSQL provisions and drops one schema per tenant, MariaDB and SQLite refuse it.
+`bun run test:db` (or `task test:db`) runs them; `test`, `test:slow`, every `hk` profile and CI never do, so they need a container engine only when you ask (SQLite needs none).
 Run them when a change touches `src/db/`.
 The engine is read from `DOCKER_HOST`, else from the current Docker context (Docker Desktop, Colima, Podman); without one the run fails naming it.
 `VARIANT_DB_TEST_POSTGRES_IMAGE` and `VARIANT_DB_TEST_MARIADB_IMAGE` replace the images (for example `VARIANT_DB_TEST_MARIADB_IMAGE=mysql:8.4` runs the MySQL file against real MySQL).
 Containers are removed when the run ends, also after a failure or a kill.
 A package script `test:db` is `bun test .db.spec.ts`; `scripts/test-split.spec.ts` fails when a `test` script does not ignore those files.
-A new package needs its own `hk.pkl` (copy the one-liner); `scripts/hk-config.spec.ts` fails without it.
-A package-specific step goes into that package's `hk.pkl` below the `amends` line, in the hook that should run it.
 
 Profiles: no profile runs only Biome; `ci` adds the package tests, `build`, `test:scripts`, `commitlint` and `lint:workflows`; `full` adds `docs:build`.
 `pre-commit` and `fix` run only Biome.

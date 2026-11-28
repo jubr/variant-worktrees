@@ -5,7 +5,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { MariaDbContainer, type StartedMariaDbContainer } from "@testcontainers/mariadb";
 import { createPool, type Pool } from "mysql2/promise";
-import { selectEngine, smokeImage } from "../test/db-smoke.js";
+import { selectEngine, smokeImage, withSmokeProject } from "../test/db-smoke.js";
 import { MysqlAdapter } from "./mysql.js";
 
 describe("MysqlAdapter against a MariaDB server", () => {
@@ -75,4 +75,24 @@ describe("MysqlAdapter against a MariaDB server", () => {
       await admin.query("DROP DATABASE `projXXv_decoy`");
     }
   });
+
+  it("refuses db.multi, which needs PostgreSQL, although the server answers", () =>
+    withSmokeProject(
+      [
+        "db:",
+        "  type: mysql",
+        `  host: ${server.getHost()}`,
+        `  port: ${server.getPort()}`,
+        "  user: root",
+        `  password: ${server.getRootPassword()}`,
+        "  multi:",
+        "    tenants: east,west",
+        "variant: {}",
+        "",
+      ].join("\n"),
+      async ({ client }) => {
+        await adapter.assertReachable();
+        expect(() => client()).toThrow(/db\.multi needs PostgreSQL, not mysql/);
+      },
+    ));
 });
