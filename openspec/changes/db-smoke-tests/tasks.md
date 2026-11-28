@@ -17,6 +17,11 @@
 - [ ] 3.2 `openspec validate --all --strict --no-interactive` passes and `task check:full` passes.
 - [ ] 3.3 Task-group commit (`docs: ...`) with 3.1.
 
-## 4. Rebase before the push
+## 4. The sentence rule covers CONTRIBUTING.md and AGENTS.md
 
-- [ ] 4.1 Late task, before `vw-spec-pipeline` pushes: once `feat/db-config-and-docs` is merged, `git fetch origin`, working tree clean, `git rebase --onto origin/main feat/db-config-and-docs` (the `--onto` form also works after a squash merge of the base), resolve conflicts, then `task format:write` and `task check:full` again. Push only after it is green, with `--force-with-lease`. Show `git log --oneline origin/main..HEAD` in chat: only this change's commits remain.
+- [ ] 4.1 Red then green in `scripts/docs-sentences.spec.ts`: `docsMarkdown()` lists the tracked `docs/**/*.md` plus `CONTRIBUTING.md` and `AGENTS.md`, and the repository test applies the rule to every listed file. Extend `docsMarkdown` in `scripts/docs-sentences.ts` and name the files in the `docs:sentences` description of `Taskfile.yaml`. Verify the focused spec fails for the two files, then run `task docs:sentences` and review the diff (lists, tables, fences and headings unchanged, no sentence split inside code or a link). Verify `bun test scripts` passes.
+- [ ] 4.2 Task-group commit (`docs: ...`) with the script, spec, Taskfile and the rewritten `CONTRIBUTING.md` and `AGENTS.md` of 4.1. Verify `task check:full` and `openspec validate --all --strict --no-interactive` pass.
+
+## 5. Rebase before the push
+
+- [ ] 5.1 Late task, before `vw-spec-pipeline` pushes: once `feat/db-config-and-docs` is merged, `git fetch origin`, working tree clean, `git rebase --onto origin/main feat/db-config-and-docs` (the `--onto` form also works after a squash merge of the base), resolve conflicts, then `task format:write` and `task check:full` again. Push only after it is green, with `--force-with-lease`. Show `git log --oneline origin/main..HEAD` in chat: only this change's commits remain.

@@ -25,6 +25,8 @@
 6. **The MySQL-family server is MariaDB (`mariadb:11`), as asked.** It boots in 5 s against about 10 s for MySQL 8.4, and the `mysql` adapter type already covers MariaDB (`mysql://` in the record). Neither project has an alpine image. `VARIANT_DB_TEST_MARIADB_IMAGE=mysql:8.4` runs the same file against real MySQL, which is the check before a release that touches `db/mysql.ts`.
 7. **Last task: rebase on a clean `main`.** This branch starts at `feat/db-config-and-docs`, whose pull request lands in `main` first. Before the push for the pull request: `git fetch origin`, a clean tree, `git rebase --onto origin/main <old base>` (the `--onto` form survives a squash merge of the base), resolve, `task check:full`, then push with `--force-with-lease`.
 
+8. **The sentence rule also covers `CONTRIBUTING.md` and `AGENTS.md`.** `scripts/docs-sentences.ts` lists the files through one function (`docsMarkdown`, tracked `docs/**/*.md`); it gains the two root files, so the rewrite script and the repository test use the same list. The rule itself does not change. Both files are rewritten once with `task docs:sentences`, and the diff is reviewed: the rule leaves lists, tables, fences and headings alone. Alternative: a second list only in the test. Rejected: the script and the test would disagree. `README.md` stays out (it has its own link rule and badges).
+
 ## Risks / Trade-offs
 
 - [A new dev dependency tree (`dockerode`, `ssh2`) in `variant-api`] -> dev only, not in `files` or `dependencies`; the bundle `--external` list is untouched.
