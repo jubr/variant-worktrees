@@ -22,6 +22,14 @@
 - [ ] 4.1 Red then green in `scripts/docs-sentences.spec.ts`: `docsMarkdown()` lists the tracked `docs/**/*.md` plus `CONTRIBUTING.md` and `AGENTS.md`, and the repository test applies the rule to every listed file. Extend `docsMarkdown` in `scripts/docs-sentences.ts` and name the files in the `docs:sentences` description of `Taskfile.yaml`. Verify the focused spec fails for the two files, then run `task docs:sentences` and review the diff (lists, tables, fences and headings unchanged, no sentence split inside code or a link). Verify `bun test scripts` passes.
 - [ ] 4.2 Task-group commit (`docs: ...`) with the script, spec, Taskfile and the rewritten `CONTRIBUTING.md` and `AGENTS.md` of 4.1. Verify `task check:full` and `openspec validate --all --strict --no-interactive` pass.
 
-## 5. Rebase before the push
+## 5. SQLite and db.multi smoke tests
 
-- [ ] 5.1 Late task, before `vw-spec-pipeline` pushes: once `feat/db-config-and-docs` is merged, `git fetch origin`, working tree clean, `git rebase --onto origin/main feat/db-config-and-docs` (the `--onto` form also works after a squash merge of the base), resolve conflicts, then `task format:write` and `task check:full` again. Push only after it is green, with `--force-with-lease`. Show `git log --oneline origin/main..HEAD` in chat: only this change's commits remain.
+- [ ] 5.1 Red then green in `packages/variant-api/src/db/sqlite.db.spec.ts`: under a temporary directory `create("demo-a")` returns a file that exists and that the runtime's driver opens and queries, `list` holds `demo-a`, `destroy` removes the file (a second `destroy` returns `false`), and an absolute `db.database` without `${slug}` gives `demo-a` its sibling file. Verify with `bun run test:db`.
+- [ ] 5.2 Red then green in `packages/variant-api/src/db/postgres.db.spec.ts` with the helper `withSmokeClient` (`src/test/db-smoke.ts`): a client for `db.multi.tenants: east,west` provisions `demo` into the schemas `v_demo-east` and `v_demo-west`, a second provision changes nothing, `deprovision` drops them and a leftover `v_demo-old` of an earlier tenant list, and a schema `v_other-east` stays. Verify with `bun run test:db`.
+- [ ] 5.3 Red then green: `db.multi` is refused naming the type, in `mysql.db.spec.ts` (server reachable) and `sqlite.db.spec.ts`. Verify with `bun run test:db`; `task test` and `task check:all` still run no `*.db.spec.ts`.
+- [ ] 5.4 `CONTRIBUTING.md` names the SQLite and `db.multi` coverage (sentence rule applies). Verify `task check:full` and `openspec validate --all --strict --no-interactive` pass.
+- [ ] 5.5 Task-group commit (`test(variant-api): ...`) with the code, tests and docs of 5.1 to 5.4.
+
+## 6. Rebase before the push
+
+- [ ] 6.1 Late task, before `vw-spec-pipeline` pushes: once `feat/db-config-and-docs` is merged, `git fetch origin`, working tree clean, `git rebase --onto origin/main feat/db-config-and-docs` (the `--onto` form also works after a squash merge of the base), resolve conflicts, then `task format:write` and `task check:full` again. Push only after it is green, with `--force-with-lease`. Show `git log --oneline origin/main..HEAD` in chat: only this change's commits remain.

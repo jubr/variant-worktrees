@@ -13,7 +13,7 @@
 - Containers never outlive the run.
 
 **Non-Goals:**
-- SQLite (no server), CLI or watch runs against containers, a CI job, a wire-protocol mock.
+- CLI or watch runs against containers, a CI job, a wire-protocol mock.
 
 ## Decisions
 
@@ -26,6 +26,8 @@
 7. **Last task: rebase on a clean `main`.** This branch starts at `feat/db-config-and-docs`, whose pull request lands in `main` first. Before the push for the pull request: `git fetch origin`, a clean tree, `git rebase --onto origin/main <old base>` (the `--onto` form survives a squash merge of the base), resolve, `task check:full`, then push with `--force-with-lease`.
 
 8. **The sentence rule also covers `CONTRIBUTING.md` and `AGENTS.md`.** `scripts/docs-sentences.ts` lists the files through one function (`docsMarkdown`, tracked `docs/**/*.md`); it gains the two root files, so the rewrite script and the repository test use the same list. The rule itself does not change. Both files are rewritten once with `task docs:sentences`, and the diff is reviewed: the rule leaves lists, tables, fences and headings alone. Alternative: a second list only in the test. Rejected: the script and the test would disagree. `README.md` stays out (it has its own link rule and badges).
+
+9. **SQLite gets a smoke file without a container, and `db.multi` is tested per type through the client.** SQLite is a file: `sqlite.db.spec.ts` creates the variants below a temporary directory and opens each file with the driver of the running runtime (`bun:sqlite` under `bun test`), which the unit spec of the adapter does not do. It sits in the third class for symmetry and because it exercises the real driver, even though it needs no engine. `db.multi` is a configuration of the client, not of an adapter: PostgreSQL provisions and deprovisions one schema per tenant (`createVariantClient` with `worktree: false` and a `variants.yaml` pointing at the container), so the real `LIKE` of `deprovision` finds the schemas of an earlier tenant list; MariaDB and SQLite are refused at client creation (`db.multi needs PostgreSQL, not <type>`). The refusal tests live in the MariaDB and SQLite files, with the server reachable in the MariaDB one, to show the refusal is the type and not the connection. A shared helper `withSmokeClient` in `src/test/db-smoke.ts` writes the temporary project.
 
 ## Risks / Trade-offs
 
