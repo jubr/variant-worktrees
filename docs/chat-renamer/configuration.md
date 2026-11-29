@@ -63,7 +63,8 @@ Seconds to keep the machine awake after this host's last turn (default `180`).
 
 `chatsActive` (default) runs one `caffeinate` process while a chat in this window is taking a turn or generating, including tool work of that turn.
 Awake follows this window's turn events and also polls the first 20 last-focused composers every 5 seconds.
-A chat in another workspace does not count. An open, selected, or idle chat does not count. Neither does a row Cursor left behind after a turn (a leftover chat-generation marker alone, or an unfinished-run time older than 30 minutes).
+A chat in another workspace does not count. An open, selected, or idle chat does not count.
+Neither does a row Cursor left behind after a turn (a leftover chat-generation marker alone, or an unfinished-run time older than 30 minutes).
 `never` does not start it. The startup line names `agentHost+poll` or `poll`.
 
 ### `chatRenamer.hookScope`
