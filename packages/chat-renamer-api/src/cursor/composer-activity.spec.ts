@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
 import {
+  composerActiveIds,
   composerDataActivitySql,
   composerIdsFromHeaders,
   composerIsActive,
@@ -113,6 +114,25 @@ describe("composerRowsActive", () => {
   it("is idle for empty output", () => {
     expect(composerRowsActive("")).toBe(false);
     expect(composerRowsActive("[]")).toBe(false);
+  });
+});
+
+describe("composerActiveIds", () => {
+  it("names the rows that still describe a turn, in row order", () => {
+    const json = JSON.stringify([
+      { id: "done", status: "completed", continuation: 0, bubbles: 0, hasChatGen: 1, unfinished: null },
+      { id: "live-1", status: "generating", continuation: 0, bubbles: 1 },
+      { id: "stale", status: "aborted", continuation: 0, bubbles: 0, unfinished: NOW - 90 * MINUTE },
+      { id: "tool", status: "aborted", continuation: 0, bubbles: 0, unfinished: NOW - MINUTE },
+    ]);
+
+    expect(composerActiveIds(json, NOW)).toEqual(["live-1", "tool"]);
+  });
+
+  it("is empty for empty, invalid, or id-less output", () => {
+    expect(composerActiveIds("", NOW)).toEqual([]);
+    expect(composerActiveIds("{", NOW)).toEqual([]);
+    expect(composerActiveIds(JSON.stringify([{ status: "generating" }]), NOW)).toEqual([]);
   });
 });
 

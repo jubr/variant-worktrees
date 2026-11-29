@@ -1,3 +1,4 @@
+import { Database } from "bun:sqlite";
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import * as fs from "node:fs";
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
@@ -1642,6 +1643,121 @@ describe("trigger", () => {
         for (const disposable of ctx.subscriptions) {
           disposable.dispose();
         }
+      }
+    });
+
+    it("traces a poll that turns active with the composer id, once", async () => {
+      const captured = captureLog();
+      const children: Child[] = [];
+      const ctx = context("jubr.variant-worktrees");
+      configure({ renameExistingDays: 0, "awake.when": "chatsActive" });
+
+      await registerChatRenamer(ctx, {
+        commandPrefix: "variant",
+        configSection: "variant",
+        log: captured.log,
+        readAwakeActivity: async () => ["abc-1"],
+        awakeSpawn: fakeSpawn(children),
+        caffeinateAvailable: () => true,
+        parentPid: 5151,
+      }).ready;
+
+      const lines = captured.entries.filter((entry) => entry.message.startsWith("[awake] activity"));
+      expect(lines).toHaveLength(1);
+      expect(lines[0]?.level).toBe("trace");
+      expect(lines[0]?.message).toContain("abc-1");
+      expect(lines[0]?.message).toContain("poll");
+      expect(children).toHaveLength(1);
+
+      for (const disposable of ctx.subscriptions) {
+        disposable.dispose();
+      }
+    });
+
+    it("starts the idle delay after the last turn ends when the focused row is stale", async () => {
+      const root = mkdtempSync(join(tmpdir(), "awake-stale-"));
+      const staleRunAt = Date.now() - 24 * 60 * 60 * 1000;
+      const globalStorage = join(root, "User", "globalStorage");
+      const workspaceStorage = join(root, "User", "workspaceStorage", "ws-1");
+      fs.mkdirSync(globalStorage, { recursive: true });
+      fs.mkdirSync(workspaceStorage, { recursive: true });
+      const globalDb = new Database(join(globalStorage, "state.vscdb"));
+      globalDb.run("create table cursorDiskKV (key text primary key, value text)");
+      globalDb.run("insert into cursorDiskKV (key, value) values (?, ?)", [
+        "composerData:stale-chat",
+        JSON.stringify({ status: "aborted", unfinishedRunAt: staleRunAt, chatGenerationUUID: "old-run" }),
+      ]);
+      globalDb.run("insert into cursorDiskKV (key, value) values (?, ?)", [
+        "composerData:done-chat",
+        JSON.stringify({ status: "completed", chatGenerationUUID: "old-run", generatingBubbleIds: [] }),
+      ]);
+      globalDb.close();
+      const workspaceDb = new Database(join(workspaceStorage, "state.vscdb"));
+      workspaceDb.run("create table ItemTable (key text primary key, value text)");
+      workspaceDb.run("insert into ItemTable (key, value) values (?, ?)", [
+        "composer.composerData",
+        JSON.stringify({ lastFocusedComposerIds: ["stale-chat", "done-chat"] }),
+      ]);
+      workspaceDb.close();
+
+      const children: Child[] = [];
+      const delays: number[] = [];
+      const graceRuns: Array<() => void> = [];
+      let emitStart: (event: { sessionId: string; turnId: string }) => void = () => {};
+      let emitEnd: (event: { sessionId: string; turnId: string }) => void = () => {};
+      vscodeMock.cursor.createAgentHostTurnWatcher = () => ({
+        onDidStartTurn: (listener) => {
+          emitStart = listener;
+          return { dispose: () => {} };
+        },
+        onDidEndTurn: (listener) => {
+          emitEnd = listener;
+          return { dispose: () => {} };
+        },
+        dispose: () => {},
+      });
+      const originalTimeout = globalThis.setTimeout;
+      const timeout = spyOn(globalThis, "setTimeout");
+      timeout.mockImplementation(((handler: TimerHandler, ms?: number, ...args: unknown[]) => {
+        delays.push(ms ?? 0);
+        if (ms === 180_000) {
+          graceRuns.push(handler as () => void);
+        }
+        return originalTimeout(handler, ms, ...(args as []));
+      }) as typeof setTimeout);
+      configure({ renameExistingDays: 0, "awake.when": "chatsActive" });
+      const ctx = context("jubr.variant-worktrees");
+      Object.assign(ctx, {
+        globalStorageUri: { fsPath: join(globalStorage, "jubr.variant-worktrees") },
+        storageUri: { fsPath: join(workspaceStorage, "jubr.variant-worktrees") },
+      });
+
+      try {
+        await registerChatRenamer(ctx, {
+          commandPrefix: "variant",
+          configSection: "variant",
+          log: quiet,
+          awakeSpawn: fakeSpawn(children),
+          caffeinateAvailable: () => true,
+          parentPid: 5151,
+          now: () => 1_000_000,
+        }).ready;
+
+        emitStart({ sessionId: "sess-1", turnId: "turn-1" });
+        expect(children.map((child) => child.args)).toEqual([["/usr/bin/caffeinate", "-disu", "-w", "5151"]]);
+
+        emitEnd({ sessionId: "sess-1", turnId: "turn-1" });
+        expect(delays).toContain(180_000);
+
+        graceRuns[0]?.();
+        expect(children[0]?.killed).toContain("SIGTERM");
+      } finally {
+        timeout.mockRestore();
+        vscodeMock.cursor.createAgentHostTurnWatcher = undefined;
+        for (const disposable of ctx.subscriptions) {
+          disposable.dispose();
+        }
+        fs.rmSync(root, { recursive: true, force: true });
       }
     });
   });

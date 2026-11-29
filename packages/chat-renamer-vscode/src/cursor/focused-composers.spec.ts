@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { readFocusedComposersActive, readLastFocusedComposerIds } from "./focused-composers";
+import { readFocusedActiveComposerIds, readLastFocusedComposerIds } from "./focused-composers";
 
 const dirs: string[] = [];
 
@@ -66,7 +66,7 @@ describe("readLastFocusedComposerIds", () => {
   });
 });
 
-describe("readFocusedComposersActive", () => {
+describe("readFocusedActiveComposerIds", () => {
   it("counts an unfinished focused row that pane order would miss, and ignores a generating row outside the list", async () => {
     const focused = workspaceDb(JSON.stringify({ lastFocusedComposerIds: ["tool-chat"] }));
     const global = globalDb([
@@ -74,7 +74,7 @@ describe("readFocusedComposersActive", () => {
       { id: "pane-chat", body: { status: "generating", generatingBubbleIds: [] } },
     ]);
 
-    expect(await readFocusedComposersActive(global, focused, NOW)).toBe(true);
+    expect(await readFocusedActiveComposerIds(global, focused, NOW)).toEqual(["tool-chat"]);
 
     const idleFocus = workspaceDb(JSON.stringify({ lastFocusedComposerIds: ["idle-chat"] }));
     const outside = globalDb([
@@ -82,7 +82,7 @@ describe("readFocusedComposersActive", () => {
       { id: "pane-chat", body: { status: "generating", generatingBubbleIds: [] } },
     ]);
 
-    expect(await readFocusedComposersActive(outside, idleFocus, NOW)).toBe(false);
+    expect(await readFocusedActiveComposerIds(outside, idleFocus, NOW)).toEqual([]);
   });
 
   it("ignores focused rows that Cursor left behind after a turn", async () => {
@@ -92,6 +92,6 @@ describe("readFocusedComposersActive", () => {
       { id: "stale-chat", body: { status: "aborted", unfinishedRunAt: NOW - 1_000 * MINUTE, generatingBubbleIds: [] } },
     ]);
 
-    expect(await readFocusedComposersActive(global, focused, NOW)).toBe(false);
+    expect(await readFocusedActiveComposerIds(global, focused, NOW)).toEqual([]);
   });
 });

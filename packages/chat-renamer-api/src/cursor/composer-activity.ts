@@ -90,6 +90,7 @@ export const COMPOSER_ACTIVITY_SQL =
   "select json_extract(value, '$.status') as status, json_extract(value, '$.isContinuationInProgress') as continuation, json_array_length(json_extract(value, '$.generatingBubbleIds')) as bubbles, json_extract(value, '$.chatGenerationUUID') is not null as hasChatGen, json_extract(value, '$.unfinishedRunAt') as unfinished from cursorDiskKV where key like 'composerData:%'";
 
 type ActivityRow = {
+  id?: unknown;
   status?: unknown;
   continuation?: unknown;
   bubbles?: unknown;
@@ -97,22 +98,21 @@ type ActivityRow = {
   unfinished?: unknown;
 };
 
-/** `sqlite3 -json` output of {@link COMPOSER_ACTIVITY_SQL}. Empty or unreadable output is idle. */
-export const composerRowsActive = (json: string, now: number = Date.now()): boolean => {
+const activeRows = (json: string, now: number): ActivityRow[] => {
   const trimmed = json.trim();
   if (trimmed.length === 0) {
-    return false;
+    return [];
   }
   let rows: unknown;
   try {
     rows = JSON.parse(trimmed);
   } catch {
-    return false;
+    return [];
   }
   if (!Array.isArray(rows)) {
-    return false;
+    return [];
   }
-  return rows.some((row) => {
+  return rows.filter((row): row is ActivityRow => {
     if (row === null || typeof row !== "object") {
       return false;
     }
@@ -131,3 +131,10 @@ export const composerRowsActive = (json: string, now: number = Date.now()): bool
     );
   });
 };
+
+/** `sqlite3 -json` output of {@link COMPOSER_ACTIVITY_SQL}. Empty or unreadable output is idle. */
+export const composerRowsActive = (json: string, now: number = Date.now()): boolean => activeRows(json, now).length > 0;
+
+/** Ids of the rows of {@link composerDataActivitySql} output that still describe a turn, in row order. */
+export const composerActiveIds = (json: string, now: number = Date.now()): string[] =>
+  activeRows(json, now).flatMap((row) => (typeof row.id === "string" ? [row.id] : []));

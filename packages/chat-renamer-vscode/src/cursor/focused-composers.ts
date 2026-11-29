@@ -1,6 +1,6 @@
 import { RECENT_COMPOSER_LIMIT, runSqlite3 } from "chat-renamer-api";
 
-import { readComposerActivity } from "./composer-activity";
+import { readActiveComposerIds } from "./composer-activity";
 
 /**
  * Last-focused composer ids from this workspace's state database, then a point-read of those rows.
@@ -66,12 +66,12 @@ export const readLastFocusedComposerIds = async (workspaceDbPath: string): Promi
   }
 };
 
-/** Active when one of those ids is in a turn. A generating row outside the list does not count. */
-export const readFocusedComposersActive = async (
+/** The ids among those that are in a turn; the host is active when there is one. A generating row outside the list does not count. */
+export const readFocusedActiveComposerIds = async (
   globalDbPath: string,
   workspaceDbPath: string,
   now: number = Date.now(),
-): Promise<boolean> => {
+): Promise<string[]> => {
   const ids = await readLastFocusedComposerIds(workspaceDbPath);
-  return readComposerActivity(globalDbPath, ids, now);
+  return readActiveComposerIds(globalDbPath, ids, now);
 };

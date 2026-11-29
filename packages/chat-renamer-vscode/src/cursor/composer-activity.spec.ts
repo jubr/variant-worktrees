@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { readComposerActivity } from "./composer-activity";
+import { readActiveComposerIds } from "./composer-activity";
 
 const dirs: string[] = [];
 
@@ -42,14 +42,14 @@ const stateDb = (rows: Row[], headers = true): string => {
   return path;
 };
 
-describe("readComposerActivity", () => {
+describe("readActiveComposerIds", () => {
   it("treats a generating composer that is only in the newest headers as idle", async () => {
     const dbPath = stateDb([
       { id: "foreign-chat", status: "generating" },
       { id: "open-chat", status: "aborted" },
     ]);
 
-    expect(await readComposerActivity(dbPath, ["open-chat"])).toBe(false);
+    expect(await readActiveComposerIds(dbPath, ["open-chat"])).toEqual([]);
   });
 
   it("treats a generating composer in the open ids as active", async () => {
@@ -58,38 +58,38 @@ describe("readComposerActivity", () => {
       { id: "open-chat", status: "generating" },
     ]);
 
-    expect(await readComposerActivity(dbPath, ["open-chat"])).toBe(true);
+    expect(await readActiveComposerIds(dbPath, ["open-chat"])).toEqual(["open-chat"]);
   });
 
   it("ignores a generating row when composerHeaders is missing and the id is not open", async () => {
     const dbPath = stateDb([{ id: "foreign-chat", status: "generating" }], false);
 
-    expect(await readComposerActivity(dbPath, ["open-chat"])).toBe(false);
+    expect(await readActiveComposerIds(dbPath, ["open-chat"])).toEqual([]);
   });
 
   it("reads an open generating composer when composerHeaders is missing", async () => {
     const dbPath = stateDb([{ id: "open-chat", status: "generating" }], false);
 
-    expect(await readComposerActivity(dbPath, ["open-chat"])).toBe(true);
+    expect(await readActiveComposerIds(dbPath, ["open-chat"])).toEqual(["open-chat"]);
   });
 
   it("treats a leftover generation marker on a completed row as idle", async () => {
     const dbPath = stateDb([{ id: "open-chat", status: "completed", extra: { chatGenerationUUID: "old-run" } }]);
 
-    expect(await readComposerActivity(dbPath, ["open-chat"], NOW)).toBe(false);
+    expect(await readActiveComposerIds(dbPath, ["open-chat"], NOW)).toEqual([]);
   });
 
   it("treats an aborted row with an old unfinished run as idle and a fresh one as active", async () => {
     const stale = stateDb([{ id: "open-chat", status: "aborted", extra: { unfinishedRunAt: NOW - 31 * MINUTE } }]);
     const fresh = stateDb([{ id: "open-chat", status: "aborted", extra: { unfinishedRunAt: NOW - MINUTE } }]);
 
-    expect(await readComposerActivity(stale, ["open-chat"], NOW)).toBe(false);
-    expect(await readComposerActivity(fresh, ["open-chat"], NOW)).toBe(true);
+    expect(await readActiveComposerIds(stale, ["open-chat"], NOW)).toEqual([]);
+    expect(await readActiveComposerIds(fresh, ["open-chat"], NOW)).toEqual(["open-chat"]);
   });
 
   it("treats a missing database as idle", async () => {
-    expect(await readComposerActivity(join(tmpdir(), "awake-composer-missing", "state.vscdb"), ["open-chat"])).toBe(
-      false,
+    expect(await readActiveComposerIds(join(tmpdir(), "awake-composer-missing", "state.vscdb"), ["open-chat"])).toEqual(
+      [],
     );
   });
 });

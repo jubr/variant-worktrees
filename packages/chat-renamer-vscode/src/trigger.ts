@@ -29,7 +29,7 @@ import * as vscode from "vscode";
 
 import { caffeinateOnPath, createActivityWatch, spawnCaffeinate } from "./awake-watch";
 import { resolveChatRenameDeps } from "./cursor/cursor-host";
-import { readFocusedComposersActive } from "./cursor/focused-composers";
+import { readFocusedActiveComposerIds } from "./cursor/focused-composers";
 import { orderedSelectedComposers } from "./cursor/selected-composers";
 import { cursorStateDbPath } from "./cursor/state-db";
 import {
@@ -171,12 +171,12 @@ export const startChatRenameTrigger = (
             owned: true,
           });
         };
-        const readFocused = async (): Promise<boolean> => {
+        const readFocused = async (): Promise<readonly string[]> => {
           const storageFsPath = context.storageUri?.fsPath;
           if (storageFsPath === undefined) {
-            return false;
+            return [];
           }
-          return readFocusedComposersActive(dbPath, join(dirname(storageFsPath), "state.vscdb"));
+          return readFocusedActiveComposerIds(dbPath, join(dirname(storageFsPath), "state.vscdb"));
         };
         const watch = createActivityWatch({
           read: host.readAwakeActivity ?? readFocused,
