@@ -14,10 +14,16 @@ afterEach(() => {
   }
 });
 
-const composerValue = (status: string): string => JSON.stringify({ status, generatingBubbleIds: [] });
+type Row = { id: string; status: string; extra?: Record<string, unknown> };
+
+const composerValue = (row: Row): string =>
+  JSON.stringify({ status: row.status, generatingBubbleIds: [], ...row.extra });
+
+const NOW = 1_762_000_000_000;
+const MINUTE = 60_000;
 
 /** Real sqlite file. `headers: false` omits `composerHeaders`, the older store shape. */
-const stateDb = (rows: { id: string; status: string }[], headers = true): string => {
+const stateDb = (rows: Row[], headers = true): string => {
   const dir = mkdtempSync(join(tmpdir(), "awake-composer-"));
   dirs.push(dir);
   const path = join(dir, "state.vscdb");
@@ -27,10 +33,7 @@ const stateDb = (rows: { id: string; status: string }[], headers = true): string
     db.run("create table composerHeaders (composerId text, lastUpdatedAt integer)");
   }
   rows.forEach((row, index) => {
-    db.run("insert into cursorDiskKV (key, value) values (?, ?)", [
-      `composerData:${row.id}`,
-      composerValue(row.status),
-    ]);
+    db.run("insert into cursorDiskKV (key, value) values (?, ?)", [`composerData:${row.id}`, composerValue(row)]);
     if (headers) {
       db.run("insert into composerHeaders (composerId, lastUpdatedAt) values (?, ?)", [row.id, 1_000 - index]);
     }
@@ -68,6 +71,20 @@ describe("readComposerActivity", () => {
     const dbPath = stateDb([{ id: "open-chat", status: "generating" }], false);
 
     expect(await readComposerActivity(dbPath, ["open-chat"])).toBe(true);
+  });
+
+  it("treats a leftover generation marker on a completed row as idle", async () => {
+    const dbPath = stateDb([{ id: "open-chat", status: "completed", extra: { chatGenerationUUID: "old-run" } }]);
+
+    expect(await readComposerActivity(dbPath, ["open-chat"], NOW)).toBe(false);
+  });
+
+  it("treats an aborted row with an old unfinished run as idle and a fresh one as active", async () => {
+    const stale = stateDb([{ id: "open-chat", status: "aborted", extra: { unfinishedRunAt: NOW - 31 * MINUTE } }]);
+    const fresh = stateDb([{ id: "open-chat", status: "aborted", extra: { unfinishedRunAt: NOW - MINUTE } }]);
+
+    expect(await readComposerActivity(stale, ["open-chat"], NOW)).toBe(false);
+    expect(await readComposerActivity(fresh, ["open-chat"], NOW)).toBe(true);
   });
 
   it("treats a missing database as idle", async () => {

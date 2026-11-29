@@ -67,7 +67,11 @@ export const readLastFocusedComposerIds = async (workspaceDbPath: string): Promi
 };
 
 /** Active when one of those ids is in a turn. A generating row outside the list does not count. */
-export const readFocusedComposersActive = async (globalDbPath: string, workspaceDbPath: string): Promise<boolean> => {
+export const readFocusedComposersActive = async (
+  globalDbPath: string,
+  workspaceDbPath: string,
+  now: number = Date.now(),
+): Promise<boolean> => {
   const ids = await readLastFocusedComposerIds(workspaceDbPath);
-  return readComposerActivity(globalDbPath, ids);
+  return readComposerActivity(globalDbPath, ids, now);
 };

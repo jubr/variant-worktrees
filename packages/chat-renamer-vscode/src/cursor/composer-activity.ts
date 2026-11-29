@@ -7,7 +7,11 @@ import { composerDataActivitySql, composerRowsActive, runSqlite3 } from "chat-re
  *
  * Specification: openspec/specs/chat-renamer/awake/spec.md
  */
-export const readComposerActivity = async (dbPath: string, openIds: readonly string[] = []): Promise<boolean> => {
+export const readComposerActivity = async (
+  dbPath: string,
+  openIds: readonly string[] = [],
+  now: number = Date.now(),
+): Promise<boolean> => {
   if (!existsSync(dbPath)) {
     return false;
   }
@@ -16,7 +20,7 @@ export const readComposerActivity = async (dbPath: string, openIds: readonly str
     return false;
   }
   try {
-    return composerRowsActive(await runSqlite3(dbPath, pointSql));
+    return composerRowsActive(await runSqlite3(dbPath, pointSql), now);
   } catch {
     return false;
   }
