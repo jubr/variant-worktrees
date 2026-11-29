@@ -200,15 +200,7 @@ It chains four tasks, each runnable alone to resume after a failure:
 It never tags or merges.
 A human reviews and merges the pull request; a green build then tags and releases that version and runs `publish-extensions.yaml` for it.
 To publish an older tag by hand, dispatch `publish-extensions.yaml` with the tag.
-One-time setup: environment `marketplace`, with no secret.
-Both registries use trusted publishing (OIDC), each with a policy naming the workflow `publish-extensions.yaml` and the environment `marketplace`; the workflow runs as its own workflow both after a release and on manual dispatch.
-Visual Studio Marketplace: create a Trusted Publishing policy on the publisher (repository owner, repository, workflow, environment); the workflow runs `vsce publish --oidc`.
-Open VSX: register a trusted publisher per extension on open-vsx.org.
-The first Open VSX version of an extension must be published once with a token, since a trusted publisher needs an existing extension.
-
 The release workflow calls `packslip.yaml` after it creates the release.
-The signing job has `contents: read`.
-A failed sign is retried by dispatching `packslip.yaml` from `main` with the tag, then `publish-extensions.yaml` if registry publication was skipped.
 
 `release.toml` at the repository root declares the resources of the signed bundle, today the `bash`, `zsh` and `fish` completions that run `variant completions {shell}`.
 The signing job checks the repository out to read it and passes it to `jdx/packslip` as `manifest`.
