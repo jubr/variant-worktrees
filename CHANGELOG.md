@@ -21,6 +21,7 @@
 
 ### Fixed
 
+- Awake no longer keeps `caffeinate` running indefinitely after the last chat turn. The 5-second poll counted rows Cursor leaves in its state database (a `completed` or `none` row with a leftover chat-generation marker, and an `aborted` row whose unfinished-run time is old) as a chat in a turn, so the idle delay never started. The marker alone no longer counts, an unfinished-run time counts only for 30 minutes, and a turn the watcher still has open still holds the process. At Trace level the log now has one `[awake] activity` line, naming the composer ids, when the poll result flips.
 - A `variant` command (and the MCP server) no longer hangs after its last output when the editor accepts the log socket but stops answering and never closes it. The socket is dropped once the one-second write limit passes.
 - `variant implode` and other commands no longer print `[warn] ipc write failed` when the editor does not answer a log write within one second. It is one `[debug] ipc write failed` line (visible with `--log-level=debug`); the timeout, the dropped socket and the command result are unchanged.
 - In the editor, play, stop and implode read `variants.yaml` again when it changed since the library was first used in that folder. Before, a watch added by `variant init` or by hand was not started until the window was reloaded, and play only logged that no watch has a watch command.
