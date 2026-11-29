@@ -20,6 +20,6 @@
 
 ## 3. Docs and delivery
 
-- [ ] 3.1 Update the poll description in `docs/chat-renamer/` and `packages/chat-renamer-vscode/README.md` where they say what counts as an active chat, and add `Unreleased` bullets to the changelogs of `chat-renamer-vscode` and `variant-vscode`. Verify with `mise x -- task check:changed`.
+- [ ] 3.1 Update the poll description in `docs/chat-renamer/` and `packages/chat-renamer-vscode/README.md` where they say what counts as an active chat, and add an `Unreleased` Fixed bullet to the root `CHANGELOG.md` (the package changelogs hold only generated release notes). Verify with `mise x -- task check:changed`.
 
 - [ ] 3.2 Run `mise x -- task check:full`, `mise x -- openspec validate --all --strict --no-interactive`, and `mise x -- openspec doctor --json`. Verify all three pass.
