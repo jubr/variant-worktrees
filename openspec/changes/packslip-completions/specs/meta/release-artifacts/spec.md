@@ -46,7 +46,7 @@ The repository SHALL ship one reusable workflow, `.github/workflows/packslip.yam
 
 - **WHEN** `.github/workflows/packslip.yaml` is read
 - **THEN** the job that runs the signing action sets `contents: read` and does not upload
-- **AND** that job checks out the repository without persisting credentials and passes `manifest: release.toml` to the signing action
+- **AND** that job checks out the repository without persisting credentials and passes `manifest: release.toml` to the signing action, which names the `variant` executable and so gets no `bin` input
 - **AND** only the following job sets `contents: write`
 - **AND** `jdx/packslip`, `actions/checkout`, `actions/upload-artifact`, and `actions/download-artifact` are pinned to full commits
 

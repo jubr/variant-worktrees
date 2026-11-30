@@ -1,6 +1,6 @@
 ## Context
 
-`packslip.yaml` signs six bare executables (`variant-<version>-<os>-<arch>[.exe]`) with `jdx/packslip`, using `artifacts: dist/*` and `bin: variant`. The CLI already prints completions with `variant completions zsh|bash|fish` without a config, a database or a git repository.
+`packslip.yaml` signs six bare executables (`variant-<version>-<os>-<arch>[.exe]`) with `jdx/packslip`, using `artifacts: dist/*` and `bin: variant`; this change moves `bin` into `release.toml`. The CLI already prints completions with `variant completions zsh|bash|fish` without a config, a database or a git repository.
 
 packslip resource docs (<https://packslip.dev/docs/resources/>):
 
@@ -52,7 +52,7 @@ repo = "https://github.com/jubr/variant-worktrees"
 
 plus the `[[resource]]` above. `project` and `[source]` are overridden by the action (from the workflow's repository), so they are descriptive: they make the file usable alone with `packslip create --manifest release.toml` and cannot disagree with CI. `version`, `url_base`, `tag` and `commit` are left out: they change per release, and the action sets them. The resource carries `bin = "variant"` as well, because `exec` must name a release executable.
 
-The top-level `bin` and the action's `bin: variant` input both yield `--bin variant`. They name the same executable; task 1.4 checks that `packslip create` accepts the duplicate. If it refuses, drop `bin` from `release.toml` (the input stays, so `packslip.yaml` needs no further change).
+The top-level `bin` and the action's `bin: variant` input both yield `--bin variant`. `packslip create` accepts that, but records the command twice in each artifact (checked with `packslip create --key` and `packslip show`). So the executable is named in `release.toml` only, and the `bin` input leaves `packslip.yaml`. The statement then has one `variant` command per artifact, as before.
 
 ### Checkout in the signing job
 
@@ -60,11 +60,11 @@ The action reads a manifest only from its `manifest` input, and the file must ex
 
 ### Tests
 
-`scripts/packslip-workflow.spec.ts` already asserts the workflow shape; extend it (checkout pinned, `manifest: release.toml`, `bin` still `variant`, permissions unchanged). A new `scripts/release-toml.spec.ts` parses `release.toml` (TOML parse via a dependency the repo already has, else Bun's built-in `Bun.TOML`) and asserts kind, shells, `{shell}` placeholder, `bin`, and the absence of keys the action overrides. A further test runs the compiled/dev CLI `completions <shell>` for each listed shell and checks exit 0 and non-empty stdout, which ties the manifest to the real command.
+`scripts/packslip-workflow.spec.ts` already asserts the workflow shape; extend it (checkout pinned, `manifest: release.toml`, no `bin` input, permissions unchanged). A new `scripts/release-toml.spec.ts` parses `release.toml` (TOML parse via a dependency the repo already has, else Bun's built-in `Bun.TOML`) and asserts kind, shells, `{shell}` placeholder, `bin`, and the absence of keys the action overrides. A further test runs the compiled/dev CLI `completions <shell>` for each listed shell and checks exit 0 and non-empty stdout, which ties the manifest to the real command.
 
 ## Risks / Trade-offs
 
-- [`packslip create` rejects the manifest, e.g. no `project`/`version` in file] → verify with `packslip create --manifest release.toml` against six dummy files with the action's flags before the pipeline; if rejected, add placeholder values (the action overrides them).
+- [`packslip create` rejects the manifest or records it wrongly] → checked with `packslip create --key … --manifest release.toml` and the action's flags against six dummy files, then `packslip show`: it accepts the file and records one resource. The first real release is checked again (task 4.3).
 - [Mistyped resource is signed as written] → the spec tests above plus `packslip show` on the generated bundle in the verification task.
 - [Checkout adds a third-party-ish step to the read-only job] → it is GitHub's own action, pinned to a commit, with no persisted token; the job cannot write the release.
 - [Manifest from `main` signs an old tag] → accepted and documented; the manifest only adds completions, which the pinned executable must support. An old tag whose executable lacks `completions` would yield failing consumer-side generation; consumers report it and install the executable anyway.
