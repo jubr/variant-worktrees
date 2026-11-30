@@ -22,6 +22,13 @@ variant up demo               # fe and be as containers (needs docker or podman;
 variant implode demo          # remove the variant, its database and its worktree
 ```
 
+**`example/` is not a git checkout of its own.** Inside the `variant-worktrees` repository its parent is the checkout, so
+`variant create` and `variant watch` run here make worktrees of that whole parent checkout (with `example/` inside each), not of
+`example/` alone. To try the example as a standalone project, move it into a clean git repository, or run `git init .` in it
+and make a first commit, before you run `variant`.
+
+- Every watch has an `install` (`bun install --frozen-lockfile`): provisioning runs it in `be/` and in `fe/` when that directory
+  has no `node_modules`, so a fresh worktree has its dependencies.
 - The dev servers keep the console across rebuilds (`clearScreen: false` in `fe/vite.config.ts`, `--no-clear-screen` in
   `be`'s `server:watch`, `preserveWatchOutput` in `be/tsconfig.json`), so the output of both stays readable in one terminal.
 - `fe` proxies `/api` to `be` (`VARIANT_API_PORT`, default 3000) and listens on `PORT` (default 5173).

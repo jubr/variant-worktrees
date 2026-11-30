@@ -23,6 +23,7 @@ variant:
     be:
       kind: nestjs
       dir: be
+      install: bun install --frozen-lockfile # runs when be/ has no node_modules; fe/ does the same
       watch: bun run server:watch
       env:
         sourceFile: .env # copied from .env.example and amended with the variant's values
@@ -36,6 +37,7 @@ variant:
     fe:
       kind: vite
       dir: fe
+      install: bun install --frozen-lockfile
       watch: bun run app:watch
       url: http://${slug}.${abbr}.localhost:${port}
       env:
