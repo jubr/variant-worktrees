@@ -248,6 +248,48 @@ describe("implode of a vanished worktree", () => {
       expect(texts).toContain("keeping branch feat/demo");
       expect(texts.indexOf("git worktree prune")).toBeLessThan(texts.indexOf("keeping branch feat/demo"));
     }));
+
+  describe("from a working directory inside the removed worktree", () => {
+    /** A client whose working directory is `fe/` of the worktree that is about to vanish. */
+    const insideWorktree = (repo: string, worktree: string): ReturnType<typeof createVariantClient> =>
+      createVariantClient({
+        config: loadConfig({ cwd: repo, env: {} }),
+        cwd: join(worktree, "fe"),
+        stateDir: join(repo, ".cache", "variants"),
+      });
+
+    it("asks git in the main checkout, removes the branch and prunes the worktree record", () =>
+      withProject(async ({ repo, worktree }) => {
+        const client = insideWorktree(repo, worktree);
+        vanish(worktree);
+
+        const result = await client.implode("demo", { log: () => {} });
+
+        expect(result).toMatchObject({
+          slug: "demo",
+          worktreeRemoved: false,
+          branch: "feat/demo",
+          branchRemoved: true,
+        });
+        expect(git(repo, "branch", "--list", "feat/demo")).toBe("");
+        expect(git(repo, "worktree", "list", "--porcelain")).not.toContain(worktree);
+        expect(existsSync(join(worktree, "fe"))).toBe(false);
+        expect(existsSync(worktree)).toBe(false);
+      }));
+
+    it("keeps the branch with branchRm no", () =>
+      withProject(async ({ repo, worktree }) => {
+        const client = insideWorktree(repo, worktree);
+        vanish(worktree);
+
+        const result = await client.implode("demo", { branchRm: "no", log: () => {} });
+
+        expect(result).toMatchObject({ worktreeRemoved: false, branchRemoved: false });
+        expect(git(repo, "branch", "--list", "feat/demo")).toContain("feat/demo");
+        expect(git(repo, "worktree", "list", "--porcelain")).not.toContain(worktree);
+        expect(existsSync(worktree)).toBe(false);
+      }));
+  });
 });
 
 describe("implode teardown and worktree", () => {

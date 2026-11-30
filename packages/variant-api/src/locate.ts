@@ -23,6 +23,10 @@ export const repositoryDirectory = (context: OperationContext): string => {
   if (main && root && cwd === realpathOrSelf(root) && cwd !== realpathOrSelf(main)) {
     return main;
   }
+  // AIDEV-NOTE: a working directory inside a worktree that was removed cannot be inspected; the main tree is the one known repository. Only `existsSync` is used here: nothing is created at the missing path.
+  if (!existsSync(context.cwd) && main && existsSync(main)) {
+    return main;
+  }
   return context.cwd;
 };
 
