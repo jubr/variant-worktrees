@@ -218,7 +218,9 @@ When PostgreSQL or MySQL cannot be contacted, `list` and `status` of a known var
 Completion scripts for `zsh`, `bash`, and `fish` come from `variant completions <shell>`. They complete the
 subcommands, the flags of each one, and the slugs of existing variants, read live from the local variant state and
 `_v-*` worktrees (never the database). Regenerate the script after you upgrade `variant`; the `eval`/`source` forms do
-it on every shell start.
+it on every shell start. The signed [packslip](https://packslip.dev) release bundle also declares these completions
+for `bash`, `zsh`, and `fish`, so a tool that installs `variant` from it can generate them with
+`variant completions <shell>`.
 
 ```bash
 # zsh: after compinit, in ~/.zshrc

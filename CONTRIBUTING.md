@@ -223,6 +223,12 @@ The release workflow calls `packslip.yaml` after it creates the release. The sig
 A failed sign is retried by dispatching `packslip.yaml` from `main` with the tag, then `publish-extensions.yaml`
 if registry publication was skipped.
 
+`release.toml` at the repository root declares the resources of the signed bundle, today the `bash`, `zsh` and `fish`
+completions that run `variant completions {shell}`. The signing job checks the repository out to read it and passes it
+to `jdx/packslip` as `manifest`. The action overrides `project` and `[source]` and sets `version`, `url_base`, `tag` and
+`commit` per release, so the file sets only `project`, `bin`, `[source] repo` and the resources.
+`packslip show packslip.sigstore.json` lists what a release declared.
+
 ## Review and delivery
 
 - Use Conventional Commits (`type(scope): summary`) and keep commits focused.
