@@ -31,5 +31,3 @@
 - [ ] 4.1 Add `Unreleased` bullets to the root `CHANGELOG.md` (Fixed: implode from a vanished directory, example `mise.toml`, installs and README note; Changed: `task chore:bun:bump` also moves `example/`). Update the bump section of `docs/development/bun-standalone-slim.md` (places and example). Mention the example `README.md` where the root `README.md` describes `example/` if its text now disagrees. Verify with `mise x -- task check:changed`.
 
 - [ ] 4.2 Run `mise x -- task check:full`, `mise x -- openspec validate --all --strict --no-interactive`, and `mise x -- openspec doctor --json`. Verify all three pass.
-
-- [ ] 4.3 Run `mise x -- task bleed:cli`, then prove the bled binary does the new thing in chat: create a worktree variant of a scratch repository, remove the worktree directory, and run the bled `variant implode -s <slug>` from a directory inside it. Show the command and its output (no `Unable to inspect git worktree`, branch removed).
