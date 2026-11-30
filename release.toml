@@ -1,0 +1,15 @@
+# Specification: openspec/specs/meta/release-artifacts/spec.md
+# Read by jdx/packslip in .github/workflows/packslip.yaml (`manifest: release.toml`).
+# The action sets version, url_base, tag and commit per release and overrides project and [source].
+project = "github.com/jubr/variant-worktrees"
+bin = ["variant"]
+
+[source]
+repo = "https://github.com/jubr/variant-worktrees"
+
+# The tool prints its own completions, so they always match the executable a user runs.
+[[resource]]
+kind = "completion"
+bin = "variant"
+shells = ["bash", "zsh", "fish"]
+exec = ["variant", "completions", "{shell}"]
