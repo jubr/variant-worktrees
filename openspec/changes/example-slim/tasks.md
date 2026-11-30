@@ -16,10 +16,20 @@
 
 - [ ] 2.4 Commit the task group as `fix(example): packslip tool, shared Bun pin and installs` (code, tests and example files only).
 
-## 3. Docs and delivery
+## 3. Bun bump moves the example
 
-- [ ] 3.1 Add `Unreleased` Fixed bullets to the root `CHANGELOG.md` (implode from a vanished directory; example `mise.toml`, installs and README note). Mention the example `README.md` where the root `README.md` describes `example/` if its text now disagrees. Verify with `mise x -- task check:changed`.
+- [ ] 3.1 Extend `scripts/bump-bun.spec.ts` with failing tests for [specs/meta/bun-bump | Bun version bump](../../specs/meta/bun-bump/spec.md#requirement-bun-version-bump). In the `bumpFiles` workspace add `example/mise.toml` (`bun = "1.4.2"`), `example/package.json` without `@types/bun`, `example/be/package.json` with `^1.3.9` and `example/fe/package.json` with `latest`. Expect `bumpFiles(root, "1.4.5")` to name `example/mise.toml` and `example/be/package.json`, to leave `fe` alone, and to change nothing the second time. Keep the existing test for a root without `example/` green. Add a test that the commit file list built for a bump includes `example/bun.lock` only when `example/` exists. Verify with `mise x -- bun test scripts/bump-bun.spec.ts`: the new tests fail.
 
-- [ ] 3.2 Run `mise x -- task check:full`, `mise x -- openspec validate --all --strict --no-interactive`, and `mise x -- openspec doctor --json`. Verify all three pass.
+- [ ] 3.2 In `scripts/bump-bun.ts` add the `example/` places to `bumpFiles` (skipped when `example/` or a file is absent), run `bun install` in `example/` under the same `mise x bun@<version>`, and stage and commit `example/bun.lock` with the other files. Update the header comment and the `Taskfile.yaml` description of `chore:bun:bump`. Verify with `mise x -- bun test scripts`: all pass, including `scripts/bump-bun.spec.ts`.
 
-- [ ] 3.3 Run `mise x -- task bleed:cli`, then prove the bled binary does the new thing in chat: create a worktree variant of a scratch repository, remove the worktree directory, and run the bled `variant implode -s <slug>` from a directory inside it. Show the command and its output (no `Unable to inspect git worktree`, branch removed).
+- [ ] 3.3 Run the bump against a scratch copy of the repository (`VERSION` equal to the root pin, so nothing changes, then a version one patch higher with `git` and `mise x` stubbed or run in the copy) and verify the example files are in the resulting commit. Do not run it in this worktree.
+
+- [ ] 3.4 Commit the task group as `feat(scripts): bump the example with chore:bun:bump` (code and tests only).
+
+## 4. Docs and delivery
+
+- [ ] 4.1 Add `Unreleased` bullets to the root `CHANGELOG.md` (Fixed: implode from a vanished directory, example `mise.toml`, installs and README note; Changed: `task chore:bun:bump` also moves `example/`). Update the bump section of `docs/development/bun-standalone-slim.md` (places and example). Mention the example `README.md` where the root `README.md` describes `example/` if its text now disagrees. Verify with `mise x -- task check:changed`.
+
+- [ ] 4.2 Run `mise x -- task check:full`, `mise x -- openspec validate --all --strict --no-interactive`, and `mise x -- openspec doctor --json`. Verify all three pass.
+
+- [ ] 4.3 Run `mise x -- task bleed:cli`, then prove the bled binary does the new thing in chat: create a worktree variant of a scratch repository, remove the worktree directory, and run the bled `variant implode -s <slug>` from a directory inside it. Show the command and its output (no `Unable to inspect git worktree`, branch removed).
