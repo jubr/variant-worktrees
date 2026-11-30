@@ -1,23 +1,27 @@
 import { existsSync } from "node:fs";
-import { composerDataActivitySql, composerRowsActive, runSqlite3 } from "chat-renamer-api";
+import { composerActiveIds, composerDataActivitySql, runSqlite3 } from "chat-renamer-api";
 
 /**
  * Point-reads composer status for the ids this host has open.
- * A missing database, a failed read, or an empty id list is idle.
+ * Returns the ids that count as in a turn. A missing database, a failed read, or an empty id list is idle (empty).
  *
  * Specification: openspec/specs/chat-renamer/awake/spec.md
  */
-export const readComposerActivity = async (dbPath: string, openIds: readonly string[] = []): Promise<boolean> => {
+export const readActiveComposerIds = async (
+  dbPath: string,
+  openIds: readonly string[] = [],
+  now: number = Date.now(),
+): Promise<string[]> => {
   if (!existsSync(dbPath)) {
-    return false;
+    return [];
   }
   const pointSql = composerDataActivitySql(openIds);
   if (pointSql === undefined) {
-    return false;
+    return [];
   }
   try {
-    return composerRowsActive(await runSqlite3(dbPath, pointSql));
+    return composerActiveIds(await runSqlite3(dbPath, pointSql), now);
   } catch {
-    return false;
+    return [];
   }
 };

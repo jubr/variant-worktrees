@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { readFocusedComposersActive, readLastFocusedComposerIds } from "./focused-composers";
+import { readFocusedActiveComposerIds, readLastFocusedComposerIds } from "./focused-composers";
 
 const dirs: string[] = [];
 
@@ -42,6 +42,9 @@ const globalDb = (rows: { id: string; body: unknown }[]): string => {
   return path;
 };
 
+const NOW = 1_762_000_000_000;
+const MINUTE = 60_000;
+
 const safeIds = (count: number, start = 1): string[] =>
   Array.from({ length: count }, (_, index) => `id-${String(start + index).padStart(2, "0")}`);
 
@@ -63,15 +66,15 @@ describe("readLastFocusedComposerIds", () => {
   });
 });
 
-describe("readFocusedComposersActive", () => {
+describe("readFocusedActiveComposerIds", () => {
   it("counts an unfinished focused row that pane order would miss, and ignores a generating row outside the list", async () => {
     const focused = workspaceDb(JSON.stringify({ lastFocusedComposerIds: ["tool-chat"] }));
     const global = globalDb([
-      { id: "tool-chat", body: { status: "aborted", unfinishedRunAt: 1_762_000_000_000, generatingBubbleIds: [] } },
+      { id: "tool-chat", body: { status: "aborted", unfinishedRunAt: NOW - MINUTE, generatingBubbleIds: [] } },
       { id: "pane-chat", body: { status: "generating", generatingBubbleIds: [] } },
     ]);
 
-    expect(await readFocusedComposersActive(global, focused)).toBe(true);
+    expect(await readFocusedActiveComposerIds(global, focused, NOW)).toEqual(["tool-chat"]);
 
     const idleFocus = workspaceDb(JSON.stringify({ lastFocusedComposerIds: ["idle-chat"] }));
     const outside = globalDb([
@@ -79,6 +82,16 @@ describe("readFocusedComposersActive", () => {
       { id: "pane-chat", body: { status: "generating", generatingBubbleIds: [] } },
     ]);
 
-    expect(await readFocusedComposersActive(outside, idleFocus)).toBe(false);
+    expect(await readFocusedActiveComposerIds(outside, idleFocus, NOW)).toEqual([]);
+  });
+
+  it("ignores focused rows that Cursor left behind after a turn", async () => {
+    const focused = workspaceDb(JSON.stringify({ lastFocusedComposerIds: ["done-chat", "stale-chat"] }));
+    const global = globalDb([
+      { id: "done-chat", body: { status: "completed", chatGenerationUUID: "old-run", generatingBubbleIds: [] } },
+      { id: "stale-chat", body: { status: "aborted", unfinishedRunAt: NOW - 1_000 * MINUTE, generatingBubbleIds: [] } },
+    ]);
+
+    expect(await readFocusedActiveComposerIds(global, focused, NOW)).toEqual([]);
   });
 });

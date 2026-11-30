@@ -21,17 +21,19 @@ export const createActivityWatch = ({
   onActive,
   trace,
 }: {
-  read: () => Promise<boolean>;
+  /** A boolean, or the ids of the composers that count: active when the list is not empty. */
+  read: () => Promise<boolean | readonly string[]>;
   everyMs?: number;
   schedule: (ms: number, run: () => void) => AwakeTimer;
   shouldPoll: () => boolean;
   /** Called with each sample, including a forced idle sample when polling stops. */
   onActive?: (active: boolean) => void;
-  /** Trace when the poll stops or the read fails. A steady sample is silent. Absent in tests. */
+  /** Trace when the poll stops, the read fails, or the sample flips. A steady sample is silent. Absent in tests. */
   trace?: (message: string, fields: Record<string, unknown>) => void;
 }): ActivityWatch => {
   let timer: AwakeTimer | null = null;
   let stopped = false;
+  let lastActive = false;
 
   const arm = (): void => {
     timer?.cancel();
@@ -54,17 +56,24 @@ export const createActivityWatch = ({
       timer?.cancel();
       timer = null;
       trace?.("activity", { active: false, reason: "poll off" });
+      lastActive = false;
       onActive?.(false);
       return false;
     }
     let active = false;
-    let readError: string | undefined;
+    let composers: readonly string[] | undefined;
+    let failed = false;
     try {
-      active = await read();
+      const sample = await read();
+      composers = typeof sample === "boolean" ? undefined : sample;
+      active = typeof sample === "boolean" ? sample : sample.length > 0;
     } catch (error) {
-      active = false;
-      readError = error instanceof Error ? error.message : String(error);
-      trace?.("activity", { active: false, reason: "read failed", detail: readError });
+      failed = true;
+      trace?.("activity", {
+        active: false,
+        reason: "read failed",
+        detail: error instanceof Error ? error.message : String(error),
+      });
     }
     if (stopped) {
       return false;
@@ -73,9 +82,18 @@ export const createActivityWatch = ({
       timer?.cancel();
       timer = null;
       trace?.("activity", { active: false, reason: "poll off" });
+      lastActive = false;
       onActive?.(false);
       return false;
     }
+    if (active !== lastActive && !failed) {
+      // AIDEV-NOTE: a flip is the only poll line. A steady sample writes nothing, so a stuck hold shows as one line naming its composers.
+      trace?.(
+        "activity",
+        active ? { active, reason: "poll", ...(composers ? { composers } : {}) } : { active, reason: "poll" },
+      );
+    }
+    lastActive = active;
     onActive?.(active);
     arm();
     return active;

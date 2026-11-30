@@ -41,7 +41,8 @@ Each chat is examined once, so a title you change by hand later stays.
 Awake follows this window's turn events and also polls the first 20 last-focused composers every 5 seconds.
 While one of those turns is in progress, including tool work of that turn, one `caffeinate` process holds the Mac awake.
 A chat in another workspace does not count. An open, selected, or idle chat does not start it.
-`never` does not run it.
+A row that Cursor left behind after a turn does not count either: a leftover chat-generation marker alone, or an unfinished-run time older than 30 minutes.
+A turn the watcher still has open keeps the process however long it runs. `never` does not run it.
 The command is [`chatRenamer.awake.cmd`](./configuration#chatrenamer-awake-cmd), by default `/usr/bin/caffeinate -disu -w ${extensionHostPid}`.
 It is split on spaces and run without a shell, so it must stay in the foreground.
 `${extensionHostPid}` is replaced with this extension host's pid.
@@ -49,6 +50,7 @@ A command that waits on that pid, like the default, exits when that host exits; 
 Any `awake.cmd` is tried, once at startup for up to 1 second with no chat running, so a command that cannot be executed logs one `[awake]` warning right after the startup line and is not warned about again.
 After this host's last turn, [`chatRenamer.awake.graceDelaySecs`](./configuration#chatrenamer-awake-gracedelaysecs) (default `180`, `0` stops at once) keeps that process.
 The startup line names `agentHost+poll` or `poll`.
+At Trace level the poll writes one `[awake] activity` line when its result flips, naming the composer ids that hold the process, so a process that does not stop can be traced to a chat.
 `variant.log.highVolumeCategories` is an opt-in checkbox list whose first entry is `awake.agentHostEvents`.
 `variant.enable` does not turn this off.
 
