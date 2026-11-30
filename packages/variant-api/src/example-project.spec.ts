@@ -1,8 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadConfig } from "variant-config";
 import { createVariantClient } from "./index.js";
@@ -59,6 +59,9 @@ describe("the example project", () => {
         recursive: true,
         filter: (source) => !/(^|\/)(node_modules|dist)(\/|$)/.test(source.slice(exampleDirectory.length)),
       });
+      // AIDEV-NOTE: a watch directory with `node_modules` is not installed in, so this test needs no network.
+      mkdirSync(join(directory, "be", "node_modules"), { recursive: true });
+      mkdirSync(join(directory, "fe", "node_modules"), { recursive: true });
       const client = createVariantClient({
         config: loadConfig({ cwd: directory, env: {} }),
         cwd: directory,
@@ -84,5 +87,57 @@ describe("the example project", () => {
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
+  });
+
+  describe("dependency installs", () => {
+    /**
+     * Provisions a copy of the example whose `install` commands each append their working directory to `installs.log`
+     * (a real `bun install` would need the network). Returns the directories that were installed in, relative to the copy.
+     */
+    const installedIn = async (withModules: string[]): Promise<string[]> => {
+      const directory = mkdtempSync(join(tmpdir(), "variant-example-install-"));
+      try {
+        cpSync(exampleDirectory, directory, {
+          recursive: true,
+          filter: (source) => !/(^|\/)(node_modules|dist)(\/|$)/.test(source.slice(exampleDirectory.length)),
+        });
+        const file = join(directory, "variants.yaml");
+        writeFileSync(
+          file,
+          readFileSync(file, "utf8").replace(/install: bun install[^\n]*/g, "install: pwd >> ../installs.log"),
+        );
+        for (const app of withModules) {
+          mkdirSync(join(directory, app, "node_modules"), { recursive: true });
+        }
+        const client = createVariantClient({
+          config: loadConfig({ cwd: directory, env: {} }),
+          cwd: directory,
+          stateDir: join(directory, ".cache", "variants"),
+          worktree: false,
+        });
+        await client.create("demo");
+
+        await client.provision("demo");
+
+        const log = join(directory, "installs.log");
+        return existsSync(log)
+          ? readFileSync(log, "utf8")
+              .split("\n")
+              .filter((line) => line !== "")
+              .map((line) => relative(realpathSync(directory), line))
+              .sort()
+          : [];
+      } finally {
+        rmSync(directory, { recursive: true, force: true });
+      }
+    };
+
+    it("runs the install of be and of fe, each in its own directory", async () => {
+      expect(await installedIn([])).toEqual(["be", "fe"]);
+    });
+
+    it("skips a watch directory that already has node_modules", async () => {
+      expect(await installedIn(["be"])).toEqual(["fe"]);
+    });
   });
 });

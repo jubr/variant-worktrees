@@ -3,9 +3,9 @@
  */
 import { afterEach, describe, expect, test } from "bun:test";
 import { parse } from "yaml";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { bumpFiles, bumpVersion, normalizeVersion, setMiseBun, setTypesBun } from "./bump-bun.ts";
+import { bumpFiles, bumpVersion, lockfiles, normalizeVersion, setMiseBun, setTypesBun } from "./bump-bun.ts";
 
 const directories: string[] = [];
 afterEach(() => {
@@ -106,6 +106,77 @@ describe("bumpFiles", () => {
     bumpFiles(root, "1.4.5");
 
     expect(bumpFiles(root, "1.4.5")).toEqual([]);
+  });
+
+  /** `workspace()` plus an example project: its mise.toml, a root package.json without a range, be with a range, fe with latest. */
+  const workspaceWithExample = (): string => {
+    const root = workspace();
+    mkdirSync(join(root, "example/be"), { recursive: true });
+    mkdirSync(join(root, "example/fe"), { recursive: true });
+    writeFileSync(join(root, "example/mise.toml"), '[tools]\nbun = "1.4.2"\n"packslip:jubr/variant-worktrees" = "latest"\n');
+    writeFileSync(join(root, "example/package.json"), '{ "workspaces": ["fe", "be"] }\n');
+    writeFileSync(join(root, "example/be/package.json"), '{ "devDependencies": { "@types/bun": "^1.3.9" } }\n');
+    writeFileSync(join(root, "example/fe/package.json"), '{ "devDependencies": { "@types/bun": "latest" } }\n');
+    return root;
+  };
+
+  test("edits the bun pin of example/mise.toml and the @types/bun range of its packages, and names those files", () => {
+    const root = workspaceWithExample();
+
+    expect(bumpFiles(root, "1.4.5").sort()).toEqual([
+      "example/be/package.json",
+      "example/mise.toml",
+      "mise.toml",
+      "package.json",
+      "packages/b/package.json",
+    ]);
+    expect(readFileSync(join(root, "example/mise.toml"), "utf8")).toBe(
+      '[tools]\nbun = "1.4.5"\n"packslip:jubr/variant-worktrees" = "latest"\n',
+    );
+    expect(readFileSync(join(root, "example/be/package.json"), "utf8")).toContain('"^1.4.5"');
+    expect(readFileSync(join(root, "example/fe/package.json"), "utf8")).toContain('"latest"');
+    expect(readFileSync(join(root, "example/package.json"), "utf8")).toBe('{ "workspaces": ["fe", "be"] }\n');
+  });
+
+  test("leaves the example at the version of the root after a bump", () => {
+    const root = workspaceWithExample();
+
+    bumpFiles(root, "1.4.5");
+
+    const pin = (file: string): string | undefined =>
+      /^bun\s*=\s*"([^"]*)"/m.exec(readFileSync(join(root, file), "utf8"))?.[1];
+    expect(pin("example/mise.toml")).toBe(pin("mise.toml"));
+  });
+
+  test("changes nothing in the example the second time", () => {
+    const root = workspaceWithExample();
+    bumpFiles(root, "1.4.5");
+
+    expect(bumpFiles(root, "1.4.5")).toEqual([]);
+  });
+
+  test("bumps a repository without example/ as before", () => {
+    const root = workspace();
+
+    expect(() => bumpFiles(root, "1.4.5")).not.toThrow();
+    expect(existsSync(join(root, "example"))).toBe(false);
+  });
+});
+
+describe("lockfiles", () => {
+  test("are the root bun.lock, and also the one of example/ when that directory has one to regenerate", () => {
+    const root = mkdtempSync(join("/tmp", "bump-bun-lock-"));
+    directories.push(root);
+    expect(lockfiles(root)).toEqual([{ directory: ".", file: "bun.lock" }]);
+
+    mkdirSync(join(root, "example"), { recursive: true });
+    expect(lockfiles(root)).toEqual([{ directory: ".", file: "bun.lock" }]);
+
+    writeFileSync(join(root, "example/package.json"), "{}\n");
+    expect(lockfiles(root)).toEqual([
+      { directory: ".", file: "bun.lock" },
+      { directory: "example", file: "example/bun.lock" },
+    ]);
   });
 });
 

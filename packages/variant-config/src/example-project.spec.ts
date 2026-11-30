@@ -117,12 +117,60 @@ describe("the example project", () => {
       expect(await openUrlFor(config, "demo", "be")).toBeUndefined();
     }));
 
-  it("declares bun in mise.toml and names the variant CLI, active or commented out", () => {
-    const text = readFileSync(join(exampleDirectory, "mise.toml"), "utf8");
-    const mise = parseToml(text) as { tools: Record<string, string> };
+  describe("mise.toml", () => {
+    const readMise = (directory: string): { text: string; min_version?: string; tools: Record<string, string> } => {
+      const text = readFileSync(join(directory, "mise.toml"), "utf8");
+      return { text, ...(parseToml(text) as { min_version?: string; tools: Record<string, string> }) };
+    };
 
-    expect(Object.keys(mise.tools).filter((tool) => tool !== "github:jubr/variant-worktrees")).toEqual(["bun"]);
-    expect(text).toMatch(/^\s*#?\s*"github:jubr\/variant-worktrees"\s*=/m);
+    /** The first Mise release with the `packslip:` backend. */
+    const PACKSLIP_BACKEND_MISE = [2026, 9, 2];
+
+    /** Negative when dotted number `a` is older than `b`. */
+    const compare = (a: number[], b: number[]): number => {
+      for (let index = 0; index < Math.max(a.length, b.length); index += 1) {
+        const difference = (a[index] ?? 0) - (b[index] ?? 0);
+        if (difference !== 0) {
+          return difference;
+        }
+      }
+      return 0;
+    };
+
+    it("declares bun and names the variant CLI as packslip:jubr/variant-worktrees, active or commented out", () => {
+      const { text, tools } = readMise(exampleDirectory);
+
+      expect(Object.keys(tools).filter((tool) => tool !== "packslip:jubr/variant-worktrees")).toEqual(["bun"]);
+      expect(text).toMatch(/^\s*#?\s*"packslip:jubr\/variant-worktrees"\s*=/m);
+      expect(text).not.toContain("github:jubr/variant-worktrees");
+    });
+
+    it("requires a Mise that has the packslip backend", () => {
+      const { min_version } = readMise(exampleDirectory);
+
+      expect(min_version).toBeString();
+      expect(compare((min_version ?? "0").split(".").map(Number), PACKSLIP_BACKEND_MISE)).toBeGreaterThanOrEqual(0);
+    });
+
+    it("pins the exact bun version that the mise.toml of the repository root pins", () => {
+      expect(readMise(exampleDirectory).tools.bun).toBe(readMise(repositoryRoot).tools.bun);
+    });
+  });
+
+  it("installs dependencies in the directory of every watch with bun install", () => {
+    const { watches } = loadConfig({ cwd: exampleDirectory }).variant;
+
+    expect(Object.keys(watches).sort()).toEqual(["be", "fe"]);
+    for (const watch of Object.values(watches)) {
+      expect(watch.install).toMatch(/^bun install\b/);
+    }
+  });
+
+  it("tells in the README that example/ is no git checkout of its own and how to try it standalone", () => {
+    const readme = readFileSync(join(exampleDirectory, "README.md"), "utf8");
+
+    expect(readme).toMatch(/not (a|its own) git checkout/i);
+    expect(readme).toContain("git init .");
   });
 
   it("keeps the console across rebuilds in the dev servers of fe and be", () => {

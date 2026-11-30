@@ -65,6 +65,8 @@ variant create -s demo
 variant watch -s demo --detach
 ```
 
+Inside this repository `example/` is not a git checkout of its own, so those commands make worktrees of the whole parent checkout. To try the example standalone, move it into a clean git repository or run `git init .` in it first.
+
 ## Configuration
 
 An example `variants.yaml` at workspace main checkout:
