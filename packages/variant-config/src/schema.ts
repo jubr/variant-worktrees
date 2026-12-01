@@ -1,6 +1,7 @@
 import { isAbsolute } from "node:path";
 import { ChatRenamerConfigSchema } from "chat-renamer-config/schema";
 import { z } from "zod/v4";
+import { SPEC_PHASES } from "./spec-phase.js";
 import { parseLocalStamp } from "./stamp.js";
 
 export const DbTypeSchema = z.enum(["postgres", "mysql", "sqlite"]);
@@ -516,6 +517,20 @@ export const RuntimeWatchSchema = z.strictObject({
 });
 export type RuntimeWatch = z.infer<typeof RuntimeWatchSchema>;
 
+/** The spec phase a chat reported, with the title of the chat when it is known. */
+export const RuntimeChatSchema = z.strictObject({
+  id: z.string().min(1),
+  title: z.string().min(1).optional(),
+  phase: z.enum(SPEC_PHASES),
+});
+export type RuntimeChat = z.infer<typeof RuntimeChatSchema>;
+
+/** The chats that reported a phase of a variant, by editor. */
+export const RuntimeChatsSchema = z.strictObject({
+  /** Cursor chats, most recently reported first. */
+  cursor: z.array(RuntimeChatSchema).optional(),
+});
+
 /** Ephemeral state of one variant, written into the variant's own worktree. */
 export const RuntimeSchema = z.strictObject({
   slug: z.string().min(1).optional(),
@@ -527,6 +542,9 @@ export const RuntimeSchema = z.strictObject({
   db: RuntimeDbSchema.optional(),
   /** Keyed by the key of the entry in `variant.watches`. */
   watches: z.record(z.string().min(1), RuntimeWatchSchema).optional(),
+  /** The highest phase of the spec skills that ran on the variant. */
+  phase: z.enum(SPEC_PHASES).optional(),
+  chats: RuntimeChatsSchema.optional(),
 });
 export type Runtime = z.infer<typeof RuntimeSchema>;
 /** The runtime state as resolved: environment templates replaced, so the database port is a number. */
@@ -545,6 +563,8 @@ export const StateFileSchema = z.strictObject({
   mode: z.enum(["up", "watch"]).optional(),
   log: z.string().min(1).optional(),
   watches: z.record(z.string().min(1), RuntimeWatchSchema).optional(),
+  phase: z.enum(SPEC_PHASES).optional(),
+  chats: RuntimeChatsSchema.optional(),
 });
 export type StateFile = z.infer<typeof StateFileSchema>;
 

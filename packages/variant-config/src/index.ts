@@ -650,6 +650,7 @@ export type {
   ResolvedConfig,
   ResolvedRuntime,
   Runtime,
+  RuntimeChat,
   VariantRuntime,
   VariantsConfig,
   VariantsLocal,
@@ -673,6 +674,14 @@ export {
   variantsJsonSchema,
   variantsLocalJsonSchema,
 } from "./schema.js";
+export {
+  highestPhase,
+  SPEC_PHASE_EMOJI,
+  SPEC_PHASES,
+  type SpecPhase,
+  specPhaseEmoji,
+  specPhaseRank,
+} from "./spec-phase.js";
 export { formatLocalStamp, parseLocalStamp } from "./stamp.js";
 export { renderTemplate, type TemplateContext } from "./template.js";
 export { resolveMainVscodeDir } from "./vscode-dir.js";
