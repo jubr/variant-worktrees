@@ -31,6 +31,8 @@ export { readyProbeLine } from "./ready.js";
 export { redacted } from "./redact.js";
 export { resolveSlug, sanitizeSlug } from "./slug.js";
 export type {
+  BootstrapOptions,
+  BootstrapResult,
   DatabaseAdapter,
   DeprovisionResult,
   DownResult,

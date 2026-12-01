@@ -286,9 +286,33 @@ export interface InitResult {
   } | null;
 }
 
+/** What `bootstrap` does: the layout options, and the options of `init` for the steps in the clone. */
+export interface BootstrapOptions extends InitOptions {
+  /** The git URL to clone. */
+  url: string;
+  /** The root folder, resolved against the working directory; the abbreviation by default. */
+  root?: string;
+  /** `variant.abbr`; derived from the name of the checkout by default. */
+  abbr?: string;
+}
+
+/** What `bootstrap` did, step by step. */
+export interface BootstrapResult {
+  /** The directory `bootstrap` acted in. */
+  directory: string;
+  url: string;
+  abbr: string;
+  /** The root folder, absolute. */
+  root: string;
+  /** The clone, absolute: `<root>/<name of the repository>`. */
+  main: string;
+}
+
 export interface VariantClient {
   /** Bootstraps the directory: `variants.yaml` from autodetection, the `.gitignore` line and the Mise entry. */
   init(options?: InitOptions): Promise<InitResult>;
+  /** Sets up the workspace layout for a git URL: the root folder, the clone, the links, the Mise file and the init steps. */
+  bootstrap(options: BootstrapOptions): Promise<BootstrapResult>;
   create(
     slug?: string,
     options?: { from?: string; pullFf?: boolean; miseInstall?: "bg" | "sync" | "no" },

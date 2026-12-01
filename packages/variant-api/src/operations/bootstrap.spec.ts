@@ -1,0 +1,175 @@
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { createVariantClient } from "../index.js";
+import { fakeMise } from "../test/mise-mock.js";
+import { checkoutName } from "./bootstrap.js";
+
+/** Specification: openspec/specs/variant-api/bootstrap/spec.md */
+
+describe("bootstrap names", () => {
+  it.each([
+    ["https://github.com/jubr/variant-worktrees.git", "variant-worktrees"],
+    ["git@github.com:jubr/variant-worktrees.git", "variant-worktrees"],
+    ["ssh://git@example.test:2222/acme/shop-api.git", "shop-api"],
+    ["file:///srv/git/shop-api.git", "shop-api"],
+    ["/srv/git/variant-worktrees/", "variant-worktrees"],
+    ["https://example.test/acme/shop-api", "shop-api"],
+    ["shop:api.git", "api"],
+  ])("takes the checkout name of %s as %s", (url, expected) => {
+    expect(checkoutName(url)).toBe(expected);
+  });
+
+  it.each([
+    "",
+    "   ",
+    "/",
+    ".git",
+    "https://example.test/",
+    "host:",
+  ])("refuses the URL %p without a last segment", (url) => {
+    expect(() => checkoutName(url)).toThrow(/URL/);
+  });
+});
+
+let work: string;
+let saved: NodeJS.ProcessEnv;
+
+/** The variables detection reads; a test clears them so the machine's own database settings cannot decide a case. */
+const DETECTED = /^(DATABASE_URL|(POSTGRES|MYSQL|MARIADB|SQLITE)_[A-Z]+)$/;
+
+beforeEach(() => {
+  work = realpathSync(mkdtempSync(join("/tmp", "variant-bootstrap-")));
+  saved = { ...process.env };
+  for (const name of Object.keys(process.env)) {
+    if (DETECTED.test(name)) {
+      delete process.env[name];
+    }
+  }
+});
+
+afterEach(() => {
+  process.env = saved;
+  rmSync(work, { recursive: true, force: true });
+});
+
+const git = (cwd: string, ...args: string[]): string =>
+  execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8" }).trim();
+
+/** A repository `<work>/remotes/<name>` with the given files, committed, to clone from. */
+const remote = (name: string, files: Record<string, string> = { "README.md": "hello\n" }): string => {
+  const path = join(work, "remotes", name);
+  mkdirSync(path, { recursive: true });
+  execFileSync("git", ["init", "-q", "-b", "main", path]);
+  git(path, "config", "user.email", "variant@example.test");
+  git(path, "config", "user.name", "Variant Tests");
+  for (const [file, content] of Object.entries(files)) {
+    mkdirSync(dirname(join(path, file)), { recursive: true });
+    writeFileSync(join(path, file), content);
+  }
+  git(path, "add", "-A");
+  git(path, "commit", "-q", "-m", "initial");
+  return path;
+};
+
+/** The directory bootstrap acts in: empty, with a fake Mise beside it. */
+const setup = (mise: Parameters<typeof fakeMise>[1] = {}) => {
+  const dir = join(work, "dir");
+  mkdirSync(dir, { recursive: true });
+  const fake = fakeMise(work, { configLs: "[]", ...mise });
+  const client = createVariantClient({ cwd: dir, miseBinPath: fake.binary, worktree: false });
+  return { dir, fake, client };
+};
+
+describe("bootstrap clone", () => {
+  it("clones into a root named after the abbreviation of the checkout", async () => {
+    const url = remote("shop-api");
+    const { dir, client } = setup();
+
+    const result = await client.bootstrap({ url });
+
+    expect(result).toMatchObject({ abbr: "sa", root: join(dir, "sa"), main: join(dir, "sa", "shop-api"), url });
+    expect(readFileSync(join(dir, "sa", "shop-api", "README.md"), "utf8")).toBe("hello\n");
+  });
+  it("uses an explicit abbreviation as the root", async () => {
+    const url = remote("shop-api");
+    const { dir, client } = setup();
+
+    const result = await client.bootstrap({ url, abbr: "shop" });
+
+    expect(result).toMatchObject({ abbr: "shop", root: join(dir, "shop") });
+    expect(existsSync(join(dir, "shop", "shop-api", "README.md"))).toBe(true);
+  });
+
+  it("clones into an explicit root with missing parents", async () => {
+    const url = remote("shop-api");
+    const { dir, client } = setup();
+
+    const result = await client.bootstrap({ url, root: "work/area" });
+
+    expect(result.main).toBe(join(dir, "work", "area", "shop-api"));
+    expect(result.abbr).toBe("sa");
+    expect(existsSync(join(dir, "work", "area", "shop-api", "README.md"))).toBe(true);
+  });
+
+  it("keeps the files of an existing root", async () => {
+    const url = remote("shop-api");
+    const { dir, client } = setup();
+    mkdirSync(join(dir, "sa"));
+    writeFileSync(join(dir, "sa", "notes.txt"), "mine\n");
+
+    await client.bootstrap({ url });
+
+    expect(readFileSync(join(dir, "sa", "notes.txt"), "utf8")).toBe("mine\n");
+    expect(existsSync(join(dir, "sa", "shop-api", "README.md"))).toBe(true);
+  });
+
+  it.each(["Shop", "a.b", "", "-a", "a--b"])("refuses the abbreviation %p before creating anything", async (abbr) => {
+    const url = remote("shop-api");
+    const { dir, client } = setup();
+
+    await expect(client.bootstrap({ url, abbr })).rejects.toThrow(/abbr/);
+
+    expect(existsSync(join(dir, "sa"))).toBe(false);
+    expect(existsSync(join(dir, abbr))).toBe(abbr === "");
+  });
+
+  it("refuses an existing checkout and changes nothing", async () => {
+    const url = remote("shop-api");
+    const { dir, client } = setup();
+    mkdirSync(join(dir, "sa", "shop-api"), { recursive: true });
+    writeFileSync(join(dir, "sa", "shop-api", "keep.txt"), "kept\n");
+
+    await expect(client.bootstrap({ url })).rejects.toThrow(join(dir, "sa", "shop-api"));
+
+    expect(readFileSync(join(dir, "sa", "shop-api", "keep.txt"), "utf8")).toBe("kept\n");
+  });
+
+  it("refuses a URL without a name before creating anything", async () => {
+    const { dir, client } = setup();
+
+    await expect(client.bootstrap({ url: "https://example.test/" })).rejects.toThrow(/URL/);
+    await expect(client.bootstrap({ url: "  " })).rejects.toThrow(/url/);
+
+    expect(existsSync(join(dir, "example.test"))).toBe(false);
+  });
+
+  it("removes a root it created when the clone fails, with the message of git", async () => {
+    const { dir, client } = setup();
+
+    await expect(client.bootstrap({ url: join(work, "remotes", "missing") })).rejects.toThrow(/missing|repository/i);
+
+    expect(existsSync(join(dir, "missing"))).toBe(false);
+  });
+
+  it("leaves an existing root as it was when the clone fails", async () => {
+    const { dir, client } = setup();
+    mkdirSync(join(dir, "m"));
+    writeFileSync(join(dir, "m", "notes.txt"), "mine\n");
+
+    await expect(client.bootstrap({ url: join(work, "remotes", "missing") })).rejects.toThrow();
+
+    expect(readFileSync(join(dir, "m", "notes.txt"), "utf8")).toBe("mine\n");
+  });
+});
