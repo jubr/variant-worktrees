@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- The signed packslip bundle of a release declares shell completions for `bash`, `zsh` and `fish`, produced by running `variant completions {shell}`. `release.toml` at the repository root holds the declaration, and the signing job in `packslip.yaml` checks the repository out and passes it as the manifest. The `variant` command is named there and no longer by the `bin` input of the action.
+
 ### Changed
 
 - `variant.baseBranch` is detected when `variants.yaml` does not set it: the branch `origin/HEAD` points at, else `init.defaultBranch` when that local branch exists, else a local `main` or `master`, else the checked-out branch, from local git state without a fetch; `main` when none is found. A repository whose default branch is `master`, `develop` or `trunk` now works with `variant create` without editing the file, and `variant config` names the signal. Behavior change: a file without `baseBranch` in a repository whose `origin/HEAD` is not `main` used to resolve to `main` and now resolves to that branch, so `implode` checks the merge against it; set `variant.baseBranch: main` to keep the old value.

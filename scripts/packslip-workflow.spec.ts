@@ -79,7 +79,7 @@ describe("packslip workflow", () => {
     });
     const action = signing?.steps?.find((step) => step.uses?.startsWith("jdx/packslip@"));
     expect(commitPin.test(pinOf(action?.uses, "jdx/packslip"))).toBe(true);
-    expect(action?.with?.bin).toBe("variant");
+    expect(action?.with?.bin).toBeUndefined();
     expect(action?.with?.upload).toBe(false);
     expect(action?.with?.token).toBeUndefined();
     expect(action?.with?.download).toBeUndefined();
@@ -103,6 +103,23 @@ describe("packslip workflow", () => {
     expect(uploadText).toContain("inputs.tag");
     expect(uploadText).toContain("packslip.sigstore.json");
     expect(uploadText).toContain("--clobber");
+  });
+});
+
+describe("packslip workflow manifest", () => {
+  test("checks out the repository without credentials and passes release.toml as the manifest", () => {
+    const jobs = workflow("packslip.yaml").jobs ?? {};
+    const signing = Object.values(jobs).find((job) => job.steps?.some((step) => step.uses?.startsWith("jdx/packslip@")));
+    const steps = signing?.steps ?? [];
+    const checkout = steps.findIndex((step) => step.uses?.startsWith("actions/checkout@"));
+    const action = steps.findIndex((step) => step.uses?.startsWith("jdx/packslip@"));
+
+    expect(checkout).toBeGreaterThanOrEqual(0);
+    expect(checkout).toBeLessThan(action);
+    expect(commitPin.test(pinOf(steps[checkout]?.uses, "actions/checkout"))).toBe(true);
+    expect(steps[checkout]?.with?.["persist-credentials"]).toBe(false);
+    expect(steps[action]?.with?.manifest).toBe("release.toml");
+    expect(signing?.permissions?.contents).toBe("read");
   });
 });
 

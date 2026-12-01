@@ -96,6 +96,7 @@ The shell argument is required: an unsupported or missing shell fails and names 
 
 The scripts complete the subcommands, the flags of each one, and the slugs of existing variants, read live from the local variant state and `_v-*` worktrees (never the database).
 Regenerate the script after you upgrade `variant`; the `eval`/`source` forms do it on every shell start.
+The signed [packslip](https://packslip.dev) release bundle also declares these completions for `bash`, `zsh`, and `fish`, so a tool that installs `variant` from it can generate them by running `variant completions <shell>`.
 
 ```bash
 # zsh: after compinit, in ~/.zshrc
