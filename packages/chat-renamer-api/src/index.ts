@@ -5,6 +5,7 @@
  */
 
 export * from "./awake";
+export * from "./chat-emoji";
 export * from "./chat-existing-plan";
 export * from "./chat-existing-rename";
 export * from "./chat-rename-patterns";

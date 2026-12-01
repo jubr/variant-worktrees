@@ -9,6 +9,7 @@ import {
   readFirstPrompt as readStoredFirstPrompt,
   renameChat,
   renameChatFromPrompt,
+  setChatEmoji,
   type TitleDecision,
 } from "chat-renamer-api";
 import * as vscode from "vscode";
@@ -34,8 +35,8 @@ const logged =
   };
 
 /**
- * Registers the `renameChat(id, title)`, `renameChatFromPrompt(id, prompt)`, `renameExistingChats()` and
- * `renameActiveChat()` commands under `names`.
+ * Registers the `renameChat(id, title)`, `renameChatFromPrompt(id, prompt)`, `renameExistingChats()`,
+ * `renameActiveChat()` and `setChatEmoji(id, emoji)` commands under `names`.
  */
 export const registerRenameChatCommands = (
   context: vscode.ExtensionContext,
@@ -165,6 +166,15 @@ export const registerRenameChatCommands = (
           return notRenamed(why, `This chat was not renamed: ${why}`);
         }
         return true;
+      }),
+    ),
+    vscode.commands.registerCommand(
+      names.setChatEmoji,
+      logged(log, "setChatEmoji", async (id: string, emoji: string) => {
+        if (disabled()) {
+          return false;
+        }
+        return setChatEmoji(resolveChatRenameDeps(context), id, emoji);
       }),
     ),
   ];

@@ -8,6 +8,8 @@ export type ChatRenamerNames = {
   renameExistingChats: string;
   /** Command id for renaming the chat the user currently has selected. */
   renameActiveChat: string;
+  /** Command id for putting an emoji in front of the title of a chat, by id. */
+  setChatEmoji: string;
   /** Configuration section holding `trigger`, `hookScope`, `activationPatterns`, `worktreePrefixes` and `renameExistingDays`. */
   configSection: string;
   /** File name of the hook script written to `.cursor/hooks/`. */
@@ -29,6 +31,7 @@ export const chatRenamerNames = ({
   renameChatFromPrompt: `${commandPrefix}.renameChatFromPrompt`,
   renameExistingChats: `${commandPrefix}.renameExistingChats`,
   renameActiveChat: `${commandPrefix}.renameActiveChat`,
+  setChatEmoji: `${commandPrefix}.setChatEmoji`,
   configSection,
   hookScriptName: `${commandPrefix}-chat-rename.sh`,
 });
