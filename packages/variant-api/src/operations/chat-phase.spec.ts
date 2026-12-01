@@ -278,8 +278,9 @@ describe("client.chatPhase", () => {
       }));
   });
 
-  describe("with variant.phaseEmoji", () => {
-    const configured = 'db:\n  type: sqlite\nvariant:\n  phaseEmoji:\n    iterate: "🛠️"\n    iterate-done: "✅"\n';
+  describe("with variant.phase.emoji", () => {
+    const configured =
+      'db:\n  type: sqlite\nvariant:\n  phase:\n    emoji:\n      iterate: "🛠️"\n      iterate-done: "✅"\n';
 
     it("gives the hook and the result the emoji of the setting", () =>
       withProject(async ({ client }) => {

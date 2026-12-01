@@ -319,7 +319,7 @@ export const collectRecords = async (
       ...(found?.runtime.phase
         ? {
             phase: found.runtime.phase,
-            phaseEmoji: specPhaseEmoji(found.runtime.phase, context.config.variant.phaseEmoji),
+            phaseEmoji: specPhaseEmoji(found.runtime.phase, context.config.variant.phase.emoji),
           }
         : {}),
       ...(options.verbose && found ? { runtime: runtimeStatus(found, watches ?? {}) } : {}),

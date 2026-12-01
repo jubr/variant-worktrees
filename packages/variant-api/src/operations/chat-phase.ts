@@ -71,7 +71,7 @@ export const chatPhaseVariant = async (
   };
   write(recorded?.cursor);
 
-  const emoji = specPhaseEmoji(phase, config.variant.phaseEmoji);
+  const emoji = specPhaseEmoji(phase, config.variant.phase.emoji);
   let outcome: ChatEmojiOutcome = { status: "skipped" };
   let title = recorded?.entry.title;
   if (changed && chatId !== undefined && recorded !== undefined && options.setEmoji !== undefined) {
