@@ -1,0 +1,41 @@
+## Why
+
+A person runs several variants at once, each with one or more Cursor chats that work through the spec skills (`vw-spec-start`, `vw-spec-iterate`, `vw-spec-pipeline`, `vw-spec-wrapup`). Nothing in the Variant Worktrees view, the variants app or the chat list says how far a variant has got, so the person opens chats to find out which one is waiting for review or ready to wrap up.
+
+## What Changes
+
+- A variant gains a **spec phase**: the highest phase of the spec skills that has run on it. The phases are ordered `start`, `start-done`, `iterate`, `iterate-done`, `pipeline`, `pipeline-done`, `wrapup`, `wrapup-done`. A lookup table gives each phase one emoji. The phase never goes down.
+- A new command `variant chat phase <phase>` records a phase. The skills call it as their first and last numbered step. The chat is found from `--chat-id`, else `CURSOR_CONVERSATION_ID`, else the chat that reported last on that variant. The command records the chat in `runtime.chats.cursor[]` (most recently used first, each `{id, title, phase}`) and the phase in `runtime.phase`.
+- When a phase raises `runtime.phase`, the command asks the editor, over the extension socket, to put the phase's emoji in front of that chat's title.
+- The Variant Worktrees view and the variants app show the phase emoji and a space before each variant's name.
+- chat-renamer gains a command **Set chat emoji** (`chatId`, `emoji`) that replaces the leading emoji of a chat title, or puts one in front. `variant-vscode` embeds it like the other rename commands.
+- The four spec skills report their phase through the new command.
+- Non-goals: detecting phases without the skills (hooks, transcripts, git side effects), an MCP tool for the command, emoji for chats of other agents than Cursor, keeping the emoji when the chat is renamed later, and a Cursor-URI fallback when the editor extension is not running.
+
+## Capabilities
+
+### New Capabilities
+
+- `variant-api/chat-phase`: the phases, their order and emoji, the recorded `phase` and `chats.cursor[]`, the record fields the views read, and the rule that decides when a chat gets an emoji.
+- `variant-cli/chat-phase`: `variant chat phase <phase>`, its chat id resolution, output and exit codes.
+- `chat-renamer-api/chat-emoji`: how an emoji is put in a chat title, and the editor-independent call that sets it.
+- `chat-renamer/chat-emoji`: the **Set chat emoji** command of Chat Renamer and of Variant Worktrees.
+- `meta/spec-skills`: the spec skills report their phase with `variant chat phase`.
+
+### Modified Capabilities
+
+- `variant-config/core`: the runtime state records `phase` and `chats`.
+- `variant-vscode/ipc-endpoint`: a `setChatEmoji` request that the extension runs through the embedded renamer.
+- `variant-vscode/variants-tree`: the phase emoji leads the label of a row.
+- `variant-ui/variants-view`: the phase emoji leads the slug of a row.
+
+## Impact
+
+- `packages/variant-config`: `phase` and `chats` in the runtime and state file schemas, the phase table, `variants.local.yaml.schema.json`.
+- `packages/variant-api`: a `chatPhase` operation and client method, `phase` and `phaseEmoji` on variant records and `chats` in the verbose runtime, the editor request helper.
+- `packages/variant-cli`: the `chat` command, completions, help.
+- `packages/variant-ipc`, `packages/variant-vscode`: the `setChatEmoji` request handler, the tree label, `variant.setChatEmoji` in the manifest.
+- `packages/chat-renamer-api`, `packages/chat-renamer-vscode`: title function, `setChatEmoji`, command id and manifest entry.
+- `packages/variant-ui`, `packages/variant-server`: the `Variant` model and the row.
+- `.agents/skills/vw-spec-{start,iterate,pipeline,wrapup}/SKILL.md` and a script test that guards them.
+- `README.md`, `docs/`, the changelogs of the root, `variant-vscode` and `chat-renamer`.

@@ -1,0 +1,133 @@
+## Purpose
+
+Records how far the spec workflow has got on a variant and in which Cursor chats, and decides when a chat title gets the emoji of that progress, so views and chat lists show it without opening the chats.
+
+## ADDED Requirements
+
+### Requirement: Phases are ordered and each has an emoji
+
+The library SHALL know eight phases of the spec workflow, in this order from lowest to highest, each with one emoji:
+
+| Phase           | Emoji | Meaning                      |
+| --------------- | ----- | ---------------------------- |
+| `start`         | ▶️    | `vw-spec-start` has started  |
+| `start-done`    | ⏯️    | `vw-spec-start` is done      |
+| `iterate`       | 🔨    | `vw-spec-iterate` has started |
+| `iterate-done`  | 🧪    | local gates pass             |
+| `pipeline`      | 🚦    | `vw-spec-pipeline` has started |
+| `pipeline-done` | 🟢    | the pull request checks pass |
+| `wrapup`        | 📦    | `vw-spec-wrapup` has started |
+| `wrapup-done`   | 🎁    | `vw-spec-wrapup` is done     |
+
+The highest of several phases SHALL be the one later in that order. The table SHALL be exported so that views and the editor read the same emoji.
+
+#### Scenario: Order decides the highest
+
+- **WHEN** the phases `iterate` and `start-done` are compared
+- **THEN** `iterate` is the highest
+
+#### Scenario: Emoji lookup
+
+- **WHEN** the emoji of `pipeline` is looked up
+- **THEN** it is 🚦
+
+### Requirement: Recording a phase
+
+`chatPhase` with a phase SHALL record it in the runtime state of the variant it resolves, in the `.cache/variant/state.yaml` of that variant's worktree. `runtime.phase` SHALL become the highest of its current value and the phase and SHALL NOT go down. With a chat id, `runtime.chats.cursor` SHALL hold an entry `{id, phase}` for that chat, whose `phase` is the highest of its own and the phase, and that entry SHALL move to the front of the list: the list is ordered most recently reported first, and a chat appears once. Without a chat id the chat at the front of `runtime.chats.cursor`, the most recently reported one, SHALL be used as if its id had been given; when that list is empty or absent, only `runtime.phase` changes. The result SHALL name the slug, the phase reported (`reported`), `runtime.phase` before (`previous`) and after (`phase`), whether `runtime.phase` changed, and the emoji of `phase`. It SHALL fail naming the slug when the variant has no worktree, and when the phase is not one of the eight.
+
+#### Scenario: First phase
+
+- **WHEN** `demo` has no recorded phase and `start` is recorded for chat `c1`
+- **THEN** `runtime.phase` is `start` and `runtime.chats.cursor` is `[{id: c1, phase: start}]`
+- **AND** the result says the phase changed
+
+#### Scenario: A lower phase does not lower runtime.phase
+
+- **WHEN** `runtime.phase` is `iterate-done` and `start` is recorded for chat `c2`
+- **THEN** `runtime.phase` is still `iterate-done` and the result says it did not change
+- **AND** chat `c2` is the first entry of `runtime.chats.cursor` with phase `start`
+
+#### Scenario: The most recent chat comes first
+
+- **WHEN** `c1` reports a phase, then `c2`, then `c1` again
+- **THEN** `runtime.chats.cursor` lists `c1` then `c2`, each once
+
+#### Scenario: No chat id falls back to the most recent chat
+
+- **WHEN** `runtime.chats.cursor` lists `c2` then `c1` and a phase is recorded without a chat id
+- **THEN** the phase is recorded for chat `c2`, which stays the first entry
+- **AND** the result names chat `c2`
+
+#### Scenario: No chat id and no chats
+
+- **WHEN** `runtime.chats` is empty and a phase is recorded without a chat id
+- **THEN** `runtime.phase` is updated and `runtime.chats` is unchanged
+- **AND** the result names no chat
+
+#### Scenario: Unknown variant directory
+
+- **WHEN** the slug has no worktree
+- **THEN** the call fails naming the slug and writes nothing
+
+### Requirement: The phase outlives the watches
+
+`down`, and every other operation that rewrites the runtime state of a variant, SHALL keep `phase` and `chats`. `implode` removes them with the worktree.
+
+#### Scenario: Down keeps the phase
+
+- **WHEN** `runtime.phase` is `pipeline` and `down` stops the watches of `demo`
+- **THEN** `runtime.phase` is still `pipeline` and `runtime.chats` is unchanged
+
+#### Scenario: Watch keeps the phase
+
+- **WHEN** `runtime.phase` is `iterate` and `watch` starts for `demo`
+- **THEN** `runtime.phase` is still `iterate`
+
+### Requirement: Records carry the phase
+
+Every variant record SHALL carry `phase` and `phaseEmoji` when `runtime.phase` is recorded, and neither otherwise. `runtime.chats` SHALL be part of the meta information `status` and `list` with `verbose` return. A change of the phase SHALL be delivered to subscribers as a change of the record.
+
+#### Scenario: Record with a phase
+
+- **WHEN** `runtime.phase` of `demo` is `iterate-done`
+- **THEN** the record of `demo` from `list` has `phase: iterate-done` and `phaseEmoji: 🧪`
+
+#### Scenario: Record without a phase
+
+- **WHEN** no phase was ever recorded for `demo`
+- **THEN** its record has neither `phase` nor `phaseEmoji`
+
+#### Scenario: Subscriber sees the change
+
+- **WHEN** a phase is recorded for `demo` while a subscriber listens
+- **THEN** the subscriber receives a set whose `demo` record has the new `phase`
+
+#### Scenario: Verbose runtime lists the chats
+
+- **WHEN** `status` is called for a variant whose chat `c1` reported `start`
+- **THEN** `runtime.chats.cursor` holds `{id: c1, phase: start}`
+
+### Requirement: A raised phase asks the editor to set the chat emoji
+
+When the recorded phase changes `runtime.phase` and a chat is known (given, or found by the fallback above), `chatPhase` SHALL call the editor hook the caller supplied with the chat id and the emoji of the new phase, once. It SHALL NOT call it when `runtime.phase` did not change, when no chat is known, or when the caller supplied no hook. A hook that answers a `title` SHALL have that title stored in the chat's entry. A hook that fails or is unavailable SHALL NOT fail the call and SHALL NOT undo the recorded phase: the result reports the emoji as `set`, `skipped` (not asked) or `failed` (with the reason). A caller-supplied `title` SHALL be stored in the chat's entry when the hook gives none.
+
+#### Scenario: Raise sets the emoji
+
+- **WHEN** `runtime.phase` rises from `start` to `start-done` for chat `c1` and the hook answers `{title: "⏯️ demo"}`
+- **THEN** the hook was called once with `c1` and ⏯️
+- **AND** the entry of `c1` has title `⏯️ demo` and the result reports the emoji as `set`
+
+#### Scenario: Same phase asks nothing
+
+- **WHEN** chat `c2` records `start` while `runtime.phase` is `iterate`
+- **THEN** the hook is not called and the result reports the emoji as `skipped`
+
+#### Scenario: Unavailable editor
+
+- **WHEN** the phase rises and the hook rejects
+- **THEN** the phase and the chat entry are recorded, the call succeeds, and the result reports the emoji as `failed` with the reason
+
+#### Scenario: Title given by the caller
+
+- **WHEN** a phase is recorded with title `demo` and no hook
+- **THEN** the entry of the chat has title `demo`
