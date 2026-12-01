@@ -100,6 +100,15 @@ The Variants view lists them, the agents work in one each, and a chat is named a
 
 ## Starting from this layout
 
+For a new project, one command creates the root folder, clones the project into it, links the shared files, writes `mise.local.toml` and runs `variant init` in the clone:
+
+```bash
+variant bootstrap --url <repository>
+```
+
+[`variant bootstrap`](./commands#variant-bootstrap) explains each step and its options.
+It replaces the manual steps below, which show the same thing in a shell:
+
 Create the root folder, clone the project into it, and add the symlinks and the Mise file:
 
 ```bash

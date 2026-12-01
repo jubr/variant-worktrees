@@ -35,6 +35,25 @@ Each tool below says only what differs from that command, and lists the paramete
 `slug` is optional for the operations that support git worktree detection, and an explicit slug always takes precedence.
 Every result is returned as JSON text.
 
+### `variant_bootstrap`
+
+[`variant bootstrap`](/guide/commands#variant-bootstrap) in the working directory of the server.
+It returns what each step did: the root, the checkout, each symlink with its status, the Mise file, the trust of the clone and the `init` result.
+It acts in-process, not through the editor.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `url` | string | yes | Git URL to clone |
+| `root` | string | no | Root folder, relative to the working directory; default is the abbreviation of the checkout name |
+| `abbr` | string | no | Project abbreviation ([`variant.abbr`](/guide/configuration#variant-abbr)); default is derived from the checkout name |
+| `symlinks` | string | no | Comma-separated names linked from the root into the checkout; default `.agents,.vscode,AGENTS.md,CONTRIBUTING.md,CLAUDE.md` |
+| `miseTrust` | `yes` or `no` | no | Run `mise trust --all` in the clone before the init steps, default `no` |
+| `prefix` | string | no | Worktree directory prefix, default `_v-` |
+| `file` | boolean | no | Write `variants.yaml` |
+| `gitignore` | boolean | no | Add the worktree pattern to `.gitignore` |
+| `mise` | boolean | no | Add the variant CLI to the Mise configuration |
+| `force` | boolean | no | Replace the `variants.yaml` of the clone when it exists |
+
 ### `variant_init`
 
 [`variant init`](/guide/commands#variant-init) in the working directory of the server.
