@@ -28,7 +28,7 @@ The Commands page SHALL have the second-level sections *Basic commands* and *Lif
 
 ### Requirement: Workspace page
 
-A page *Workspace*, the last page of the Variant Worktrees group, SHALL describe an ideal workspace for the tool. It SHALL show an ASCII tree whose root directory is `vw` and which holds the main checkout, one or two `_v-*` variant worktrees as siblings of it, `AGENTS.md`, `CONTRIBUTING.md` and `.agents` as symlinks into the main checkout (marked as such), and a `_ref` directory that `.cursorindexingignore` names. It SHALL give the reasoning for the layout, including why the worktrees are siblings of the primary checkout on `main`. Its section *Starting from this layout* SHALL show `variant bootstrap <repository>` as the way to create the layout for a new project, say that it replaces the manual steps that the section lists after it, and link to `/guide/commands#variant-bootstrap`.
+A page *Workspace*, the last page of the Variant Worktrees group, SHALL describe an ideal workspace for the tool. It SHALL show an ASCII tree whose root directory is `vw` and which holds the main checkout, one or two `_v-*` variant worktrees as siblings of it, `AGENTS.md`, `CONTRIBUTING.md` and `.agents` as symlinks into the main checkout (marked as such), and a `_ref` directory that `.cursorindexingignore` names. It SHALL give the reasoning for the layout, including why the worktrees are siblings of the primary checkout on `main`. Its section *Starting from this layout* SHALL show `variant bootstrap --url <repository>` as the way to create the layout for a new project, say that it replaces the manual steps that the section lists after it, and link to `/guide/commands#variant-bootstrap`.
 
 #### Scenario: Workspace page shows and explains the layout
 
