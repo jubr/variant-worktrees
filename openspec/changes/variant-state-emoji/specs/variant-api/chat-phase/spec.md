@@ -134,20 +134,20 @@ When the recorded phase changes `runtime.phase` and a chat is known (given, or f
 
 ### Requirement: The emoji of a phase follows the configuration
 
-The emoji of a phase SHALL be the one of the resolved `variant.phaseEmoji` of the configuration the call runs with (`variant-config/cfg-settings`), which is the default table above for every phase the configuration does not override. That emoji SHALL be the `phaseEmoji` of every variant record, the `phaseEmoji` of the `chatPhase` result, and the emoji the editor hook is called with.
+The emoji of a phase SHALL be the one of the resolved `variant.phase.emoji` of the configuration the call runs with (`variant-config/cfg-settings`), which is the default table above for every phase the configuration does not override. That emoji SHALL be the `phaseEmoji` of every variant record, the `phaseEmoji` of the `chatPhase` result, and the emoji the editor hook is called with.
 
 #### Scenario: Record uses the override
 
-- **WHEN** `variant.phaseEmoji` is `{iterate-done: "✅"}` and `runtime.phase` of `demo` is `iterate-done`
+- **WHEN** `variant.phase.emoji` is `{iterate-done: "✅"}` and `runtime.phase` of `demo` is `iterate-done`
 - **THEN** the record of `demo` from `list` has `phaseEmoji: ✅`
 
 #### Scenario: Hook and result use the override
 
-- **WHEN** `variant.phaseEmoji` is `{iterate: "🛠️"}` and `iterate` raises `runtime.phase` for chat `c1`
+- **WHEN** `variant.phase.emoji` is `{iterate: "🛠️"}` and `iterate` raises `runtime.phase` for chat `c1`
 - **THEN** the hook was called once with `c1` and 🛠️
 - **AND** the result has `phaseEmoji: 🛠️`
 
 #### Scenario: Not overridden
 
-- **WHEN** `variant.phaseEmoji` overrides only `iterate` and `pipeline` is recorded
+- **WHEN** `variant.phase.emoji` overrides only `iterate` and `pipeline` is recorded
 - **THEN** the emoji is 🚦
