@@ -81,6 +81,11 @@ body {
   font-weight: 600;
 }
 
+/* The spec phase of the variant, in front of the slug. The title names the phase. */
+.phase {
+  cursor: default;
+}
+
 /* The icon shape and the label carry the state; the colour only supports them. */
 .state {
   display: inline-flex;

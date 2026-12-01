@@ -50,6 +50,54 @@ describe("variant rows", () => {
     expect(iconOf(row("demo"))).toContain("codicon-arrow-up");
   });
 
+  describe("the phase emoji", () => {
+    it("begins the text of the row, followed by one space and the slug", () => {
+      renderList([{ slug: "demo", phase: "iterate-done", phaseEmoji: "🧪" }]);
+
+      expect(row("demo").textContent?.startsWith("🧪 demo")).toBe(true);
+    });
+
+    it("has the phase as its tooltip and is hidden from assistive technology", () => {
+      renderList([{ slug: "demo", phase: "iterate-done", phaseEmoji: "🧪" }]);
+
+      const emoji = within(row("demo")).getByText("🧪");
+
+      expect(emoji.getAttribute("title")).toBe("iterate-done");
+      expect(emoji.getAttribute("aria-hidden")).toBe("true");
+    });
+
+    it("leaves the accessible name of the row at the slug", () => {
+      renderList([{ slug: "demo", phase: "iterate-done", phaseEmoji: "🧪" }]);
+
+      expect(screen.getByRole("listitem", { name: "demo" })).toBeTruthy();
+    });
+
+    it("shows the slug alone for a variant without a phase", () => {
+      renderList([{ slug: "demo" }]);
+
+      expect(row("demo").textContent?.startsWith("demo")).toBe(true);
+      expect(row("demo").querySelector(".phase")).toBeNull();
+    });
+
+    it("shows the new emoji when the host delivers a new set", () => {
+      const transport = renderList([{ slug: "demo", phase: "start", phaseEmoji: "▶️" }]);
+
+      act(() => transport.host.publish([{ slug: "demo", phase: "iterate", phaseEmoji: "🔨" }]));
+
+      expect(row("demo").textContent?.startsWith("🔨 demo")).toBe(true);
+      expect(within(row("demo")).queryByText("▶️")).toBeNull();
+    });
+
+    it("leaves the order of the rows to the slugs", () => {
+      renderList([
+        { slug: "zeta", phase: "pipeline-done", phaseEmoji: "🟢" },
+        { slug: "alpha", phase: "iterate", phaseEmoji: "🔨" },
+      ]);
+
+      expect(screen.getAllByRole("listitem").map((item) => item.getAttribute("data-slug"))).toEqual(["alpha", "zeta"]);
+    });
+  });
+
   it("shows the schemas of a multi variant on its row", () => {
     renderList([{ slug: "demo", schemas: ["v_demo-east", "v_demo-west"] }]);
 

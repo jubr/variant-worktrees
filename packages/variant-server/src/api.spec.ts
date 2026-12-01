@@ -18,6 +18,18 @@ describe("snapshot", () => {
     ));
 });
 
+describe("phase", () => {
+  it("passes the phase and its emoji of a record through", () =>
+    withServer(
+      async ({ call }) => {
+        const response = await call("GET", "/api/variants");
+
+        expect(JSON.parse(response.body)).toEqual([record("demo", { phase: "iterate", phaseEmoji: "🔨" })]);
+      },
+      { records: [record("demo", { phase: "iterate", phaseEmoji: "🔨" })] },
+    ));
+});
+
 describe("events", () => {
   it("starts with the current records", () =>
     withServer(

@@ -35,6 +35,14 @@ export const VariantRow = ({ variant }: { variant: Variant }) => {
 
   return (
     <li className="variant-row" data-slug={slug} aria-labelledby={`variant-${slug}`} aria-busy={pending}>
+      {variant.phaseEmoji ? (
+        <>
+          {/* AIDEV-NOTE: hidden from assistive technology; the row is named by the slug alone (aria-labelledby). */}
+          <span className="phase" title={variant.phase} aria-hidden="true">
+            {variant.phaseEmoji}
+          </span>{" "}
+        </>
+      ) : null}
       <span className="slug" id={`variant-${slug}`}>
         {slug}
       </span>
