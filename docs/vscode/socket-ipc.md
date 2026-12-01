@@ -36,3 +36,10 @@ The directory that contains the real `AGENTS.md` also contains the `_v-*` worktr
 `resolveMainVscodeDir` is that directory's `.vscode`, whether resolution starts at a worktree, a nested path inside the worktree, or the repo root.
 The socket path is `.vscode/variant-worktrees.sock` on that directory.
 A worktree `.vscode`, including one that contains `settings.json`, is not the endpoint.
+
+## Set chat emoji
+
+`variant chat phase` sends `{"name":"setChatEmoji","args":{"chatId":"<id>","emoji":"<emoji>"}}` when a phase rises.
+The extension runs the `variant.setChatEmoji` command of the embedded [chat renamer](/chat-renamer/#palette-commands) with both values and answers `{"title":"<title>"}`, the title the chat now has.
+A missing or non-string argument, a renamer that is switched off with `variant.enable`, and a chat that Cursor does not list answer an error response with a message.
+The request is an editor request, not a lifecycle command: it starts, stops and changes no variant.

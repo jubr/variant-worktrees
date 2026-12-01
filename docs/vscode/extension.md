@@ -34,6 +34,8 @@ When the workspace already uses variants or looks ready for them, and `variant.a
 A focused file inside the main checkout or a variant worktree highlights its row, without taking editor focus.
 The view follows changes made by the CLI, an agent over MCP or another window within seconds.
 `main` stays pinned first, under the UI server item.
+A variant whose spec skills reported a phase shows its emoji before the slug, such as `🔨 demo`, and the tooltip names the phase.
+The emoji comes from [`variant chat phase`](/guide/cli#variant-chat); sorting still uses the slug.
 
 **Variant: Open Variants Panel** shows the same list, in the same order, in an editor panel.
 **Variant: Open Variants in Browser** opens the web page served by `variant ui`; without a running server it names `variant ui --detach`.
