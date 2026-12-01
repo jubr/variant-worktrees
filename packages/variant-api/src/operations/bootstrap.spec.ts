@@ -15,6 +15,7 @@ import {
 import { dirname, join } from "node:path";
 import { parse as parseToml } from "smol-toml";
 import { loadConfig } from "variant-config";
+import { parse as parseYaml } from "yaml";
 import { createVariantClient } from "../index.js";
 import { type LogEvent, setLogSink } from "../log.js";
 import { fakeMise } from "../test/mise-mock.js";
@@ -363,5 +364,160 @@ describe("bootstrap Mise file of the root", () => {
     expect(result.miseLocal).toEqual({ status: "exists", file: join(dir, "sa", "mise.local.toml") });
     expect(readFileSync(join(dir, "sa", "mise.local.toml"), "utf8")).toBe('[env]\nPOSTGRES_HOST = "mine"\n');
     expect(fake.callsOf("trust")).toEqual([]);
+  });
+});
+
+const POSTGRES_ENV = [
+  "POSTGRES_HOST=127.0.0.1",
+  "POSTGRES_PORT=5432",
+  "POSTGRES_DB=sa",
+  "POSTGRES_USER=<your-user>",
+  "POSTGRES_PASSWORD=<your-password>",
+  "",
+].join("\n");
+
+/** The fake Mise that reports the variables of the root `mise.local.toml` the way Mise would. */
+const withRootVariables = () => {
+  const file = join(work, "dir", "sa", "mise.local.toml");
+  return setup({
+    env: POSTGRES_ENV,
+    set: POSTGRES_ENV.split("\n")
+      .filter((line) => line !== "")
+      .map((line) => `${line.replace("=", " ")} ${file}`)
+      .join("\n"),
+  });
+};
+
+describe("bootstrap init steps", () => {
+  it("writes variants.yaml with references to the root variables, .gitignore and mise.toml in the clone", async () => {
+    const url = remote("shop-api");
+    const { client } = withRootVariables();
+
+    const result = await client.bootstrap({ url });
+
+    expect(result.init.directory).toBe(result.main);
+    expect(result.init.file).toBe(join(result.main, "variants.yaml"));
+    const text = readFileSync(join(result.main, "variants.yaml"), "utf8");
+    const config = parseYaml(text);
+    expect(config.variant).toMatchObject({ abbr: "sa", prefix: "_v-" });
+    expect(config.db).toMatchObject({
+      type: "postgres",
+      host: "${POSTGRES_HOST}",
+      user: "${POSTGRES_USER}",
+      password: "${POSTGRES_PASSWORD}",
+    });
+    expect(text).toContain("password: ${POSTGRES_PASSWORD} # from ../mise.local.toml");
+    expect(text).not.toContain("<your-password>");
+    expect(readFileSync(join(result.main, ".gitignore"), "utf8")).toBe("_v-*\n");
+    expect(readFileSync(join(result.main, "mise.toml"), "utf8")).toContain("packslip:jubr/variant-worktrees");
+  });
+
+  it("writes an explicit abbreviation to variants.yaml", async () => {
+    const url = remote("shop-api");
+    const { client } = setup();
+
+    const result = await client.bootstrap({ url, abbr: "shop" });
+
+    expect(parseYaml(readFileSync(join(result.main, "variants.yaml"), "utf8")).variant.abbr).toBe("shop");
+    expect(result.init.detected?.abbr).toBe("shop");
+  });
+
+  it("passes the options of init: prefix and a skipped Mise step", async () => {
+    const url = remote("shop-api");
+    const { client } = setup();
+
+    const result = await client.bootstrap({ url, prefix: "wt-", mise: false });
+
+    expect(parseYaml(readFileSync(join(result.main, "variants.yaml"), "utf8")).variant.prefix).toBe("wt-");
+    expect(readFileSync(join(result.main, ".gitignore"), "utf8")).toBe("wt-*\n");
+    expect(existsSync(join(result.main, "mise.toml"))).toBe(false);
+    expect(result.init.mise.status).toBe("skipped");
+  });
+
+  it("skips the file step for a clone that has a variants.yaml, and keeps that file", async () => {
+    const url = remote("shop-api", { "variants.yaml": "variant:\n  prefix: x-\n" });
+    const { client } = setup();
+
+    const result = await client.bootstrap({ url });
+
+    expect(readFileSync(join(result.main, "variants.yaml"), "utf8")).toBe("variant:\n  prefix: x-\n");
+    expect(result.init.file).toBeNull();
+    expect(readFileSync(join(result.main, ".gitignore"), "utf8")).toBe("_v-*\n");
+  });
+
+  it("replaces the variants.yaml of the clone with force", async () => {
+    const url = remote("shop-api", { "variants.yaml": "variant:\n  prefix: x-\n" });
+    const { client } = setup();
+
+    const result = await client.bootstrap({ url, force: true });
+
+    expect(result.init.file).toBe(join(result.main, "variants.yaml"));
+    expect(parseYaml(readFileSync(join(result.main, "variants.yaml"), "utf8")).variant.prefix).toBe("_v-");
+  });
+});
+
+describe("bootstrap Mise trust of the clone", () => {
+  const fakeState = (name: string) => join(work, "fake-mise-state", name);
+
+  it("trusts nothing of the clone by default and says so", async () => {
+    const url = remote("shop-api", { "mise.toml": "[tools]\n" });
+    const { fake, client } = setup();
+
+    const result = await client.bootstrap({ url });
+
+    expect(result.miseTrust).toMatchObject({ status: "skipped", message: expect.stringContaining("not trusted") });
+    expect(fake.callsOf("trust").filter((call) => call.endsWith("--all"))).toEqual([]);
+  });
+
+  it("runs mise trust --all in the clone before the init steps and installs nothing", async () => {
+    const url = remote("shop-api", { "mise.toml": "[tools]\n" });
+    const { dir, fake, client } = setup();
+
+    const result = await client.bootstrap({ url, miseTrust: "yes" });
+
+    const main = join(dir, "sa", "shop-api");
+    expect(result.miseTrust).toMatchObject({ status: "trusted" });
+    const calls = fake.calls();
+    const trust = calls.indexOf(`-C ${main} trust --all`);
+    expect(trust).toBeGreaterThanOrEqual(0);
+    expect(trust).toBeLessThan(calls.findIndex((call) => call.startsWith(`-C ${main} env`)));
+    expect(fake.callsOf("install")).toEqual([]);
+  });
+
+  it("fails with the way forward when Mise refuses the clone, and keeps what was created", async () => {
+    const url = remote("shop-api", { "mise.toml": "[tools]\n", "AGENTS.md": "a\n" });
+    const { dir, client } = setup();
+    const main = join(dir, "sa", "shop-api");
+    writeFileSync(fakeState("env-failure"), `mise ERROR Config files in ${main}/mise.toml are not trusted.\n`);
+
+    const failure = await client.bootstrap({ url }).catch((error: Error) => error);
+
+    expect(failure).toBeInstanceOf(Error);
+    const message = (failure as Error).message;
+    expect(message).toContain(main);
+    expect(message).toContain("--mise-trust=yes");
+    expect(message).toContain("mise trust");
+    expect(message).toContain(`variant -C ${main} init`);
+    expect(existsSync(join(main, "mise.toml"))).toBe(true);
+    expect(lstatSync(join(dir, "sa", "AGENTS.md")).isSymbolicLink()).toBe(true);
+    expect(existsSync(join(dir, "sa", "mise.local.toml"))).toBe(true);
+  });
+
+  it("fails with the message of Mise when the trust command fails, and keeps the clone", async () => {
+    const url = remote("shop-api", { "mise.toml": "[tools]\n" });
+    const { dir, client } = setup({ trustFailure: "mise ERROR cannot trust" });
+
+    await expect(client.bootstrap({ url, miseTrust: "yes" })).rejects.toThrow(/cannot trust/);
+
+    expect(existsSync(join(dir, "sa", "shop-api", "mise.toml"))).toBe(true);
+  });
+
+  it("rejects a trust token other than yes and no", async () => {
+    const url = remote("shop-api");
+    const { dir, client } = setup();
+
+    await expect(client.bootstrap({ url, miseTrust: "true" as never })).rejects.toThrow(/miseTrust.*yes.*no/);
+
+    expect(existsSync(join(dir, "sa"))).toBe(false);
   });
 });

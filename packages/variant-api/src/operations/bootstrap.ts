@@ -1,10 +1,11 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
-import { ABBR_PATTERN, abbreviate, resolveMiseBinary } from "variant-config";
+import { ABBR_PATTERN, abbreviate, findConfigFile, resolveMiseBinary } from "variant-config";
 import { logD, logW } from "../log.js";
-import { runMise } from "../mise.js";
-import type { BootstrapOptions, BootstrapResult } from "../types.js";
+import { MiseError, runMise } from "../mise.js";
+import type { BootstrapOptions, BootstrapResult, InitOptions } from "../types.js";
+import { initProject } from "./init.js";
 
 /**
  * Specification: openspec/specs/variant-api/bootstrap/spec.md
@@ -113,6 +114,33 @@ const writeMiseLocal = (root: string, abbr: string, miseBinPath: string | undefi
   return { status: "created", file };
 };
 
+/** `mise trust --all` in the clone when asked; nothing is installed. */
+const trustClone = (
+  main: string,
+  trust: "yes" | "no",
+  miseBinPath: string | undefined,
+): BootstrapResult["miseTrust"] => {
+  if (trust === "no") {
+    return { status: "skipped", message: "the Mise configuration of the clone is not trusted (--mise-trust=no)" };
+  }
+  const binary = resolveMiseBinary({ configured: miseBinPath });
+  if (binary === undefined) {
+    throw new Error("Mise was not found. Set variant.mise.binPath to the executable.");
+  }
+  logD("mise trust --all", { step: "bootstrap" });
+  runMise({ directory: main, binary }, ["trust", "--all"]);
+  return { status: "trusted", message: `trusted the Mise configuration of ${main}` };
+};
+
+/** The failure of an init step that Mise refused as untrusted, with what to do next. */
+const untrustedFailure = (error: unknown, main: string): unknown =>
+  error instanceof MiseError && error.untrusted
+    ? new Error(
+        `${error.message}\nThe Mise configuration of the clone is not trusted. Read it, then run \`mise trust\` in ${main}` +
+          ` or bootstrap again with --mise-trust=yes; finish with: variant -C ${main} init`,
+      )
+    : error;
+
 /** `git clone` without prompts; a failure carries the message of git. */
 const clone = (url: string, name: string, cwd: string): void => {
   const result = spawnSync("git", ["clone", "--quiet", "--", url, name], {
@@ -141,6 +169,10 @@ export const bootstrapProject = (context: BootstrapContext, options: BootstrapOp
       `Invalid abbr ${JSON.stringify(abbr)}: use lowercase letters and digits, optionally separated by single -`,
     );
   }
+  const miseTrust = options.miseTrust ?? "no";
+  if (miseTrust !== "yes" && miseTrust !== "no") {
+    throw new Error(`miseTrust must be yes or no, not ${JSON.stringify(miseTrust)}`);
+  }
   const names = symlinkNames(options.symlinks ?? DEFAULT_SYMLINKS);
   const root = resolve(directory, options.root ?? abbr);
   const main = join(root, name);
@@ -166,5 +198,23 @@ export const bootstrapProject = (context: BootstrapContext, options: BootstrapOp
 
   const miseLocal = writeMiseLocal(root, abbr, context.miseBinPath);
 
-  return { directory, url, abbr, root, main, symlinks, miseLocal };
+  // AIDEV-NOTE: a repository that already has a variants.yaml keeps it unless `force` replaces it; `init` itself would refuse.
+  const keepsFile = options.force !== true && findConfigFile(main) !== undefined;
+  const initOptions: InitOptions = {
+    abbr,
+    ...(options.prefix === undefined ? {} : { prefix: options.prefix }),
+    ...(options.gitignore === undefined ? {} : { gitignore: options.gitignore }),
+    ...(options.mise === undefined ? {} : { mise: options.mise }),
+    ...(options.force === undefined ? {} : { force: options.force }),
+    file: options.file !== false && !keepsFile,
+  };
+  const trusted = trustClone(main, miseTrust, context.miseBinPath);
+  let init: BootstrapResult["init"];
+  try {
+    init = initProject({ cwd: main, miseBinPath: context.miseBinPath }, initOptions);
+  } catch (error) {
+    throw untrustedFailure(error, main);
+  }
+
+  return { directory, url, abbr, root, main, symlinks, miseLocal, miseTrust: trusted, init };
 };

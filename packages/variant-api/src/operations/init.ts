@@ -72,6 +72,7 @@ export const initProject = (context: InitContext, options: InitOptions = {}): In
       prefix,
       environment,
       sources: sourcesOf(directory, binary),
+      ...(options.abbr === undefined ? {} : { abbr: options.abbr }),
     });
     file = join(directory, "variants.yaml");
     writeFileSync(file, rendered.text);

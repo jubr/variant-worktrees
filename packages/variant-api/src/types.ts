@@ -248,6 +248,8 @@ export interface InitOptions {
   mise?: boolean;
   /** Replace the `variants.yaml` of the directory when one exists. */
   force?: boolean;
+  /** The `variant.abbr` to write; derived from the directory name by default. `bootstrap` sets it, the command `init` does not offer it. */
+  abbr?: string;
 }
 
 /** What `init` did, step by step. */
@@ -292,10 +294,10 @@ export interface BootstrapOptions extends InitOptions {
   url: string;
   /** The root folder, resolved against the working directory; the abbreviation by default. */
   root?: string;
-  /** `variant.abbr`; derived from the name of the checkout by default. */
-  abbr?: string;
   /** Comma-separated names linked from the root into the checkout. */
   symlinks?: string;
+  /** `yes` runs `mise trust --all` in the clone before the init steps; `no` (the default) trusts nothing of it. */
+  miseTrust?: "yes" | "no";
 }
 
 /** What `bootstrap` did, step by step. */
@@ -312,6 +314,10 @@ export interface BootstrapResult {
   symlinks: { name: string; status: "created" | "missing" | "exists"; path: string }[];
   /** `<root>/mise.local.toml` with the database placeholders: `created`, or `exists` and left as it was. */
   miseLocal: { status: "created" | "exists"; file: string };
+  /** Whether the Mise configuration of the clone was trusted (`trusted`) or left alone (`skipped`). */
+  miseTrust: { status: "trusted" | "skipped"; message: string };
+  /** The init steps in the clone; `file` is null when the step was off or the clone kept its own `variants.yaml`. */
+  init: InitResult;
 }
 
 export interface VariantClient {
