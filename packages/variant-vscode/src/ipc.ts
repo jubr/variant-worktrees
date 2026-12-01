@@ -21,6 +21,25 @@ const logEvent = (args: Record<string, unknown>): LogEvent => {
   return event;
 };
 
+/** The renamer command of this extension: `extension.ts` registers the embedded renamer under the prefix `variant`. */
+const SET_CHAT_EMOJI_COMMAND = "variant.setChatEmoji";
+
+/**
+ * The `setChatEmoji` request: runs the embedded renamer's command and answers the title it wrote. This is an editor
+ * request, not a lifecycle one: no variant is started, stopped or changed.
+ */
+const setChatEmoji = async (args: Record<string, unknown>): Promise<{ title: string }> => {
+  const { chatId, emoji } = args;
+  if (typeof chatId !== "string" || chatId.length === 0 || typeof emoji !== "string" || emoji.length === 0) {
+    throw new Error("setChatEmoji needs the string arguments chatId and emoji");
+  }
+  const title = await vscode.commands.executeCommand<string | false>(SET_CHAT_EMOJI_COMMAND, chatId, emoji);
+  if (typeof title !== "string") {
+    throw new Error("chat renaming is off: the variant.enable setting is false");
+  }
+  return { title };
+};
+
 const listeners = new Map<string, SocketListener>();
 
 export const stopSockets = async (): Promise<void> => {
@@ -40,6 +59,9 @@ export const bindSockets = async (onLog?: (event: LogEvent) => void): Promise<vo
       continue;
     }
     const listener = createListener(path, (request) => {
+      if (request.name === "setChatEmoji") {
+        return setChatEmoji(request.args);
+      }
       if (request.name === "log") {
         const event = logEvent(request.args);
         onLog?.(event);

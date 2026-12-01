@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, spyOn } from "bun:test";
 import {
   existsSync,
   mkdirSync,
@@ -303,6 +303,99 @@ describe("extension socket", () => {
 
     expect(body.error?.message?.length).toBeGreaterThan(0);
     expect(written).toEqual([]);
+  });
+
+  describe("setChatEmoji", () => {
+    const request = (args: Record<string, unknown>) => JSON.stringify({ name: "setChatEmoji", args });
+
+    const bound = async () => {
+      const layout = singleRepoLayout();
+      roots.push(layout.root);
+      useFolders(layout.worktree);
+      await bindSockets();
+      return layout.socketFile;
+    };
+
+    // AIDEV-NOTE: views of earlier activations still call `setContext` in the background; only the renamer command is replaced.
+    const executing = (run: (command: string, ...args: unknown[]) => unknown) =>
+      spyOn(vscode.commands, "executeCommand").mockImplementation((async (command: string, ...args: unknown[]) =>
+        command === "variant.setChatEmoji"
+          ? run(command, ...args)
+          : undefined) as typeof vscode.commands.executeCommand);
+
+    it("runs the renamer command with the chat and the emoji, and answers the title", async () => {
+      const calls: unknown[][] = [];
+      const spy = executing((command, ...args) => {
+        calls.push([command, ...args]);
+        return "🔨 demo";
+      });
+      try {
+        const socketFile = await bound();
+
+        const line = await exchange(socketFile, request({ chatId: "c1", emoji: "🔨" }));
+
+        expect(JSON.parse(line)).toEqual({ title: "🔨 demo" });
+        expect(calls).toEqual([["variant.setChatEmoji", "c1", "🔨"]]);
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it.each([
+      [{ chatId: "c1" }],
+      [{ emoji: "🔨" }],
+      [{ chatId: 1, emoji: "🔨" }],
+      [{ chatId: "c1", emoji: 7 }],
+      [{ chatId: "", emoji: "🔨" }],
+    ])("answers an error and runs nothing for the arguments %p", async (args) => {
+      const calls: unknown[][] = [];
+      const spy = executing((...call) => {
+        calls.push(call);
+        return "x";
+      });
+      try {
+        const socketFile = await bound();
+
+        const body = JSON.parse(await exchange(socketFile, request(args))) as { error?: { message?: string } };
+
+        expect(body.error?.message?.length).toBeGreaterThan(0);
+        expect(calls).toEqual([]);
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it("answers an error that says chat renaming is off when the renamer returns false", async () => {
+      const spy = executing(() => false);
+      try {
+        const socketFile = await bound();
+
+        const body = JSON.parse(await exchange(socketFile, request({ chatId: "c1", emoji: "🔨" }))) as {
+          error?: { message?: string };
+        };
+
+        expect(body.error?.message).toContain("chat renaming is off");
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it("answers the message of a failing command", async () => {
+      const spy = executing(() => {
+        throw new Error("chat c9 is not in the session catalog of Cursor");
+      });
+      try {
+        const socketFile = await bound();
+
+        const body = JSON.parse(await exchange(socketFile, request({ chatId: "c9", emoji: "🔨" }))) as {
+          error?: { message?: string };
+        };
+
+        expect(body.error?.message).toContain("c9");
+      } finally {
+        spy.mockRestore();
+      }
+    });
   });
 
   it("does not know destroy as a lifecycle command any more", async () => {
