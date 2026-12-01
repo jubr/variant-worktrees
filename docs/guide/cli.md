@@ -138,6 +138,8 @@ variant chat phase start --chat-id 1b4c0a3e --title "My chat"
 | `wrapup`        | 📦    |
 | `wrapup-done`   | 🎁    |
 
+[`variant.phaseEmoji`](./configuration#variant-phaseemoji) in `variants.yaml` replaces the emoji of any of these phases.
+
 - The command records the phase for the variant of `-s <slug>`, else of the current worktree.
   It keeps the highest phase: a lower one changes nothing about `phase`, and the order is the table's.
   An unknown or missing phase exits with code 1 and names the eight phases.
