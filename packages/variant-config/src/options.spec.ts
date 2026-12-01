@@ -119,6 +119,44 @@ describe("branch naming settings", () => {
   });
 });
 
+describe("phase emoji setting", () => {
+  it("resolves the default table when variant.phaseEmoji is not set", () => {
+    const { phaseEmoji } = loaded("db:\n  type: sqlite\n").variant;
+
+    expect(phaseEmoji.iterate).toBe("🔨");
+    expect(phaseEmoji["wrapup-done"]).toBe("🎁");
+    expect(Object.keys(phaseEmoji)).toHaveLength(8);
+  });
+
+  it("overrides the phases it names and keeps the default of the others", () => {
+    const { phaseEmoji } = loaded('variant:\n  phaseEmoji:\n    iterate: "🛠️"\n    pipeline-done: "✅"\n').variant;
+
+    expect(phaseEmoji.iterate).toBe("🛠️");
+    expect(phaseEmoji["pipeline-done"]).toBe("✅");
+    expect(phaseEmoji.pipeline).toBe("🚦");
+    expect(Object.keys(phaseEmoji)).toHaveLength(8);
+  });
+
+  it("accepts a flag, a skin tone and a zero-width-joined sequence", () => {
+    expect(variant({ phaseEmoji: { start: "🇳🇱" } })).toBe(true);
+    expect(variant({ phaseEmoji: { start: "👍🏽" } })).toBe(true);
+    expect(variant({ phaseEmoji: { start: "👩‍💻" } })).toBe(true);
+  });
+
+  it("warns about an unknown phase and ignores it", () => {
+    expect(warned({ phaseEmoji: { finished: "🏁" } })).toEqual(["phaseEmoji.finished"]);
+    const { phaseEmoji } = loaded('variant:\n  phaseEmoji:\n    finished: "🏁"\n').variant;
+    expect(Object.keys(phaseEmoji)).toHaveLength(8);
+    expect(phaseEmoji).not.toHaveProperty("finished");
+  });
+
+  it("rejects a value that is not exactly one emoji", () => {
+    for (const value of ["", "ok", "7", "🔨🧪", "🔨 ", " 🔨", 7]) {
+      expect(variant({ phaseEmoji: { iterate: value } })).toBe(false);
+    }
+  });
+});
+
 describe("container engine and opening", () => {
   it("accepts docker and podman only", () => {
     expect(variant({ containerEngine: "podman" })).toBe(true);

@@ -27,7 +27,27 @@ export const SPEC_PHASE_EMOJI: Readonly<Record<SpecPhase, string>> = {
   "wrapup-done": "🎁",
 };
 
-export const specPhaseEmoji = (phase: SpecPhase): string => SPEC_PHASE_EMOJI[phase];
+/** The emoji of every phase, as configured through `variant.phaseEmoji`. */
+export type SpecPhaseEmojiTable = Readonly<Record<SpecPhase, string>>;
+
+/** The emoji of a phase in `table`, the default table when none is given. */
+export const specPhaseEmoji = (phase: SpecPhase, table: SpecPhaseEmojiTable = SPEC_PHASE_EMOJI): string => table[phase];
+
+/** The default table with the phases of `overrides` replaced: always all eight phases. */
+export const resolveSpecPhaseEmoji = (
+  overrides: Readonly<Partial<Record<SpecPhase, string>>> | undefined,
+): SpecPhaseEmojiTable => ({ ...SPEC_PHASE_EMOJI, ...overrides });
+
+const PICTOGRAPHIC = /^(?:\p{Extended_Pictographic}|\p{Regional_Indicator})/u;
+
+/**
+ * Whether `value` is exactly one emoji: one grapheme that starts with a pictographic character or a flag. The same rule
+ * as `withLeadingEmoji` in chat-renamer-api, which cannot be imported here; digits and ASCII symbols are no emoji.
+ */
+export const isSingleEmoji = (value: string): boolean => {
+  const graphemes = Array.from(new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(value));
+  return graphemes.length === 1 && PICTOGRAPHIC.test(value);
+};
 
 /** The place of a phase in the order; `start` is 0. */
 export const specPhaseRank = (phase: SpecPhase): number => SPEC_PHASES.indexOf(phase);

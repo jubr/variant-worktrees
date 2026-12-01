@@ -46,6 +46,7 @@ import {
   type VariantWatch,
   variantsJsonSchema,
 } from "./schema.js";
+import { resolveSpecPhaseEmoji } from "./spec-phase.js";
 import { renderTemplate } from "./template.js";
 
 const CONFIG_FILENAMES = ["variants.yaml", "variants.yml"] as const;
@@ -405,6 +406,7 @@ const resolveVariant = (
     watches: resolveWatches(config, configDir, environment),
     baseBranch: variant.baseBranch ?? detectDefaultBranch(main)?.branch ?? DEFAULT_BASE_BRANCH,
     branchPrefixes: variant.branchPrefixes ?? [...DEFAULT_BRANCH_PREFIXES],
+    phaseEmoji: resolveSpecPhaseEmoji(variant.phaseEmoji),
     open: resolveOpen(variant.open, env),
     ports: resolvePorts(ports?.range),
     ...(storage
@@ -676,9 +678,12 @@ export {
 } from "./schema.js";
 export {
   highestPhase,
+  isSingleEmoji,
+  resolveSpecPhaseEmoji,
   SPEC_PHASE_EMOJI,
   SPEC_PHASES,
   type SpecPhase,
+  type SpecPhaseEmojiTable,
   specPhaseEmoji,
   specPhaseRank,
 } from "./spec-phase.js";

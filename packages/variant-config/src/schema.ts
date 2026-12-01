@@ -1,7 +1,7 @@
 import { isAbsolute } from "node:path";
 import { ChatRenamerConfigSchema } from "chat-renamer-config/schema";
 import { z } from "zod/v4";
-import { SPEC_PHASES } from "./spec-phase.js";
+import { isSingleEmoji, SPEC_PHASES, type SpecPhaseEmojiTable } from "./spec-phase.js";
 import { parseLocalStamp } from "./stamp.js";
 
 export const DbTypeSchema = z.enum(["postgres", "mysql", "sqlite"]);
@@ -353,6 +353,12 @@ export const VariantImplodeSchema = z.strictObject({
   maxDiffLines: z.number().int().nonnegative().optional(),
 });
 
+/** The emoji of some spec phases; the phases left out keep their default. */
+const PhaseEmojiSchema = z.partialRecord(
+  z.enum(SPEC_PHASES),
+  z.string().refine(isSingleEmoji, { message: "must be exactly one emoji" }),
+);
+
 export const VariantRuntimeSchema = z
   .strictObject({
     /** The main git checkout the worktrees are made from; default: detected. */
@@ -369,6 +375,8 @@ export const VariantRuntimeSchema = z
     baseBranch: z.string().min(1).optional(),
     /** The first prefixes a new branch; all of them are removed when a slug is derived from a branch. */
     branchPrefixes: z.array(z.string().min(2).endsWith("/")).min(1).optional(),
+    /** Replaces the emoji of the named spec phases of `variant chat phase`. */
+    phaseEmoji: PhaseEmojiSchema.optional(),
     containerEngine: z.enum(["docker", "podman"]).optional(),
     /** Whether URLs are opened in the browser. `VARIANT_OPEN=0` wins. */
     open: z.boolean().optional(),
@@ -589,6 +597,7 @@ export type ResolvedVariant = Omit<
   | "watches"
   | "baseBranch"
   | "branchPrefixes"
+  | "phaseEmoji"
   | "open"
   | "ports"
   | "storage"
@@ -603,6 +612,8 @@ export type ResolvedVariant = Omit<
   watches: Record<string, VariantWatch>;
   baseBranch: string;
   branchPrefixes: string[];
+  /** The emoji of all eight spec phases: the defaults, with `variant.phaseEmoji` applied. */
+  phaseEmoji: SpecPhaseEmojiTable;
   open: boolean;
   ports: { range: string; low: number; high: number };
   storage?: { dir: string; envVarName: string };

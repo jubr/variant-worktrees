@@ -1,5 +1,13 @@
 import { describe, expect, it } from "bun:test";
-import { highestPhase, SPEC_PHASE_EMOJI, SPEC_PHASES, specPhaseEmoji, specPhaseRank } from "./spec-phase.js";
+import {
+  highestPhase,
+  isSingleEmoji,
+  resolveSpecPhaseEmoji,
+  SPEC_PHASE_EMOJI,
+  SPEC_PHASES,
+  specPhaseEmoji,
+  specPhaseRank,
+} from "./spec-phase.js";
 
 describe("spec phases", () => {
   it("lists the eight phases from lowest to highest", () => {
@@ -38,6 +46,28 @@ describe("spec phases", () => {
     expect(highestPhase("iterate", "start-done")).toBe("iterate");
     expect(highestPhase("start-done", "iterate")).toBe("iterate");
     expect(highestPhase("pipeline", "pipeline")).toBe("pipeline");
+  });
+
+  it("looks an emoji up in a given table", () => {
+    const table = resolveSpecPhaseEmoji({ iterate: "🛠️" });
+
+    expect(specPhaseEmoji("iterate", table)).toBe("🛠️");
+    expect(specPhaseEmoji("pipeline", table)).toBe("🚦");
+  });
+
+  it("resolves overrides over the default table without changing it", () => {
+    expect(resolveSpecPhaseEmoji(undefined)).toEqual(SPEC_PHASE_EMOJI);
+    expect(resolveSpecPhaseEmoji({ start: "🏁" }).start).toBe("🏁");
+    expect(SPEC_PHASE_EMOJI.start).toBe("▶️");
+  });
+
+  it("knows exactly one emoji from anything else", () => {
+    for (const value of ["🔨", "▶️", "🇳🇱", "👍🏽", "👩‍💻"]) {
+      expect(isSingleEmoji(value)).toBe(true);
+    }
+    for (const value of ["", "a", "7", "ok", "🔨🧪", "🔨 ", "#"]) {
+      expect(isSingleEmoji(value)).toBe(false);
+    }
   });
 
   it("treats an absent phase as the lowest", () => {
