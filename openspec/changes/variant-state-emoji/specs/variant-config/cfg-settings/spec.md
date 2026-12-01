@@ -27,11 +27,6 @@ The system SHALL accept an optional `variant.phase`, the settings of the spec ph
 - **THEN** loading the configuration warns about the unknown key `variant.phase.other`
 - **AND** `variant.phase.emoji` still resolves to the default table
 
-#### Scenario: Former key
-
-- **WHEN** `variants.yaml` sets `variant.phaseEmoji`
-- **THEN** loading the configuration warns about the unknown key `variant.phaseEmoji` and the default table applies
-
 #### Scenario: Not exactly one emoji
 
 - **WHEN** a value of `variant.phase.emoji` is `""`, `"ok"`, `"7"` or `"🔨🧪"`
