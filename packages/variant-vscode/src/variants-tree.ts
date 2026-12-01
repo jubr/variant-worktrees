@@ -46,7 +46,9 @@ export const uiServerOf = (records: readonly VariantRecord[]): { url?: string; p
 
 const variantItem = (record: VariantRecord, busy: boolean, confirming: boolean): vscode.TreeItem => {
   const { state, stale } = stateOf(record);
-  const label = record.dbOnly ? `${record.slug}${dbOnlySuffix()}` : record.slug;
+  // AIDEV-NOTE: the phase emoji only decorates the label; ids, sorting and the main-first rule use the slug.
+  const name = record.dbOnly ? `${record.slug}${dbOnlySuffix()}` : record.slug;
+  const label = record.phaseEmoji ? `${record.phaseEmoji} ${name}` : name;
   const item = new vscode.TreeItem(label, vscode.TreeItemCollapsibleState.None);
   item.id = `variant:${record.slug}`;
   if (record.uptimeSeconds !== undefined) {
@@ -55,6 +57,7 @@ const variantItem = (record: VariantRecord, busy: boolean, confirming: boolean):
   item.tooltip = [
     record.slug,
     `State: ${state}${stale ? " (stale record: its processes are gone)" : ""}`,
+    ...(record.phase ? [`Phase: ${record.phase}`] : []),
     `Mode: ${record.mode ?? "none"}`,
     `URL: ${record.url ?? "none"}`,
     `Worktree: ${record.worktree ?? "none"}`,
