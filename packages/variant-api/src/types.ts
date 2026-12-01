@@ -294,6 +294,8 @@ export interface BootstrapOptions extends InitOptions {
   root?: string;
   /** `variant.abbr`; derived from the name of the checkout by default. */
   abbr?: string;
+  /** Comma-separated names linked from the root into the checkout. */
+  symlinks?: string;
 }
 
 /** What `bootstrap` did, step by step. */
@@ -306,6 +308,10 @@ export interface BootstrapResult {
   root: string;
   /** The clone, absolute: `<root>/<name of the repository>`. */
   main: string;
+  /** One entry per name of the link list: `created`, `missing` (not in the clone) or `exists` (left as it was). */
+  symlinks: { name: string; status: "created" | "missing" | "exists"; path: string }[];
+  /** `<root>/mise.local.toml` with the database placeholders: `created`, or `exists` and left as it was. */
+  miseLocal: { status: "created" | "exists"; file: string };
 }
 
 export interface VariantClient {

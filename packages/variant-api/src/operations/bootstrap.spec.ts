@@ -1,8 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readlinkSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
+import { parse as parseToml } from "smol-toml";
+import { loadConfig } from "variant-config";
 import { createVariantClient } from "../index.js";
+import { type LogEvent, setLogSink } from "../log.js";
 import { fakeMise } from "../test/mise-mock.js";
 import { checkoutName } from "./bootstrap.js";
 
@@ -50,6 +64,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  setLogSink(undefined);
   process.env = saved;
   rmSync(work, { recursive: true, force: true });
 });
@@ -171,5 +186,182 @@ describe("bootstrap clone", () => {
     await expect(client.bootstrap({ url: join(work, "remotes", "missing") })).rejects.toThrow();
 
     expect(readFileSync(join(dir, "m", "notes.txt"), "utf8")).toBe("mine\n");
+  });
+});
+
+/** Collects the log events of one call. */
+const logged = (): LogEvent[] => {
+  const events: LogEvent[] = [];
+  setLogSink((event) => events.push(event));
+  return events;
+};
+
+const AGENT_FILES = { ".agents/skills/a.md": "skill\n", "AGENTS.md": "agents\n", "CONTRIBUTING.md": "contributing\n" };
+
+describe("bootstrap symlinks", () => {
+  it("links the default names that the clone has, relative into the checkout", async () => {
+    const url = remote("shop-api", AGENT_FILES);
+    const { dir, client } = setup();
+
+    const result = await client.bootstrap({ url });
+
+    for (const name of [".agents", "AGENTS.md", "CONTRIBUTING.md"]) {
+      expect(lstatSync(join(dir, "sa", name)).isSymbolicLink()).toBe(true);
+      expect(readlinkSync(join(dir, "sa", name))).toBe(join("shop-api", name));
+    }
+    expect(readFileSync(join(dir, "sa", "AGENTS.md"), "utf8")).toBe("agents\n");
+    expect(result.symlinks).toEqual([
+      { name: ".agents", status: "created", path: join(dir, "sa", ".agents") },
+      { name: ".vscode", status: "missing", path: join(dir, "sa", ".vscode") },
+      { name: "AGENTS.md", status: "created", path: join(dir, "sa", "AGENTS.md") },
+      { name: "CONTRIBUTING.md", status: "created", path: join(dir, "sa", "CONTRIBUTING.md") },
+      { name: "CLAUDE.md", status: "missing", path: join(dir, "sa", "CLAUDE.md") },
+    ]);
+    expect(existsSync(join(dir, "sa", ".vscode"))).toBe(false);
+  });
+
+  it("logs a name of the default list that the clone lacks at debug and never at warn", async () => {
+    const url = remote("shop-api", AGENT_FILES);
+    const { client } = setup();
+    const events = logged();
+
+    await client.bootstrap({ url });
+
+    const missing = events.filter((event) => /\.vscode|CLAUDE\.md/.test(event.message));
+    expect(missing.map((event) => event.level)).toEqual(["debug", "debug"]);
+    expect(events.filter((event) => event.level === "warn")).toEqual([]);
+  });
+  it("links only the names of an explicit list and warns about one the clone lacks", async () => {
+    const url = remote("shop-api", { ...AGENT_FILES, "docs/a.md": "doc\n" });
+    const { dir, client } = setup();
+    const events = logged();
+
+    const result = await client.bootstrap({ url, symlinks: " AGENTS.md, nothing-here ,docs," });
+
+    expect(result.symlinks.map(({ name, status }) => [name, status])).toEqual([
+      ["AGENTS.md", "created"],
+      ["nothing-here", "missing"],
+      ["docs", "created"],
+    ]);
+    expect(existsSync(join(dir, "sa", ".agents"))).toBe(false);
+    const warnings = events.filter((event) => event.level === "warn");
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]?.message).toContain("nothing-here");
+    expect(warnings[0]?.message).toContain(join(dir, "sa", "shop-api"));
+  });
+
+  it("warns for a missing name of an explicit list that equals the default", async () => {
+    const url = remote("shop-api", AGENT_FILES);
+    const { client } = setup();
+    const events = logged();
+
+    await client.bootstrap({ url, symlinks: ".agents,.vscode,AGENTS.md,CONTRIBUTING.md,CLAUDE.md" });
+
+    expect(events.filter((event) => event.level === "warn").map((event) => event.message)).toEqual([
+      expect.stringContaining(".vscode"),
+      expect.stringContaining("CLAUDE.md"),
+    ]);
+  });
+
+  it("creates no link for an empty list", async () => {
+    const url = remote("shop-api", AGENT_FILES);
+    const { dir, client } = setup();
+
+    const result = await client.bootstrap({ url, symlinks: "" });
+
+    expect(result.symlinks).toEqual([]);
+    expect(existsSync(join(dir, "sa", "AGENTS.md"))).toBe(false);
+  });
+
+  it("leaves an existing destination as it is, also a dangling link", async () => {
+    const url = remote("shop-api", AGENT_FILES);
+    const { dir, client } = setup();
+    mkdirSync(join(dir, "sa"));
+    writeFileSync(join(dir, "sa", "AGENTS.md"), "mine\n");
+    symlinkSync("nowhere", join(dir, "sa", "CONTRIBUTING.md"));
+
+    const result = await client.bootstrap({ url });
+
+    expect(result.symlinks.filter((link) => link.status === "exists").map((link) => link.name)).toEqual([
+      "AGENTS.md",
+      "CONTRIBUTING.md",
+    ]);
+    expect(readFileSync(join(dir, "sa", "AGENTS.md"), "utf8")).toBe("mine\n");
+    expect(readlinkSync(join(dir, "sa", "CONTRIBUTING.md"))).toBe("nowhere");
+  });
+
+  it.each(["../x", "a/b", "..", ".", "a\\b"])("refuses the entry %p before creating anything", async (entry) => {
+    const url = remote("shop-api", AGENT_FILES);
+    const { dir, client } = setup();
+
+    await expect(client.bootstrap({ url, symlinks: `AGENTS.md,${entry}` })).rejects.toThrow(/Invalid symlinks entry/);
+
+    expect(existsSync(join(dir, "sa"))).toBe(false);
+  });
+
+  it("lets the checkout find the root through the AGENTS.md link", async () => {
+    const url = remote("shop-api", AGENT_FILES);
+    const { dir, client } = setup();
+
+    const result = await client.bootstrap({ url });
+
+    expect(loadConfig({ cwd: result.main, env: {} }).variant.root).toBe(join(dir, "sa"));
+  });
+});
+
+describe("bootstrap Mise file of the root", () => {
+  it("writes the PostgreSQL placeholders with the abbreviation as database and no real secret", async () => {
+    const url = remote("shop-api");
+    const { dir, client } = setup();
+
+    const result = await client.bootstrap({ url });
+
+    const file = join(dir, "sa", "mise.local.toml");
+    expect(result.miseLocal).toEqual({ status: "created", file });
+    const text = readFileSync(file, "utf8");
+    expect(parseToml(text)).toEqual({
+      env: {
+        POSTGRES_HOST: "127.0.0.1",
+        POSTGRES_PORT: "5432",
+        POSTGRES_DB: "sa",
+        POSTGRES_USER: expect.stringMatching(/^<.+>$/),
+        POSTGRES_PASSWORD: expect.stringMatching(/^<.+>$/),
+      },
+    });
+    expect(text).toMatch(/^#.*replace/im);
+  });
+
+  it("uses an explicit abbreviation as the database", async () => {
+    const url = remote("shop-api");
+    const { dir, client } = setup();
+
+    await client.bootstrap({ url, abbr: "shop" });
+
+    expect(
+      (parseToml(readFileSync(join(dir, "shop", "mise.local.toml"), "utf8")) as { env: Record<string, string> }).env
+        .POSTGRES_DB,
+    ).toBe("shop");
+  });
+
+  it("marks the file it wrote as trusted for Mise, and only that", async () => {
+    const url = remote("shop-api");
+    const { dir, fake, client } = setup();
+
+    await client.bootstrap({ url });
+
+    expect(fake.callsOf("trust")).toEqual([`-C ${join(dir, "sa")} trust ${join(dir, "sa", "mise.local.toml")}`]);
+  });
+
+  it("keeps an existing file and does not trust it", async () => {
+    const url = remote("shop-api");
+    const { dir, fake, client } = setup();
+    mkdirSync(join(dir, "sa"));
+    writeFileSync(join(dir, "sa", "mise.local.toml"), '[env]\nPOSTGRES_HOST = "mine"\n');
+
+    const result = await client.bootstrap({ url });
+
+    expect(result.miseLocal).toEqual({ status: "exists", file: join(dir, "sa", "mise.local.toml") });
+    expect(readFileSync(join(dir, "sa", "mise.local.toml"), "utf8")).toBe('[env]\nPOSTGRES_HOST = "mine"\n');
+    expect(fake.callsOf("trust")).toEqual([]);
   });
 });

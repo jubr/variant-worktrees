@@ -1,7 +1,9 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, rmSync, statSync } from "node:fs";
-import { join, resolve } from "node:path";
-import { ABBR_PATTERN, abbreviate } from "variant-config";
+import { existsSync, lstatSync, mkdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { basename, join, resolve } from "node:path";
+import { ABBR_PATTERN, abbreviate, resolveMiseBinary } from "variant-config";
+import { logD, logW } from "../log.js";
+import { runMise } from "../mise.js";
 import type { BootstrapOptions, BootstrapResult } from "../types.js";
 
 /**
@@ -36,6 +38,81 @@ export const checkoutName = (url: string): string => {
   return name;
 };
 
+const DEFAULT_SYMLINKS = ".agents,.vscode,AGENTS.md,CONTRIBUTING.md,CLAUDE.md";
+
+/** The names to link; an entry that is not a plain name is refused. */
+const symlinkNames = (list: string): string[] => {
+  const names = list
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter((entry) => entry !== "");
+  for (const name of names) {
+    if (name === "." || name === ".." || /[\\/]/.test(name)) {
+      throw new Error(`Invalid symlinks entry ${JSON.stringify(name)}: it must be a plain file or directory name`);
+    }
+  }
+  return names;
+};
+
+const pathExists = (path: string): boolean => {
+  try {
+    lstatSync(path);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/** Links `<root>/<name>` to `<main>/<name>` for each name, relative; what is missing or present is reported, not changed. */
+const linkNames = (root: string, main: string, names: string[], explicit: boolean): BootstrapResult["symlinks"] =>
+  names.map((name) => {
+    const path = join(root, name);
+    if (!pathExists(join(main, name))) {
+      const message = `${name} is not in ${main}; not linked`;
+      if (explicit) {
+        logW(message, { step: "bootstrap" });
+      } else {
+        logD(message, { step: "bootstrap" });
+      }
+      return { name, status: "missing", path };
+    }
+    if (pathExists(path)) {
+      return { name, status: "exists", path };
+    }
+    symlinkSync(join(basename(main), name), path);
+    return { name, status: "created", path };
+  });
+
+/** The database variables of `variants.yaml` for PostgreSQL, as placeholders to replace. */
+const miseLocalText = (abbr: string): string =>
+  [
+    "# Database settings for the variants of this workspace; replace the placeholders.",
+    "# This file is outside the repository on purpose: it holds the credentials.",
+    "[env]",
+    'POSTGRES_HOST = "127.0.0.1"',
+    'POSTGRES_PORT = "5432"',
+    `POSTGRES_DB = ${JSON.stringify(abbr)}`,
+    'POSTGRES_USER = "<your-user>"',
+    'POSTGRES_PASSWORD = "<your-password>"',
+    "",
+  ].join("\n");
+
+/** Writes `<root>/mise.local.toml` unless it exists, and marks a file it wrote as trusted for Mise. */
+const writeMiseLocal = (root: string, abbr: string, miseBinPath: string | undefined): BootstrapResult["miseLocal"] => {
+  const file = join(root, "mise.local.toml");
+  if (pathExists(file)) {
+    return { status: "exists", file };
+  }
+  writeFileSync(file, miseLocalText(abbr));
+  const binary = resolveMiseBinary({ configured: miseBinPath });
+  if (binary === undefined) {
+    logD(`Mise was not found; ${file} is not marked as trusted`, { step: "bootstrap" });
+  } else {
+    runMise({ directory: root, binary }, ["trust", file]);
+  }
+  return { status: "created", file };
+};
+
 /** `git clone` without prompts; a failure carries the message of git. */
 const clone = (url: string, name: string, cwd: string): void => {
   const result = spawnSync("git", ["clone", "--quiet", "--", url, name], {
@@ -64,6 +141,7 @@ export const bootstrapProject = (context: BootstrapContext, options: BootstrapOp
       `Invalid abbr ${JSON.stringify(abbr)}: use lowercase letters and digits, optionally separated by single -`,
     );
   }
+  const names = symlinkNames(options.symlinks ?? DEFAULT_SYMLINKS);
   const root = resolve(directory, options.root ?? abbr);
   const main = join(root, name);
   if (existsSync(main)) {
@@ -84,5 +162,9 @@ export const bootstrapProject = (context: BootstrapContext, options: BootstrapOp
     throw error;
   }
 
-  return { directory, url, abbr, root, main };
+  const symlinks = linkNames(root, main, names, options.symlinks !== undefined);
+
+  const miseLocal = writeMiseLocal(root, abbr, context.miseBinPath);
+
+  return { directory, url, abbr, root, main, symlinks, miseLocal };
 };
