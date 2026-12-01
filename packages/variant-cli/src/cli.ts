@@ -109,7 +109,10 @@ if (process.argv.includes("--internal-watch-relay")) {
             render: extended ? renderTopHelp : renderHelp,
           },
           strictFlags: true,
-          commands: [...commands.map((definition) => lifecycleCommand(definition, format, slug)), ...cliOnlyCommands()],
+          commands: [
+            ...commands.map((definition) => lifecycleCommand(definition, format, slug)),
+            ...cliOnlyCommands(format, slug),
+          ],
         },
         undefined,
         args.length === 0 ? ["--help"] : args,

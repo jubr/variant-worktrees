@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { commands } from "variant-api/commands";
+import { SPEC_PHASES } from "variant-config";
 import { type CommandModel, describeCli, generateCompletions, SHELLS, type Shell } from "./completions.js";
 
 /** The part of a script that completes one subcommand, in the layout of each generator. */
@@ -50,14 +51,25 @@ describe("describeCli", () => {
     return found;
   };
 
-  it("lists every lifecycle command, then ui, mcp and completions", () => {
+  it("lists every lifecycle command, then ui, mcp, completions and chat", () => {
     expect(model.map((command) => command.name)).toEqual([
       ...commands.map((command) => String(command.name)),
       "ui",
       "mcp",
       "completions",
+      "chat",
     ]);
     expect(byName("completions").description).not.toBe("");
+  });
+
+  it("describes chat with its flags, which take a value, the slug, and the phases", () => {
+    const chat = byName("chat");
+
+    expect(chat.takesSlug).toBe(true);
+    expect(chat.flags.filter((flag) => flag.takesValue).map((flag) => flag.long)).toEqual(
+      expect.arrayContaining(["chat-id", "title"]),
+    );
+    expect(chat.values).toEqual(["phase", ...SPEC_PHASES]);
   });
 
   it("describes mcp with its --config flag, which takes a value", () => {
@@ -429,5 +441,16 @@ describe.each(SHELLS)("%s completion script loading", (shell) => {
     expect(result.stdout).toBe("");
     expect(result.stderr).toContain(shell === "fish" ? "complete variant" : "_variant");
     expect(result.started).toBe(false);
+  });
+});
+
+describe("completion of chat", () => {
+  it.each([...SHELLS])("%s offers chat and the phases after it", (shell) => {
+    const script = generateCompletions(shell);
+
+    expect(script).toContain("chat");
+    for (const phase of SPEC_PHASES) {
+      expect(script).toContain(phase);
+    }
   });
 });

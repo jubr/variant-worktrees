@@ -1,0 +1,261 @@
+/**
+ * Specification: openspec/specs/variant-cli/chat-phase/spec.md
+ *
+ * `variant chat phase` from source in a child process, in a SQLite project in a temporary directory.
+ */
+import { describe, expect, it } from "bun:test";
+import { join } from "node:path";
+import { readRuntime } from "variant-config";
+import { createListener, type IpcRequest, socketPath } from "variant-ipc";
+import { runCommand, withVariants } from "../test/cli.js";
+
+const cli = ["bun", "run", join(import.meta.dir, "../cli.ts")];
+const PHASES = ["start", "start-done", "iterate", "iterate-done", "pipeline", "pipeline-done", "wrapup", "wrapup-done"];
+
+/** `variant chat phase …` with no chat in the environment unless the test gives one. */
+const chat = (
+  environment: Record<string, string>,
+  directory: string,
+  args: string[],
+  extra: Record<string, string> = {},
+) => runCommand(cli, ["chat", "phase", ...args], { ...environment, CURSOR_CONVERSATION_ID: "", ...extra }, directory);
+
+const recorded = (directory: string) => readRuntime(directory, {});
+
+interface Reported {
+  phase: string;
+  previous?: string;
+  phaseEmoji: string;
+  changed: boolean;
+  chat?: { id: string; title?: string };
+  emoji: { status: string; reason?: string };
+}
+
+/** A listener for the editor socket of the project that records the `setChatEmoji` requests. */
+const editor = async (directory: string, answer: (request: IpcRequest) => unknown) => {
+  const requests: IpcRequest[] = [];
+  const listener = createListener(socketPath(directory), (request) => {
+    if (request.name !== "setChatEmoji") {
+      return {};
+    }
+    requests.push(request);
+    return answer(request);
+  });
+  await listener.start();
+  return { requests, stop: () => listener.stop() };
+};
+
+describe("variant chat phase", () => {
+  it("records the phase for the slug of -s and exits 0", () =>
+    withVariants(async (environment, directory) => {
+      const result = await chat(environment, directory, ["iterate", "-s", "alpha"]);
+
+      expect(result.exitCode).toBe(0);
+      expect(recorded(directory)).toMatchObject({ slug: "alpha", phase: "iterate" });
+    }));
+
+  it("is among the commands of the top-level help and has its own help", async () => {
+    const top = await runCommand(cli, ["--help"]);
+    const help = await runCommand(cli, ["chat", "--help"]);
+
+    expect(top.stdout).toContain("chat");
+    expect(help.exitCode).toBe(0);
+    expect(help.stdout).toContain("--chat-id");
+    expect(help.stdout).toContain("--title");
+  });
+
+  it("fails with exit code 1, names the eight phases and records nothing for an unknown phase", () =>
+    withVariants(async (environment, directory) => {
+      const result = await chat(environment, directory, ["finished", "-s", "alpha"]);
+
+      expect(result.exitCode).toBe(1);
+      for (const phase of PHASES) {
+        expect(result.stderr).toContain(phase);
+      }
+      expect(recorded(directory)).toBeUndefined();
+    }));
+
+  it("fails with exit code 1 and names the phases when no phase is given", () =>
+    withVariants(async (environment, directory) => {
+      const result = await chat(environment, directory, ["-s", "alpha"]);
+
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain("iterate-done");
+      expect(recorded(directory)).toBeUndefined();
+    }));
+
+  it("fails with exit code 1 for an action other than phase", () =>
+    withVariants(async (environment, directory) => {
+      const result = await runCommand(cli, ["chat", "emoji", "start", "-s", "alpha"], environment, directory);
+
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain("phase");
+    }));
+
+  describe("the chat", () => {
+    it("is the one of CURSOR_CONVERSATION_ID", () =>
+      withVariants(async (environment, directory) => {
+        await chat(environment, directory, ["start", "-s", "alpha"], { CURSOR_CONVERSATION_ID: "c1" });
+
+        expect(recorded(directory)?.chats?.cursor).toEqual([{ id: "c1", phase: "start" }]);
+      }));
+
+    it("is the one of --chat-id when both are given", () =>
+      withVariants(async (environment, directory) => {
+        await chat(environment, directory, ["start", "-s", "alpha", "--chat-id", "c9"], {
+          CURSOR_CONVERSATION_ID: "c1",
+        });
+
+        expect(recorded(directory)?.chats?.cursor).toEqual([{ id: "c9", phase: "start" }]);
+      }));
+
+    it("is the last chat of the variant when neither is set, and an empty variable counts as unset", () =>
+      withVariants(async (environment, directory) => {
+        await chat(environment, directory, ["start", "-s", "alpha"], { CURSOR_CONVERSATION_ID: "c1" });
+        await chat(environment, directory, ["iterate", "-s", "alpha"], { CURSOR_CONVERSATION_ID: "c2" });
+
+        await chat(environment, directory, ["iterate-done", "-s", "alpha", "--chat-id", ""]);
+
+        expect(recorded(directory)?.chats?.cursor?.map(({ id }) => id)).toEqual(["c2", "c1"]);
+        expect(recorded(directory)?.chats?.cursor?.[0]?.phase).toBe("iterate-done");
+      }));
+
+    it("is missing: the phase is recorded, the chats stay as they were, a warning says so, and the exit code is 0", () =>
+      withVariants(async (environment, directory) => {
+        const result = await chat(environment, directory, ["start", "-s", "alpha"]);
+
+        expect(result.exitCode).toBe(0);
+        expect(result.stderr.toLowerCase()).toContain("no chat");
+        expect(recorded(directory)).toMatchObject({ phase: "start" });
+        expect(recorded(directory)?.chats).toBeUndefined();
+      }));
+
+    it("keeps the title of --title", () =>
+      withVariants(async (environment, directory) => {
+        await chat(environment, directory, ["start", "-s", "alpha", "--chat-id", "c1", "--title", "My chat"]);
+
+        expect(recorded(directory)?.chats?.cursor).toEqual([{ id: "c1", title: "My chat", phase: "start" }]);
+      }));
+  });
+
+  describe("the editor socket", () => {
+    it("receives setChatEmoji with the chat and the emoji of a raised phase, and its title is stored", () =>
+      withVariants(async (environment, directory) => {
+        const listening = await editor(directory, () => ({ title: "🔨 demo" }));
+        try {
+          const result = await chat(environment, directory, ["iterate", "-s", "alpha", "--chat-id", "c1", "--json"]);
+
+          expect(result.exitCode).toBe(0);
+          expect(listening.requests).toEqual([{ name: "setChatEmoji", args: { chatId: "c1", emoji: "🔨" } }]);
+          expect((JSON.parse(result.stdout) as Reported).emoji).toEqual({ status: "set" });
+          expect(recorded(directory)?.chats?.cursor).toEqual([{ id: "c1", title: "🔨 demo", phase: "iterate" }]);
+        } finally {
+          await listening.stop();
+        }
+      }));
+
+    it("receives nothing for a phase that does not raise the phase", () =>
+      withVariants(async (environment, directory) => {
+        await chat(environment, directory, ["iterate", "-s", "alpha", "--chat-id", "c1"]);
+        const listening = await editor(directory, () => ({}));
+        try {
+          const result = await chat(environment, directory, ["start", "-s", "alpha", "--chat-id", "c1", "--json"]);
+
+          expect(result.exitCode).toBe(0);
+          expect(listening.requests).toEqual([]);
+          expect((JSON.parse(result.stdout) as Reported).emoji.status).toBe("skipped");
+        } finally {
+          await listening.stop();
+        }
+      }));
+
+    it("is not needed: without an editor the phase is recorded, the exit code is 0 and the emoji is not set", () =>
+      withVariants(async (environment, directory) => {
+        const result = await chat(environment, directory, ["start", "-s", "alpha", "--chat-id", "c1", "--json"]);
+
+        expect(result.exitCode).toBe(0);
+        expect(recorded(directory)).toMatchObject({ phase: "start" });
+        const reported = JSON.parse(result.stdout) as Reported;
+        expect(reported.emoji.status).toBe("failed");
+        expect(reported.emoji.reason).toBeString();
+      }));
+
+    it("may fail the request: the exit code is 0 and the emoji is not set", () =>
+      withVariants(async (environment, directory) => {
+        const listening = await editor(directory, () => {
+          throw new Error("chat renamer is off");
+        });
+        try {
+          const result = await chat(environment, directory, ["start", "-s", "alpha", "--chat-id", "c1", "--json"]);
+
+          expect(result.exitCode).toBe(0);
+          const reported = JSON.parse(result.stdout) as Reported;
+          expect(reported.emoji.status).toBe("failed");
+          expect(reported.emoji.reason).toContain("chat renamer is off");
+        } finally {
+          await listening.stop();
+        }
+      }));
+
+    it(
+      "may not answer: after five seconds the exit code is 0 and the emoji is not set",
+      () =>
+        withVariants(async (environment, directory) => {
+          const listening = await editor(directory, () => new Promise(() => undefined));
+          try {
+            const result = await chat(environment, directory, ["start", "-s", "alpha", "--chat-id", "c1", "--json"]);
+
+            expect(result.exitCode).toBe(0);
+            const reported = JSON.parse(result.stdout) as Reported;
+            expect(reported.emoji.status).toBe("failed");
+            expect(reported.emoji.reason).toContain("5");
+          } finally {
+            await listening.stop();
+          }
+        }),
+      30_000,
+    );
+  });
+
+  describe("the output", () => {
+    it("is one text line with the slug, the phase, its emoji and the earlier phase", () =>
+      withVariants(async (environment, directory) => {
+        await chat(environment, directory, ["iterate", "-s", "alpha", "--chat-id", "c1"]);
+
+        const result = await chat(environment, directory, ["iterate-done", "-s", "alpha", "--chat-id", "c1"]);
+
+        const lines = result.stdout.trim().split("\n");
+        expect(lines).toHaveLength(1);
+        expect(lines[0]).toContain("alpha");
+        expect(lines[0]).toContain("iterate-done");
+        expect(lines[0]).toContain("🧪");
+        expect(lines[0]).toContain("was iterate");
+      }));
+
+    it("is the result of chatPhase with --json", () =>
+      withVariants(async (environment, directory) => {
+        await chat(environment, directory, ["iterate", "-s", "alpha", "--chat-id", "c1"]);
+
+        const result = await chat(environment, directory, ["iterate-done", "-s", "alpha", "--chat-id", "c1", "--json"]);
+
+        expect(JSON.parse(result.stdout)).toMatchObject({
+          slug: "alpha",
+          reported: "iterate-done",
+          previous: "iterate",
+          phase: "iterate-done",
+          phaseEmoji: "🧪",
+          changed: true,
+          chat: { id: "c1" },
+          emoji: { status: expect.any(String) },
+        });
+      }));
+
+    it("is the result of chatPhase with --yaml", () =>
+      withVariants(async (environment, directory) => {
+        const result = await chat(environment, directory, ["start", "-s", "alpha", "--chat-id", "c1", "--yaml"]);
+
+        expect(result.stdout).toContain("phase: start");
+        expect(result.stdout).toContain("changed: true");
+      }));
+  });
+});

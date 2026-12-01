@@ -232,7 +232,7 @@ export interface ChatPhaseOptions {
    * Asked once, with the chat id and the emoji of the new phase, when the phase raised `runtime.phase`. The editor
    * puts the emoji in front of the chat title and may answer the title it wrote.
    */
-  setEmoji?: (chatId: string, emoji: string) => Promise<{ title?: string } | undefined | void>;
+  setEmoji?: (chatId: string, emoji: string) => Promise<{ title?: string } | undefined>;
 }
 
 /** What happened to the emoji of the chat: asked and done, not asked, or asked and failed. */

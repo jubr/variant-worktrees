@@ -155,3 +155,39 @@ export const finishCliLog = async (): Promise<void> => {
   vscodeClient = undefined;
   connecting = undefined;
 };
+
+/** How long the editor has to answer `setChatEmoji`. */
+export const CHAT_EMOJI_MS = 5000;
+
+/**
+ * The `setEmoji` hook of `chatPhase`: asks the editor on the project socket to put `emoji` on the chat `chatId`, and
+ * returns the title that the editor answers. It rejects when no editor listens, when the editor fails the request, and
+ * when it does not answer within {@link CHAT_EMOJI_MS}. It never starts an editor and never retries.
+ */
+export const requestChatEmoji =
+  (directory: string) =>
+  async (chatId: string, emoji: string): Promise<{ title?: string } | undefined> => {
+    let client: IpcClient;
+    try {
+      client = await connect(socketPath(directory));
+    } catch (error) {
+      throw new Error(`no editor: ${connectReason(error)}`);
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const answer = await Promise.race([
+        client.request({ name: "setChatEmoji", args: { chatId, emoji } }),
+        new Promise<never>((_resolve, reject) => {
+          timer = setTimeout(
+            () => reject(new Error(`the editor did not answer within ${CHAT_EMOJI_MS / 1000} s`)),
+            CHAT_EMOJI_MS,
+          );
+        }),
+      ]);
+      const title = typeof answer === "object" && answer !== null && "title" in answer ? answer.title : undefined;
+      return typeof title === "string" && title !== "" ? { title } : undefined;
+    } finally {
+      clearTimeout(timer);
+      client.destroy();
+    }
+  };

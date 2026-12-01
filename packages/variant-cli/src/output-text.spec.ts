@@ -7,6 +7,30 @@ const text = (command: string, result: unknown): string =>
   renderOutput(command, result, { format: "text", variantRoot: "/work" });
 
 describe("text output of each command", () => {
+  describe("chat", () => {
+    const reported = (extra: Record<string, unknown>) => ({
+      slug: "demo",
+      reported: "iterate-done",
+      phase: "iterate-done",
+      phaseEmoji: "🧪",
+      changed: true,
+      emoji: { status: "skipped" },
+      ...extra,
+    });
+
+    it("is one line with the slug, the phase, its emoji and the earlier phase when it changed", () => {
+      const out = text("chat", reported({ previous: "iterate", emoji: { status: "set" } }));
+
+      expect(out).toBe("demo: iterate-done 🧪 (was iterate), chat emoji set");
+    });
+
+    it("leaves the earlier phase out when nothing changed, and says why the emoji is not set", () => {
+      const out = text("chat", reported({ changed: false, emoji: { status: "failed", reason: "no editor" } }));
+
+      expect(out).toBe("demo: iterate-done 🧪, chat emoji not set (no editor)");
+    });
+  });
+
   describe("create", () => {
     const created = (extra: Record<string, unknown>) => ({
       slug: "demo",

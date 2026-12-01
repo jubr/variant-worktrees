@@ -9,9 +9,11 @@
 import { command } from "cleye";
 import { listSlugs } from "variant-api";
 import { commands } from "variant-api/commands";
+import { SPEC_PHASES } from "variant-config";
 import { renderHelp } from "../help.js";
 import { LOG_LEVEL_FLAG } from "../ipc-log.js";
 import { GLOBAL_FLAGS } from "../output.js";
+import { CHAT_DESCRIPTION, CHAT_FLAGS } from "./chat.js";
 import { flagSpecsFor } from "./flags.js";
 import { MCP_DESCRIPTION, MCP_FLAGS } from "./mcp.js";
 import { UI_DESCRIPTION, UI_FLAGS } from "./ui.js";
@@ -89,6 +91,22 @@ const outputFlags: FlagModel[] = [
   { long: LOG_LEVEL_FLAG.name, description: LOG_LEVEL_FLAG.description, takesValue: true },
 ];
 
+/** `variant chat phase <phase>`, which is CLI-only; the positional words are `phase`, then the phases. */
+const chatCommandModel: CommandModel = {
+  name: "chat",
+  description: CHAT_DESCRIPTION,
+  takesSlug: true,
+  flags: [
+    ...Object.entries(CHAT_FLAGS).map(([name, flag]) => ({
+      long: name.replaceAll(/\B([A-Z])/g, "-$1").toLowerCase(),
+      description: flag.description,
+      takesValue: true,
+    })),
+    ...outputFlags,
+  ],
+  values: ["phase", ...SPEC_PHASES],
+};
+
 const withDirectory = (command: CommandModel): CommandModel => ({
   ...command,
   flags: [...command.flags, DIRECTORY],
@@ -117,6 +135,7 @@ export const describeCli = (): CommandModel[] =>
     uiCommandModel,
     mcpCommandModel,
     completionsCommand,
+    chatCommandModel,
   ].map(withDirectory);
 
 /** A string as one single-quoted shell word (bash, zsh). */
