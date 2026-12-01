@@ -196,6 +196,17 @@ describe("extension socket", () => {
     expect(body.error?.message).toBe(`${name} is not handled on the extension socket`);
   });
 
+  it("refuses bootstrap, which runs in the CLI and the library only", async () => {
+    const layout = singleRepoLayout();
+    roots.push(layout.root);
+    useFolders(layout.worktree);
+    await activate(context());
+
+    const line = await exchange(layout.socketFile, JSON.stringify({ name: "bootstrap", args: { url: "/x" } }));
+    const body = JSON.parse(line) as { error?: { message?: string } };
+    expect(body.error?.message).toBe("unsupported editor request: bootstrap");
+  });
+
   it("writes a log request on the Variant Worktrees channel", async () => {
     const infos: string[] = [];
     const original = vscode.window.createOutputChannel;

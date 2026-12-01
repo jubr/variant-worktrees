@@ -131,4 +131,30 @@ describe("command line arguments", () => {
   it("leaves out flags that were not given", () => {
     expect(collectArgs(definition("watch"), { detach: undefined })).toEqual({});
   });
+  it("passes the mandatory url of bootstrap and the options that were given", () => {
+    expect(
+      collectArgs(definition("bootstrap"), { url: "https://example.test/a.git", miseTrust: "yes" }, "demo"),
+    ).toEqual({
+      url: "https://example.test/a.git",
+      miseTrust: "yes",
+    });
+  });
+
+  it("fails before bootstrap runs when --url is missing or empty", () => {
+    expect(() => collectArgs(definition("bootstrap"), {})).toThrow("--url is required");
+    expect(() => collectArgs(definition("bootstrap"), { url: "" })).toThrow("--url is required");
+    expect(() => collectArgs(definition("bootstrap"), { url: "  " })).toThrow("--url is required");
+  });
+
+  it("rejects --mise-trust values other than yes and no", () => {
+    for (const value of ["true", "false", "maybe"]) {
+      expect(() => collectArgs(definition("bootstrap"), { url: "u", miseTrust: value })).toThrow(
+        /--mise-trust.*yes, no/,
+      );
+    }
+  });
+
+  it("does not require a flag of a command that declares none", () => {
+    expect(collectArgs(definition("init"), {})).toEqual({});
+  });
 });

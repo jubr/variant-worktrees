@@ -91,6 +91,60 @@ describe("text output of each command", () => {
     });
   });
 
+  describe("bootstrap", () => {
+    const bootstrapResult = (extra: Record<string, unknown> = {}) => ({
+      directory: "/work",
+      url: "https://example.test/acme/shop-api.git",
+      abbr: "sa",
+      root: "/work/sa",
+      main: "/work/sa/shop-api",
+      symlinks: [
+        { name: ".agents", status: "created", path: "/work/sa/.agents" },
+        { name: ".vscode", status: "missing", path: "/work/sa/.vscode" },
+        { name: "AGENTS.md", status: "exists", path: "/work/sa/AGENTS.md" },
+      ],
+      miseLocal: { status: "created", file: "/work/sa/mise.local.toml" },
+      miseTrust: { status: "skipped", message: "the Mise configuration of the clone is not trusted (--mise-trust=no)" },
+      init: {
+        directory: "/work/sa/shop-api",
+        prefix: "_v-",
+        file: "/work/sa/shop-api/variants.yaml",
+        gitignore: {
+          status: "created",
+          changed: true,
+          file: "/work/sa/shop-api/.gitignore",
+          message: "created .gitignore",
+        },
+        mise: { status: "skipped", changed: false, file: null, message: "skipped" },
+        bun: { status: "unchecked", message: "no bun to compare", hint: [] },
+        detected: null,
+      },
+      ...extra,
+    });
+
+    it("names the root, the checkout, each link with its status, the Mise file and the trust, then the init steps", () => {
+      const lines = text("bootstrap", bootstrapResult()).split("\n");
+
+      expect(lines[0]).toBe("Bootstrapped /work/sa");
+      expect(lines).toContainEqual(expect.stringMatching(/^checkout:\s+\/work\/sa\/shop-api$/));
+      expect(lines).toContainEqual(
+        expect.stringMatching(/^symlinks:\s+\.agents created, \.vscode missing, AGENTS\.md exists$/),
+      );
+      expect(lines).toContainEqual(
+        expect.stringMatching(/^mise\.local\.toml:\s+created \/work\/sa\/mise\.local\.toml/),
+      );
+      expect(lines).toContainEqual(expect.stringMatching(/^mise trust:\s+.*not trusted/));
+      expect(lines.indexOf("Initialized /work/sa/shop-api")).toBeGreaterThan(
+        lines.findIndex((line) => line.startsWith("mise trust:")),
+      );
+      expect(lines).toContainEqual(expect.stringMatching(/^\.gitignore:\s+created \.gitignore/));
+    });
+
+    it("says that no link was made for an empty list", () => {
+      expect(text("bootstrap", bootstrapResult({ symlinks: [] }))).toMatch(/symlinks:\s+none/);
+    });
+  });
+
   it("shows what provision ran", () => {
     const out = text("provision", {
       slug: "demo",

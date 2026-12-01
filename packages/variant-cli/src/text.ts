@@ -1,4 +1,5 @@
 import type {
+  BootstrapResult,
   DownResult,
   ImplodeResult,
   InitResult,
@@ -224,30 +225,53 @@ const started = (result: UpResult | WatchResult): string[] => [
   ...watches(result.watches),
 ];
 
-const layouts: Record<string, (result: never, options: TextOptions) => string[] | string> = {
-  init: (result: InitResult) => [
-    `Initialized ${result.directory}`,
-    ...pairs([
-      ["variants.yaml", result.file === null ? "skipped" : `written to ${result.file}`],
-      [".gitignore", result.gitignore.message],
-      ["mise", result.mise.message],
-      ...(result.detected
-        ? ([
+/** The lines of `init`: the directory and one pair per step. */
+const initLines = (result: InitResult): string[] => [
+  `Initialized ${result.directory}`,
+  ...pairs([
+    ["variants.yaml", result.file === null ? "skipped" : `written to ${result.file}`],
+    [".gitignore", result.gitignore.message],
+    ["mise", result.mise.message],
+    ...(result.detected
+      ? ([
+          [
+            "detected",
             [
-              "detected",
-              [
-                `database ${result.detected.type}${result.detected.databaseSource === "default" ? " (default)" : ""}`,
-                `abbr ${result.detected.abbr}`,
-                ...(result.detected.baseBranch === null ? [] : [`branch ${result.detected.baseBranch}`]),
-                `watches ${result.detected.watches.length === 0 ? "none" : result.detected.watches.join(", ")}`,
-              ].join("; "),
-            ],
-          ] as [string, string][])
-        : []),
-      ["bun", result.bun.message],
+              `database ${result.detected.type}${result.detected.databaseSource === "default" ? " (default)" : ""}`,
+              `abbr ${result.detected.abbr}`,
+              ...(result.detected.baseBranch === null ? [] : [`branch ${result.detected.baseBranch}`]),
+              `watches ${result.detected.watches.length === 0 ? "none" : result.detected.watches.join(", ")}`,
+            ].join("; "),
+          ],
+        ] as [string, string][])
+      : []),
+    ["bun", result.bun.message],
+  ]),
+  ...indented(result.bun.hint),
+];
+
+const layouts: Record<string, (result: never, options: TextOptions) => string[] | string> = {
+  bootstrap: (result: BootstrapResult) => [
+    `Bootstrapped ${result.root}`,
+    ...pairs([
+      ["checkout", result.main],
+      ["abbr", result.abbr],
+      [
+        "symlinks",
+        result.symlinks.length === 0 ? "none" : result.symlinks.map((link) => `${link.name} ${link.status}`).join(", "),
+      ],
+      [
+        "mise.local.toml",
+        result.miseLocal.status === "created"
+          ? `created ${result.miseLocal.file}; replace the placeholders`
+          : `${result.miseLocal.file} already exists`,
+      ],
+      ["mise trust", result.miseTrust.message],
     ]),
-    ...indented(result.bun.hint),
+    "",
+    ...initLines(result.init),
   ],
+  init: initLines,
   list: (records: VariantRecord[], { variantRoot, verbose }) =>
     verbose ? records.map((record) => statusBlock(record).join("\n")).join("\n\n") : formatTable(records, variantRoot),
   status: (record: VariantRecord) => statusBlock(record),

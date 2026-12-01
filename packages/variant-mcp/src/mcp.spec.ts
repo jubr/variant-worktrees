@@ -5,6 +5,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -108,6 +109,51 @@ describe("MCP server", () => {
     }
   });
 
+  it("variant_bootstrap requires the url and offers the other options as inputs", async () => {
+    const directory = tempDirectory();
+    try {
+      const { lines } = await mcp(
+        [
+          ...initMessages(),
+          { jsonrpc: "2.0", id: 2, method: "tools/list", params: {} },
+          {
+            jsonrpc: "2.0",
+            id: 3,
+            method: "tools/call",
+            params: { name: "variant_bootstrap", arguments: { abbr: "sa" } },
+          },
+        ],
+        join(directory, "none.yaml"),
+        { cwd: directory },
+      );
+      const tools = JSON.parse(lines[1] ?? "{}").result.tools as {
+        name: string;
+        inputSchema: { properties: object; required?: string[] };
+      }[];
+      const bootstrap = tools.find((tool) => tool.name === "variant_bootstrap");
+      expect(Object.keys(bootstrap?.inputSchema.properties ?? {})).toEqual([
+        "url",
+        "root",
+        "abbr",
+        "symlinks",
+        "miseTrust",
+        "prefix",
+        "file",
+        "gitignore",
+        "mise",
+        "force",
+      ]);
+      expect(bootstrap?.inputSchema.required).toEqual(["url"]);
+      expect(JSON.stringify(bootstrap?.inputSchema.properties)).toContain('"yes"');
+      const failure = JSON.parse(lines[2] ?? "{}").result;
+      expect(failure.isError).toBe(true);
+      expect(JSON.stringify(failure.content)).toContain("url");
+      expect(readdirSync(directory)).toEqual([]);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
   it("lists lifecycle tools without variant_free", async () => {
     const directory = tempDirectory();
     try {
@@ -118,6 +164,7 @@ describe("MCP server", () => {
       const response = JSON.parse(lines.at(-1) ?? "{}");
       const names = response.result.tools.map((tool: { name: string }) => tool.name);
       expect(names).toEqual([
+        "variant_bootstrap",
         "variant_init",
         "variant_config",
         "variant_create",
