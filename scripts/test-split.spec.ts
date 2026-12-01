@@ -16,13 +16,19 @@ const packageJson = (name: string): PackageJson =>
 
 const packages = readdirSync(join(root, "packages")).filter((name) => "test:slow" in (packageJson(name).scripts ?? {}));
 
+/** Database smoke tests: a third class, run by `test:db` only. */
+const DB_SPEC = /\.db\.spec\.tsx?$/;
+const DB_IGNORE_PATTERN = "**/*.db.spec.ts";
+
+const withDbScript = readdirSync(join(root, "packages")).filter((name) => "test:db" in (packageJson(name).scripts ?? {}));
+
 const specFiles = (directory: string): string[] =>
   readdirSync(directory, { withFileTypes: true }).flatMap((entry) =>
     entry.isDirectory()
       ? entry.name === "node_modules" || entry.name === "dist"
         ? []
         : specFiles(join(directory, entry.name))
-      : /\.spec\.tsx?$/.test(entry.name)
+      : /\.spec\.tsx?$/.test(entry.name) && !DB_SPEC.test(entry.name)
         ? [join(directory, entry.name)]
         : [],
   );
@@ -70,9 +76,11 @@ describe("split package tests", () => {
 
       test("test ignores exactly the files of config.slow_tests", () => {
         const args = argumentsOf(packageJson(name).scripts?.test ?? "", slowTests);
-        const ignored = args.flatMap((arg, at) => (args[at - 1] === "--path-ignore-patterns" ? [arg] : []));
+        const ignored = args.flatMap((arg, at) =>
+          args[at - 1] === "--path-ignore-patterns" && arg !== DB_IGNORE_PATTERN ? [arg] : [],
+        );
         expect(ignored).toEqual(slow);
-        expect(args.filter((arg) => arg === "--path-ignore-patterns")).toHaveLength(slow.length);
+        expect(args.filter((arg) => arg === "--path-ignore-patterns")).toHaveLength(slow.length + (withDbScript.includes(name) ? 1 : 0));
       });
 
       test("each test file runs in exactly one of the two scripts", () => {
@@ -85,4 +93,52 @@ describe("split package tests", () => {
       });
     });
   }
+});
+
+describe("database smoke tests", () => {
+  const taskfile = readFileSync(join(root, "Taskfile.yaml"), "utf8");
+  const rootScripts = (JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as PackageJson).scripts ?? {};
+  const dbSpecs = (directory: string): string[] =>
+    readdirSync(directory, { withFileTypes: true }).flatMap((entry) =>
+      entry.isDirectory()
+        ? entry.name === "node_modules" || entry.name === "dist"
+          ? []
+          : dbSpecs(join(directory, entry.name))
+        : DB_SPEC.test(entry.name)
+          ? [join(directory, entry.name)]
+          : [],
+    );
+
+  test("the root and the task run the test:db script of the packages", () => {
+    expect(rootScripts["test:db"]).toContain("test:db");
+    expect(taskfile).toMatch(/^ {2}test:db:/m);
+  });
+
+  test("a package with test:db scripts exists", () => {
+    expect(withDbScript.length).toBeGreaterThan(0);
+  });
+
+  for (const name of withDbScript) {
+    describe(name, () => {
+      test("test:db runs only the *.db.spec.ts files", () => {
+        const args = argumentsOf(packageJson(name).scripts?.["test:db"] ?? "", "");
+        expect(args.filter((arg) => /spec/.test(arg))).toEqual([".db.spec.ts"]);
+      });
+
+      test("test ignores the *.db.spec.ts files", () => {
+        const args = argumentsOf(packageJson(name).scripts?.test ?? "", packageJson(name).config?.slow_tests ?? "");
+        expect(args.flatMap((arg, at) => (args[at - 1] === "--path-ignore-patterns" ? [arg] : []))).toContain(
+          DB_IGNORE_PATTERN,
+        );
+      });
+    });
+  }
+
+  test("every *.db.spec.ts file is in a package with test:db", () => {
+    const orphans = readdirSync(join(root, "packages"))
+      .filter((name) => !withDbScript.includes(name))
+      .flatMap((name) => dbSpecs(join(root, "packages", name)))
+      .map((file) => relative(root, file));
+    expect(orphans).toEqual([]);
+  });
 });
