@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadConfig, readRuntime } from "variant-config";
-import { createVariantClient } from "./index.js";
+import { createVariantClient } from "../index.js";
 
 type Client = ReturnType<typeof createVariantClient>;
 
