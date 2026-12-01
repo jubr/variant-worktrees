@@ -1,9 +1,18 @@
 name: Deploy Docs
 
+# Specification: openspec/specs/meta/release-artifacts/spec.md (Docs deploy on release)
+# Starts only by dispatch. The release workflow (ci-release.yaml) dispatches it with the new
+# tag as `ref` once it created a release; a maintainer can dispatch it by hand, with or
+# without a ref. A release made with GITHUB_TOKEN starts no `release` event, and a push to
+# main is not a release, so neither is a trigger.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      ref:
+        description: "Tag, branch or commit to build; empty builds the dispatched ref"
+        type: string
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -19,6 +28,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
 
       - uses: oven-sh/setup-bun@v2
         with:
