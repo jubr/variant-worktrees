@@ -9,7 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - The Variant Worktrees view and the variants app show the spec phase emoji of a variant before its slug, and the tooltip names the phase.
-- The spec phase emoji of the view and the app follows `variant.phaseEmoji` in `variants.yaml`.
+- The spec phase emoji of the view and the app follows `variant.phase.emoji` in `variants.yaml`.
 - The `variant.setChatEmoji` command and the `setChatEmoji` request on the editor socket put an emoji in front of a chat title; `variant chat phase` uses them.
 
 ## [0.0.13] - 2026-11-25

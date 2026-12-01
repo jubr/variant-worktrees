@@ -109,18 +109,26 @@ The full lookup order is in [Runtime](./runtime#environment-through-mise).
 
 ---
 
-### `variant.phaseEmoji`
+### `variant.phase`
 
-Replaces the emoji of a spec phase that [`variant chat`](./cli#variant-chat) shows: before the slug of a variant in the Variant Worktrees view and the app, and in front of a chat title.
+The spec phases that [`variant chat`](./cli#variant-chat) records.
+The only option is [`variant.phase.emoji`](#variant-phase-emoji).
+
+---
+
+### `variant.phase.emoji`
+
+Replaces the emoji of a spec phase: before the slug of a variant in the Variant Worktrees view and the app, and in front of a chat title.
 Name only the phases you change, each with one emoji; the others keep the default table of that command.
 The keys are `start`, `start-done`, `iterate`, `iterate-done`, `pipeline`, `pipeline-done`, `wrapup` and `wrapup-done`.
 A value that is not exactly one emoji fails the load, and an unknown key is reported and ignored.
 
 ```yaml
 variant:
-  phaseEmoji:
-    iterate: 🛠️
-    pipeline-done: ✅
+  phase:
+    emoji:
+      iterate: 🛠️
+      pipeline-done: ✅
 ```
 
 A new emoji applies to the next phase that is recorded and to every view at once.
