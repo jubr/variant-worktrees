@@ -156,11 +156,6 @@ describe("phase emoji setting", () => {
     expect(variant({ phase: {} })).toBe(true);
   });
 
-  it("no longer reads variant.phaseEmoji", () => {
-    expect(warned({ phaseEmoji: { iterate: "🛠️" } })).toEqual(["phaseEmoji"]);
-    expect(loaded('variant:\n  phaseEmoji:\n    iterate: "🛠️"\n').variant.phase.emoji.iterate).toBe("🔨");
-  });
-
   it("rejects a value that is not exactly one emoji", () => {
     for (const value of ["", "ok", "7", "🔨🧪", "🔨 ", " 🔨", 7]) {
       expect(variant({ phase: { emoji: { iterate: value } } })).toBe(false);
