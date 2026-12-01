@@ -74,6 +74,12 @@ The fallback covers a shell where the variable is missing (a sandbox that unsets
 
 `VariantRecord` gains `phase` and `phaseEmoji` (absent when never recorded). `subscribe` already redelivers on any field change except `uptimeSeconds`, so the tree and the app update from the state file watch with no new plumbing. The tree label is `<emoji> <slug>` (`dbOnly` suffix after the slug), the app row puts the emoji in its own span before the slug with the phase as a tooltip. Sorting and the `main`-first rule keep using the slug.
 
+### 8. The table is overridable through `variant.phaseEmoji` in `variants.yaml`
+
+A person who dislikes an emoji, or whose chat list already uses it, can replace it. The setting is a partial map from phase to emoji under `variant:`; `resolveVariant` merges it over the default table, so the resolved config always carries all eight. It lives in `variants.yaml` and not in an editor setting because the emoji is read by the CLI (the hook and the result), the library (records) and, through the records, the tree and the app: one file in the project reaches all of them, and a team can commit its table. `variant-api` replaces its direct use of the default table with `config.variant.phaseEmoji`; the default table stays exported from `variant-config` as the source of the defaults. Nothing about the order changes: only the emoji is configurable, the phase names and ranks are not.
+
+Validation reuses the rule of Decision 6 (one grapheme, pictographic or a flag), so a value that the config accepts is one that `setChatEmoji` accepts and no chat rename fails later. `variant-config` cannot import `chat-renamer-api`, so the small check is repeated there, with its tests as the guard. A changed table affects only later recordings and later reads: the title of a chat that already has an emoji keeps it until its phase is raised again, and records show the new emoji at once. Alternatives: an editor (VS Code) setting, which the CLI and the browser app could not see; an environment variable per phase, which is noisy for eight values.
+
 ## Risks / Trade-offs
 
 - [A skill is interrupted before its `-done` call] → the phase stays at the started phase, which is true; the next run raises it.

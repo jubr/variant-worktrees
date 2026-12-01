@@ -10,6 +10,7 @@ A person runs several variants at once, each with one or more Cursor chats that 
 - The Variant Worktrees view and the variants app show the phase emoji and a space before each variant's name.
 - chat-renamer gains a command **Set chat emoji** (`chatId`, `emoji`) that replaces the leading emoji of a chat title, or puts one in front. `variant-vscode` embeds it like the other rename commands.
 - The four spec skills report their phase through the new command.
+- A setting `variant.phaseEmoji` in `variants.yaml` overrides the emoji of any phase. The default table stays, the setting names only the phases it changes, and every view and the chat title read the resolved emoji.
 - Non-goals: detecting phases without the skills (hooks, transcripts, git side effects), an MCP tool for the command, emoji for chats of other agents than Cursor, keeping the emoji when the chat is renamed later, and a Cursor-URI fallback when the editor extension is not running.
 
 ## Capabilities
@@ -24,6 +25,7 @@ A person runs several variants at once, each with one or more Cursor chats that 
 
 ### Modified Capabilities
 
+- `variant-config/cfg-settings`: the `variant.phaseEmoji` setting.
 - `variant-config/core`: the runtime state records `phase` and `chats`.
 - `variant-vscode/ipc-endpoint`: a `setChatEmoji` request that the extension runs through the embedded renamer.
 - `variant-vscode/variants-tree`: the phase emoji leads the label of a row.
@@ -31,7 +33,7 @@ A person runs several variants at once, each with one or more Cursor chats that 
 
 ## Impact
 
-- `packages/variant-config`: `phase` and `chats` in the runtime and state file schemas, the phase table, `variants.local.yaml.schema.json`.
+- `packages/variant-config`: `phase` and `chats` in the runtime and state file schemas, the phase table, `variants.local.yaml.schema.json`, the `variant.phaseEmoji` setting and `variants.yaml.schema.json`.
 - `packages/variant-api`: a `chatPhase` operation and client method, `phase` and `phaseEmoji` on variant records and `chats` in the verbose runtime, the editor request helper.
 - `packages/variant-cli`: the `chat` command, completions, help.
 - `packages/variant-ipc`, `packages/variant-vscode`: the `setChatEmoji` request handler, the tree label, `variant.setChatEmoji` in the manifest.
