@@ -394,7 +394,7 @@ const resolveVariant = (
   env: NodeJS.ProcessEnv,
   environment: EnvironmentProvider,
 ): ResolvedVariant => {
-  const { storage, supervise, implode, ports, steps, ...variant } = config.variant ?? {};
+  const { storage, supervise, implode, ports, steps, phase, ...variant } = config.variant ?? {};
   const main = variant.main ? resolve(configDir, variant.main) : detectVariantMain(configDir);
   return {
     ...variant,
@@ -406,7 +406,7 @@ const resolveVariant = (
     watches: resolveWatches(config, configDir, environment),
     baseBranch: variant.baseBranch ?? detectDefaultBranch(main)?.branch ?? DEFAULT_BASE_BRANCH,
     branchPrefixes: variant.branchPrefixes ?? [...DEFAULT_BRANCH_PREFIXES],
-    phaseEmoji: resolveSpecPhaseEmoji(variant.phaseEmoji),
+    phase: { emoji: resolveSpecPhaseEmoji(phase?.emoji) },
     open: resolveOpen(variant.open, env),
     ports: resolvePorts(ports?.range),
     ...(storage

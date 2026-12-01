@@ -359,6 +359,12 @@ const PhaseEmojiSchema = z.partialRecord(
   z.string().refine(isSingleEmoji, { message: "must be exactly one emoji" }),
 );
 
+/** Settings of the spec phases of `variant chat phase`. Strict: a later setting joins `emoji` here. */
+const VariantPhaseSchema = z.strictObject({
+  /** Replaces the emoji of the named phases. */
+  emoji: PhaseEmojiSchema.optional(),
+});
+
 export const VariantRuntimeSchema = z
   .strictObject({
     /** The main git checkout the worktrees are made from; default: detected. */
@@ -375,8 +381,8 @@ export const VariantRuntimeSchema = z
     baseBranch: z.string().min(1).optional(),
     /** The first prefixes a new branch; all of them are removed when a slug is derived from a branch. */
     branchPrefixes: z.array(z.string().min(2).endsWith("/")).min(1).optional(),
-    /** Replaces the emoji of the named spec phases of `variant chat phase`. */
-    phaseEmoji: PhaseEmojiSchema.optional(),
+    /** The spec phases of `variant chat phase`. */
+    phase: VariantPhaseSchema.optional(),
     containerEngine: z.enum(["docker", "podman"]).optional(),
     /** Whether URLs are opened in the browser. `VARIANT_OPEN=0` wins. */
     open: z.boolean().optional(),
@@ -597,7 +603,7 @@ export type ResolvedVariant = Omit<
   | "watches"
   | "baseBranch"
   | "branchPrefixes"
-  | "phaseEmoji"
+  | "phase"
   | "open"
   | "ports"
   | "storage"
@@ -612,8 +618,10 @@ export type ResolvedVariant = Omit<
   watches: Record<string, VariantWatch>;
   baseBranch: string;
   branchPrefixes: string[];
-  /** The emoji of all eight spec phases: the defaults, with `variant.phaseEmoji` applied. */
-  phaseEmoji: SpecPhaseEmojiTable;
+  phase: {
+    /** The emoji of all eight spec phases: the defaults, with `variant.phase.emoji` applied. */
+    emoji: SpecPhaseEmojiTable;
+  };
   open: boolean;
   ports: { range: string; low: number; high: number };
   storage?: { dir: string; envVarName: string };

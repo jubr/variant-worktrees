@@ -27,7 +27,7 @@ export const SPEC_PHASE_EMOJI: Readonly<Record<SpecPhase, string>> = {
   "wrapup-done": "🎁",
 };
 
-/** The emoji of every phase, as configured through `variant.phaseEmoji`. */
+/** The emoji of every phase, as configured through `variant.phase.emoji`. */
 export type SpecPhaseEmojiTable = Readonly<Record<SpecPhase, string>>;
 
 /** The emoji of a phase in `table`, the default table when none is given. */
