@@ -31,6 +31,9 @@ export { readyProbeLine } from "./ready.js";
 export { redacted } from "./redact.js";
 export { resolveSlug, sanitizeSlug } from "./slug.js";
 export type {
+  ChatEmojiOutcome,
+  ChatPhaseOptions,
+  ChatPhaseResult,
   DatabaseAdapter,
   DeprovisionResult,
   DownResult,

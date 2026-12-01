@@ -1,0 +1,295 @@
+import { describe, expect, it } from "bun:test";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { loadConfig, readRuntime } from "variant-config";
+import { createVariantClient } from "./index.js";
+
+type Client = ReturnType<typeof createVariantClient>;
+
+interface Project {
+  directory: string;
+  client: (options?: { worktree?: boolean }) => Client;
+  stateFile: string;
+}
+
+const withProject = async (run: (project: Project) => Promise<void>): Promise<void> => {
+  const directory = realpathSync(mkdtempSync(join("/tmp", "variant-chat-phase-")));
+  try {
+    writeFileSync(join(directory, "variants.yaml"), "db:\n  type: sqlite\n");
+    await run({
+      directory,
+      stateFile: join(directory, ".cache", "variant", "state.yaml"),
+      client: ({ worktree = false } = {}) =>
+        createVariantClient({
+          config: loadConfig({ cwd: directory, env: {} }),
+          cwd: directory,
+          stateDir: join(directory, ".cache", "variants"),
+          worktree,
+        }),
+    });
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+};
+
+describe("client.chatPhase", () => {
+  it("records the first phase of a variant and the chat that reported it", () =>
+    withProject(async ({ client, directory }) => {
+      const result = await client().chatPhase("demo", { phase: "start", chatId: "c1" });
+
+      expect(readRuntime(directory, {})).toMatchObject({
+        slug: "demo",
+        phase: "start",
+        chats: { cursor: [{ id: "c1", phase: "start" }] },
+      });
+      expect(result).toMatchObject({
+        slug: "demo",
+        reported: "start",
+        phase: "start",
+        phaseEmoji: "▶️",
+        changed: true,
+        chat: { id: "c1" },
+      });
+      expect(result.previous).toBeUndefined();
+    }));
+
+  it("keeps the highest phase when a lower one is reported, and still moves the chat to the front", () =>
+    withProject(async ({ client, directory }) => {
+      await client().chatPhase("demo", { phase: "iterate-done", chatId: "c1" });
+
+      const result = await client().chatPhase("demo", { phase: "start", chatId: "c2" });
+
+      expect(readRuntime(directory, {})).toMatchObject({
+        phase: "iterate-done",
+        chats: {
+          cursor: [
+            { id: "c2", phase: "start" },
+            { id: "c1", phase: "iterate-done" },
+          ],
+        },
+      });
+      expect(result).toMatchObject({ previous: "iterate-done", phase: "iterate-done", changed: false });
+    }));
+
+  it("lists the most recently reporting chat first and each chat once, with its own highest phase", () =>
+    withProject(async ({ client, directory }) => {
+      await client().chatPhase("demo", { phase: "start", chatId: "c1" });
+      await client().chatPhase("demo", { phase: "start", chatId: "c2" });
+      await client().chatPhase("demo", { phase: "iterate", chatId: "c1" });
+      await client().chatPhase("demo", { phase: "start-done", chatId: "c1" });
+
+      expect(readRuntime(directory, {})?.chats?.cursor).toEqual([
+        { id: "c1", phase: "iterate" },
+        { id: "c2", phase: "start" },
+      ]);
+    }));
+
+  it("falls back to the chat at the front of the list when no chat id is given", () =>
+    withProject(async ({ client, directory }) => {
+      await client().chatPhase("demo", { phase: "start", chatId: "c1" });
+      await client().chatPhase("demo", { phase: "start", chatId: "c2" });
+
+      const result = await client().chatPhase("demo", { phase: "iterate" });
+
+      expect(readRuntime(directory, {})?.chats?.cursor).toEqual([
+        { id: "c2", phase: "iterate" },
+        { id: "c1", phase: "start" },
+      ]);
+      expect(result.chat).toEqual({ id: "c2" });
+    }));
+
+  it("treats an empty chat id as no chat id", () =>
+    withProject(async ({ client, directory }) => {
+      await client().chatPhase("demo", { phase: "start", chatId: "c1" });
+
+      await client().chatPhase("demo", { phase: "iterate", chatId: "" });
+
+      expect(readRuntime(directory, {})?.chats?.cursor).toEqual([{ id: "c1", phase: "iterate" }]);
+    }));
+
+  it("changes only the phase when no chat id is given and no chat reported before", () =>
+    withProject(async ({ client, directory }) => {
+      const result = await client().chatPhase("demo", { phase: "start" });
+
+      const runtime = readRuntime(directory, {});
+      expect(runtime?.phase).toBe("start");
+      expect(runtime?.chats).toBeUndefined();
+      expect(result.chat).toBeUndefined();
+    }));
+
+  it("fails naming an unknown phase and writes nothing", () =>
+    withProject(async ({ client, directory }) => {
+      await expect(client().chatPhase("demo", { phase: "finished" as never, chatId: "c1" })).rejects.toThrow(
+        /finished.*start-done/s,
+      );
+
+      expect(readRuntime(directory, {})).toBeUndefined();
+    }));
+
+  it("fails naming the slug when the variant has no worktree and writes nothing", () =>
+    withProject(async ({ client, directory }) => {
+      await expect(client({ worktree: true }).chatPhase("ghost", { phase: "start", chatId: "c1" })).rejects.toThrow(
+        /ghost/,
+      );
+
+      expect(readRuntime(directory, {})).toBeUndefined();
+    }));
+
+  it("leaves the modification time of state.yaml alone when a repeat changes nothing", () =>
+    withProject(async ({ client, stateFile }) => {
+      await client().chatPhase("demo", { phase: "start", chatId: "c1" });
+      const first = statSync(stateFile).mtimeMs;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      await client().chatPhase("demo", { phase: "start", chatId: "c1" });
+
+      expect(statSync(stateFile).mtimeMs).toBe(first);
+    }));
+
+  describe("the editor hook", () => {
+    const hook = () => {
+      const calls: { chatId: string; emoji: string }[] = [];
+      return {
+        calls,
+        answering:
+          (title?: string) =>
+          async (chatId: string, emoji: string): Promise<{ title?: string }> => {
+            calls.push({ chatId, emoji });
+            return title === undefined ? {} : { title };
+          },
+      };
+    };
+
+    it("is asked once with the chat and the emoji when the phase raises the state, and its title is stored", () =>
+      withProject(async ({ client, directory }) => {
+        const { calls, answering } = hook();
+        await client().chatPhase("demo", { phase: "start", chatId: "c1" });
+
+        const result = await client().chatPhase("demo", {
+          phase: "start-done",
+          chatId: "c1",
+          setEmoji: answering("⏯️ demo"),
+        });
+
+        expect(calls).toEqual([{ chatId: "c1", emoji: "⏯️" }]);
+        expect(result.emoji).toEqual({ status: "set" });
+        expect(result.chat).toEqual({ id: "c1", title: "⏯️ demo" });
+        expect(readRuntime(directory, {})?.chats?.cursor).toEqual([{ id: "c1", title: "⏯️ demo", phase: "start-done" }]);
+      }));
+
+    it("is not asked when the phase does not raise the state", () =>
+      withProject(async ({ client }) => {
+        const { calls, answering } = hook();
+        await client().chatPhase("demo", { phase: "iterate", chatId: "c1" });
+
+        const result = await client().chatPhase("demo", { phase: "start", chatId: "c2", setEmoji: answering() });
+
+        expect(calls).toEqual([]);
+        expect(result.emoji).toEqual({ status: "skipped" });
+      }));
+
+    it("is not asked without a chat", () =>
+      withProject(async ({ client }) => {
+        const { calls, answering } = hook();
+
+        const result = await client().chatPhase("demo", { phase: "start", setEmoji: answering() });
+
+        expect(calls).toEqual([]);
+        expect(result.emoji).toEqual({ status: "skipped" });
+      }));
+
+    it("is asked for the fallback chat when no chat id is given", () =>
+      withProject(async ({ client }) => {
+        const { calls, answering } = hook();
+        await client().chatPhase("demo", { phase: "start", chatId: "c1" });
+
+        await client().chatPhase("demo", { phase: "iterate", setEmoji: answering() });
+
+        expect(calls).toEqual([{ chatId: "c1", emoji: "🔨" }]);
+      }));
+
+    it("leaves the phase recorded and reports the reason when the hook rejects", () =>
+      withProject(async ({ client, directory }) => {
+        const result = await client().chatPhase("demo", {
+          phase: "start",
+          chatId: "c1",
+          setEmoji: async () => {
+            throw new Error("no editor");
+          },
+        });
+
+        expect(result.emoji).toEqual({ status: "failed", reason: "no editor" });
+        expect(result.changed).toBe(true);
+        expect(readRuntime(directory, {})).toMatchObject({ phase: "start", chats: { cursor: [{ id: "c1" }] } });
+      }));
+
+    it("stores the title of the caller when the hook gives none", () =>
+      withProject(async ({ client, directory }) => {
+        const { answering } = hook();
+
+        await client().chatPhase("demo", { phase: "start", chatId: "c1", title: "demo", setEmoji: answering() });
+
+        expect(readRuntime(directory, {})?.chats?.cursor).toEqual([{ id: "c1", title: "demo", phase: "start" }]);
+      }));
+
+    it("prefers the title of the hook over the one of the caller", () =>
+      withProject(async ({ client, directory }) => {
+        const { answering } = hook();
+
+        await client().chatPhase("demo", {
+          phase: "start",
+          chatId: "c1",
+          title: "demo",
+          setEmoji: answering("▶️ demo"),
+        });
+
+        expect(readRuntime(directory, {})?.chats?.cursor).toEqual([{ id: "c1", title: "▶️ demo", phase: "start" }]);
+      }));
+  });
+
+  describe("records", () => {
+    it("carry the phase and its emoji in list and status, and the chats in status", () =>
+      withProject(async ({ client }) => {
+        await client().chatPhase("demo", { phase: "iterate-done", chatId: "c1" });
+
+        const [listed] = await client().list();
+        const status = await client().status("demo");
+
+        expect(listed).toMatchObject({ slug: "demo", phase: "iterate-done", phaseEmoji: "🧪" });
+        expect(listed?.runtime).toBeUndefined();
+        expect(status).toMatchObject({ slug: "demo", phase: "iterate-done", phaseEmoji: "🧪" });
+        expect(status.runtime).toMatchObject({
+          phase: "iterate-done",
+          chats: { cursor: [{ id: "c1", phase: "iterate-done" }] },
+        });
+        expect((await client().list({ verbose: true }))[0]?.runtime?.chats).toEqual(status.runtime?.chats);
+      }));
+
+    it("have neither phase nor phaseEmoji when none was recorded", () =>
+      withProject(async ({ client, directory }) => {
+        mkdirSync(join(directory, ".cache", "variant"), { recursive: true });
+        writeFileSync(join(directory, ".cache", "variant", "state.yaml"), "slug: demo\nmode: up\n");
+
+        const [record] = await client().list();
+
+        expect(record?.slug).toBe("demo");
+        expect(record).not.toHaveProperty("phase");
+        expect(record).not.toHaveProperty("phaseEmoji");
+      }));
+  });
+
+  it("keeps the other facts of the runtime state", () =>
+    withProject(async ({ client, directory, stateFile }) => {
+      mkdirSync(join(directory, ".cache", "variant"), { recursive: true });
+      writeFileSync(stateFile, "slug: demo\nmode: watch\nwatches:\n  fe:\n    port: 62060\n");
+
+      await client().chatPhase("demo", { phase: "start", chatId: "c1" });
+
+      expect(readRuntime(directory, {})).toMatchObject({
+        slug: "demo",
+        mode: "watch",
+        watches: { fe: { port: 62060 } },
+        phase: "start",
+      });
+    }));
+});

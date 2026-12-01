@@ -3,6 +3,7 @@ import { join, resolve } from "node:path";
 import { LOCAL_FILENAME, STATE_FILE } from "variant-config";
 import { createDatabaseAdapter } from "./db/index.js";
 import { loadVariantConfig } from "./mise.js";
+import { chatPhaseVariant } from "./operations/chat-phase.js";
 import { createVariant } from "./operations/create.js";
 import { deprovisionVariant } from "./operations/deprovision.js";
 import { downVariant } from "./operations/down.js";
@@ -137,6 +138,7 @@ export const createVariantClient = (options: VariantClientOptions = {}): Variant
     implode: (slug, options) => withAdapter((context) => implodeVariant(context, slug, options)),
     list: (options) => withAdapter((context) => listVariants(context, options)),
     status: (slug) => withAdapter((context) => statusVariant(context, slug)),
+    chatPhase: (slug, options) => withAdapter((context) => chatPhaseVariant(context, slug, options)),
     provision: (slug, options) => withAdapter((context) => provisionVariant(context, slug, options)),
     config: () => config,
     init: async (initOptions) => initProject({ cwd, miseBinPath: options.miseBinPath }, initOptions),

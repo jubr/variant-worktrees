@@ -1,0 +1,99 @@
+import {
+  highestPhase,
+  type ResolvedRuntime,
+  readRuntime,
+  SPEC_PHASES,
+  type SpecPhase,
+  specPhaseEmoji,
+} from "variant-config";
+import { locateWorktree } from "../locate.js";
+import { variantConfigDir, writeVariantRuntime } from "../runtime-state.js";
+import { resolveSlug } from "../slug.js";
+import type { ChatEmojiOutcome, ChatPhaseOptions, ChatPhaseResult } from "../types.js";
+import type { OperationContext } from "./types.js";
+
+type Chat = NonNullable<NonNullable<ResolvedRuntime["chats"]>["cursor"]>[number];
+
+const assertPhase = (phase: string): SpecPhase => {
+  if (!(SPEC_PHASES as readonly string[]).includes(phase)) {
+    throw new Error(`Unknown phase: ${phase}. Use one of ${SPEC_PHASES.join(", ")}`);
+  }
+  return phase as SpecPhase;
+};
+
+/** The chat list with `id` at the front, holding the highest phase that chat reported. */
+const withChatFirst = (
+  chats: readonly Chat[],
+  id: string,
+  reported: SpecPhase,
+  title: string | undefined,
+): { cursor: Chat[]; entry: Chat } => {
+  const existing = chats.find((chat) => chat.id === id);
+  const phase = highestPhase(existing?.phase, reported) as SpecPhase;
+  const kept = title ?? existing?.title;
+  const entry: Chat = { id, ...(kept === undefined ? {} : { title: kept }), phase };
+  return { cursor: [entry, ...chats.filter((chat) => chat.id !== id)], entry };
+};
+
+/**
+ * Records a phase of the spec workflow for a variant: `runtime.phase` becomes the highest of its value and `reported`,
+ * and the chat that reported it moves to the front of `runtime.chats.cursor`. When the phase raised `runtime.phase`
+ * and a chat is known, `options.setEmoji` is asked once to put the emoji of the new phase on the chat's title; its
+ * failure never undoes what was recorded.
+ * Specification: openspec/specs/variant-api/chat-phase/spec.md
+ */
+export const chatPhaseVariant = async (
+  context: OperationContext,
+  requestedSlug: string | undefined,
+  options: ChatPhaseOptions,
+): Promise<ChatPhaseResult> => {
+  const reported = assertPhase(options.phase);
+  const { config } = context;
+  const slug = resolveSlug(requestedSlug, context.cwd, config.variant.branchPrefixes, config.variant);
+  const worktree = locateWorktree(context, slug);
+  if (worktree === undefined) {
+    throw new Error(`Variant ${slug} has no worktree`);
+  }
+  // AIDEV-NOTE: the environment is not applied here: `VARIANT_<KEY>_*` overrides would be written back as facts.
+  const previous = readRuntime(variantConfigDir(config, worktree), {});
+  const phase = highestPhase(previous?.phase, reported) as SpecPhase;
+  const changed = phase !== previous?.phase;
+  const chats = previous?.chats?.cursor ?? [];
+  const chatId = options.chatId === undefined || options.chatId === "" ? chats[0]?.id : options.chatId;
+  const recorded = chatId === undefined ? undefined : withChatFirst(chats, chatId, reported, options.title);
+  const write = (cursor: Chat[] | undefined): void => {
+    writeVariantRuntime(config, worktree, {
+      ...previous,
+      slug: previous?.slug ?? slug,
+      phase,
+      ...(cursor === undefined ? {} : { chats: { ...previous?.chats, cursor } }),
+    });
+  };
+  write(recorded?.cursor);
+
+  const emoji = specPhaseEmoji(phase);
+  let outcome: ChatEmojiOutcome = { status: "skipped" };
+  let title = recorded?.entry.title;
+  if (changed && chatId !== undefined && recorded !== undefined && options.setEmoji !== undefined) {
+    try {
+      const answer = await options.setEmoji(chatId, emoji);
+      outcome = { status: "set" };
+      if (answer?.title !== undefined && answer.title !== title) {
+        title = answer.title;
+        write(recorded.cursor.map((chat) => (chat.id === chatId ? { ...chat, title } : chat)));
+      }
+    } catch (error) {
+      outcome = { status: "failed", reason: error instanceof Error ? error.message : String(error) };
+    }
+  }
+  return {
+    slug,
+    reported,
+    ...(previous?.phase === undefined ? {} : { previous: previous.phase }),
+    phase,
+    phaseEmoji: emoji,
+    changed,
+    ...(chatId === undefined ? {} : { chat: { id: chatId, ...(title === undefined ? {} : { title }) } }),
+    emoji: outcome,
+  };
+};
