@@ -12,10 +12,10 @@ interface Project {
   stateFile: string;
 }
 
-const withProject = async (run: (project: Project) => Promise<void>): Promise<void> => {
+const withProject = async (run: (project: Project) => Promise<void>, yaml = "db:\n  type: sqlite\n"): Promise<void> => {
   const directory = realpathSync(mkdtempSync(join("/tmp", "variant-chat-phase-")));
   try {
-    writeFileSync(join(directory, "variants.yaml"), "db:\n  type: sqlite\n");
+    writeFileSync(join(directory, "variants.yaml"), yaml);
     await run({
       directory,
       stateFile: join(directory, ".cache", "variant", "state.yaml"),
@@ -276,6 +276,47 @@ describe("client.chatPhase", () => {
         expect(record).not.toHaveProperty("phase");
         expect(record).not.toHaveProperty("phaseEmoji");
       }));
+  });
+
+  describe("with variant.phaseEmoji", () => {
+    const configured = 'db:\n  type: sqlite\nvariant:\n  phaseEmoji:\n    iterate: "🛠️"\n    iterate-done: "✅"\n';
+
+    it("gives the hook and the result the emoji of the setting", () =>
+      withProject(async ({ client }) => {
+        const calls: { chatId: string; emoji: string }[] = [];
+
+        const result = await client().chatPhase("demo", {
+          phase: "iterate",
+          chatId: "c1",
+          setEmoji: async (chatId, emoji) => {
+            calls.push({ chatId, emoji });
+            return {};
+          },
+        });
+
+        expect(calls).toEqual([{ chatId: "c1", emoji: "🛠️" }]);
+        expect(result.phaseEmoji).toBe("🛠️");
+      }, configured));
+
+    it("puts the emoji of the setting on the records of list and status", () =>
+      withProject(async ({ client }) => {
+        await client().chatPhase("demo", { phase: "iterate-done", chatId: "c1" });
+
+        const [listed] = await client().list();
+        const status = await client().status("demo");
+
+        expect(listed?.phaseEmoji).toBe("✅");
+        expect(status.phaseEmoji).toBe("✅");
+      }, configured));
+
+    it("keeps the default emoji of a phase the setting does not name", () =>
+      withProject(async ({ client }) => {
+        const result = await client().chatPhase("demo", { phase: "pipeline", chatId: "c1" });
+        const [listed] = await client().list();
+
+        expect(result.phaseEmoji).toBe("🚦");
+        expect(listed?.phaseEmoji).toBe("🚦");
+      }, configured));
   });
 
   it("keeps the other facts of the runtime state", () =>

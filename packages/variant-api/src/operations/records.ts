@@ -316,7 +316,12 @@ export const collectRecords = async (
       ...(watches && Object.keys(watches).length > 0 ? { watches } : {}),
       ...(uptimeSeconds === undefined ? {} : { uptimeSeconds }),
       ...(found?.runtime.log ? { log: found.runtime.log } : {}),
-      ...(found?.runtime.phase ? { phase: found.runtime.phase, phaseEmoji: specPhaseEmoji(found.runtime.phase) } : {}),
+      ...(found?.runtime.phase
+        ? {
+            phase: found.runtime.phase,
+            phaseEmoji: specPhaseEmoji(found.runtime.phase, context.config.variant.phaseEmoji),
+          }
+        : {}),
       ...(options.verbose && found ? { runtime: runtimeStatus(found, watches ?? {}) } : {}),
       ...(multi !== undefined ? { schemas: schemasOf.get(slug) ?? [] } : {}),
       ...(directory === undefined && slug !== "main" ? { dbOnly: true } : {}),
