@@ -149,6 +149,7 @@ variant chat phase start --chat-id 1b4c0a3e --title "My chat"
 - `--title <text>` records a title for the chat.
 - When the phase rises and a chat is known, the command asks the editor over the [socket](/vscode/socket-ipc#set-chat-emoji) to put the emoji in front of the chat title.
   Without an editor, or when it fails or takes longer than five seconds, the command still exits with code 0 and reports the emoji as `failed` with the reason.
+- With `--log-level=debug` the command writes to stderr where the chat id came from (`--chat-id`, `CURSOR_CONVERSATION_ID` or the last chat of the variant) and the exchange with the editor: `ipc send:` with the request and `ipc recv:` with the answer, or `ipc recv failed:` with the reason.
 - The text output is one line, such as `demo: iterate-done 🧪 (was iterate), chat emoji set`.
   `--json` and `--yaml` print `slug`, `reported`, `previous`, `phase`, `phaseEmoji`, `changed`, `chat` and `emoji`.
 - The phase and the chats live in `runtime.phase` and `runtime.chats.cursor` of `.cache/variant/state.yaml`, most recent chat first.
