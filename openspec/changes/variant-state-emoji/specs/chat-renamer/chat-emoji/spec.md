@@ -35,7 +35,7 @@ Each host of the renamer SHALL register a command `setChatEmoji` under its comma
 
 ### Requirement: The host follows title events
 
-`registerChatRenamer` SHALL accept a callback `onTitleEvent` that the renamer calls with `{sessionId, title}` for every chat title event it receives, including the events Cursor sends for chats it loads at startup, whatever the renamer decided about the chat, and only for the instance that owns the trigger. A callback that throws or rejects SHALL be logged and SHALL NOT affect renaming or other callbacks.
+`registerChatRenamer` SHALL accept a callback `onTitleEvent` that the renamer calls with `{sessionId, title}` for every chat title event it receives, including the events Cursor sends for chats it loads at startup, whatever the renamer decided about the chat, and only for the instance that owns the trigger while renaming is on and the trigger is `titleEvent`, the one that listens to title events. A callback that throws or rejects SHALL be logged and SHALL NOT affect renaming or other callbacks.
 
 #### Scenario: Callback called
 
