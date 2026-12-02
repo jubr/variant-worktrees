@@ -1,4 +1,5 @@
 import { LEVELS, LIFECYCLE_COMMANDS } from "variant-api/commands";
+import { loadConfig } from "variant-config";
 import { createListener, type SocketListener, socketPath } from "variant-ipc";
 import { type LogEvent, type LogLevel, LogOrigin } from "variant-log";
 import * as vscode from "vscode";
@@ -28,16 +29,35 @@ const SET_CHAT_EMOJI_COMMAND = "variant.setChatEmoji";
  * The `setChatEmoji` request: runs the embedded renamer's command and answers the title it wrote. This is an editor
  * request, not a lifecycle one: no variant is started, stopped or changed.
  */
-const setChatEmoji = async (args: Record<string, unknown>): Promise<{ title: string }> => {
-  const { chatId, emoji } = args;
-  if (typeof chatId !== "string" || chatId.length === 0 || typeof emoji !== "string" || emoji.length === 0) {
-    throw new Error("setChatEmoji needs the string arguments chatId and emoji");
-  }
+export const runSetChatEmoji = async (chatId: string, emoji: string): Promise<string> => {
   const title = await vscode.commands.executeCommand<string | false>(SET_CHAT_EMOJI_COMMAND, chatId, emoji);
   if (typeof title !== "string") {
     throw new Error("chat renaming is off: the variant.enable setting is false");
   }
-  return { title };
+  return title;
+};
+
+/** Whether `variant.phase.titleEmoji` of the project at `directory` is `ignore`. An unreadable configuration is not. */
+const titleEmojiIgnored = (directory: string): boolean => {
+  try {
+    return loadConfig({ cwd: directory }).variant.phase.titleEmoji === "ignore";
+  } catch {
+    return false;
+  }
+};
+
+const setChatEmoji = async (
+  args: Record<string, unknown>,
+  directories: readonly string[],
+): Promise<{ title: string }> => {
+  const { chatId, emoji } = args;
+  if (typeof chatId !== "string" || chatId.length === 0 || typeof emoji !== "string" || emoji.length === 0) {
+    throw new Error("setChatEmoji needs the string arguments chatId and emoji");
+  }
+  if (directories.some(titleEmojiIgnored)) {
+    throw new Error("chat title emoji edits are ignored: variant.phase.titleEmoji is ignore");
+  }
+  return { title: await runSetChatEmoji(chatId, emoji) };
 };
 
 const listeners = new Map<string, SocketListener>();
@@ -55,12 +75,15 @@ export const bindSockets = async (onLog?: (event: LogEvent) => void): Promise<vo
   const folders = vscode.workspace?.workspaceFolders ?? [];
   const paths = new Set(folders.map((folder) => socketPath(folder.uri.fsPath)));
   for (const path of paths) {
+    const directories = folders
+      .filter((folder) => socketPath(folder.uri.fsPath) === path)
+      .map((folder) => folder.uri.fsPath);
     if (listeners.has(path)) {
       continue;
     }
     const listener = createListener(path, (request) => {
       if (request.name === "setChatEmoji") {
-        return setChatEmoji(request.args);
+        return setChatEmoji(request.args, directories);
       }
       if (request.name === "log") {
         const event = logEvent(request.args);

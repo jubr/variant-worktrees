@@ -308,9 +308,12 @@ describe("extension socket", () => {
   describe("setChatEmoji", () => {
     const request = (args: Record<string, unknown>) => JSON.stringify({ name: "setChatEmoji", args });
 
-    const bound = async () => {
+    const bound = async (yaml?: string) => {
       const layout = singleRepoLayout();
       roots.push(layout.root);
+      if (yaml !== undefined) {
+        writeFile(join(layout.worktree, "variants.yaml"), yaml);
+      }
       useFolders(layout.worktree);
       await bindSockets();
       return layout.socketFile;
@@ -375,6 +378,39 @@ describe("extension socket", () => {
         };
 
         expect(body.error?.message).toContain("chat renaming is off");
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it("answers an error and renames nothing when variant.phase.titleEmoji is ignore", async () => {
+      const calls: unknown[][] = [];
+      const spy = executing((...call) => {
+        calls.push(call);
+        return "🔨 demo";
+      });
+      try {
+        const socketFile = await bound("variant:\n  phase:\n    titleEmoji: ignore\n");
+
+        const body = JSON.parse(await exchange(socketFile, request({ chatId: "c1", emoji: "🔨" }))) as {
+          error?: { message?: string };
+        };
+
+        expect(body.error?.message).toContain("variant.phase.titleEmoji");
+        expect(calls).toEqual([]);
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it("still renames when variant.phase.titleEmoji is update", async () => {
+      const spy = executing(() => "🔨 demo");
+      try {
+        const socketFile = await bound("variant:\n  phase:\n    titleEmoji: update\n");
+
+        const line = await exchange(socketFile, request({ chatId: "c1", emoji: "🔨" }));
+
+        expect(JSON.parse(line)).toEqual({ title: "🔨 demo" });
       } finally {
         spy.mockRestore();
       }

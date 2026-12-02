@@ -1,15 +1,17 @@
 import { readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createExtensionLog, registerChatRenamer } from "chat-renamer";
+import { createExtensionLog, cursorStateDbPath, readUserPrompts, registerChatRenamer } from "chat-renamer";
 import { LogLevel, platformToken, renderVersion, repositoryUrl, resolveVersionFacts, setLogSink } from "variant-api";
 import * as vscode from "vscode";
+import { createChatPhaseHarvest } from "./cursor/chat-phase-harvest.ts";
 import { formatProbeReport } from "./cursor/cursor-command-probe.ts";
 import { formatVariantLog } from "./format-log.ts";
-import { bindSockets, stopSockets } from "./ipc.ts";
+import { bindSockets, runSetChatEmoji, stopSockets } from "./ipc.ts";
 import { registerExtensionMcp, unregisterExtensionMcp } from "./mcp-registration.ts";
 import { miseBinPathSetting, registerOnboardingFlow } from "./onboarding.ts";
 import { chatRenamerConfigFor } from "./renamer-config.ts";
+import { loadVariantClient } from "./variants-client.ts";
 import { registerVariantsView } from "./variants-view.ts";
 
 export const LOG_CHANNEL_NAME = "Variant Worktrees";
@@ -74,6 +76,19 @@ export const activate = (context: vscode.ExtensionContext): Promise<void> => {
     // explicitly in the editor still win.
     fileConfig: chatRenamerConfigFor(workspaceRoot),
     log,
+    // Chats that predate the recording of phases get theirs from what they said, when Cursor reports their title.
+    ...(workspaceRoot === undefined
+      ? {}
+      : {
+          onTitleEvent: createChatPhaseHarvest({
+            client: () => loadVariantClient(workspaceRoot, miseBinPathSetting)(),
+            readPrompts: async (sessionId) =>
+              (await readUserPrompts({ dbPath: cursorStateDbPath(context.globalStorageUri.fsPath), sessionId }))
+                .prompts,
+            setEmoji: async (chatId, emoji) => ({ title: await runSetChatEmoji(chatId, emoji) }),
+            log: log.child("harvest"),
+          }),
+        }),
   });
   if (workspaceRoot !== undefined) {
     registerExtensionMcp(context, workspaceRoot);

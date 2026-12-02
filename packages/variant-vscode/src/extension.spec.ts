@@ -184,6 +184,73 @@ describe("extension", () => {
       expect(createOutputChannel.mock.calls).toEqual([["Variant Worktrees", { log: true }]]);
     });
 
+    it("hands every chat title event of the renamer to the phase harvest", async () => {
+      const directory = mkdtempSync(join("/tmp", "variant-vscode-harvest-"));
+      writeFileSync(join(directory, "variants.yaml"), "db:\n  type: sqlite\n");
+      const debugs: string[] = [];
+      const errors: string[] = [];
+      const noop = () => {};
+      createOutputChannel.mockImplementation((() => ({
+        trace: noop,
+        debug: (message: string) => debugs.push(message),
+        info: noop,
+        warn: noop,
+        error: (message: string) => errors.push(message),
+        dispose: noop,
+      })) as unknown as typeof vscode.window.createOutputChannel);
+      const cursor = (
+        vscode as unknown as {
+          cursor: {
+            onDidChangeAgentHostSessionCatalogTitle?: (
+              listener: (change: { sessionId: string; title?: string }) => void,
+            ) => { dispose(): void };
+          };
+        }
+      ).cursor;
+      const listeners: Array<(change: { sessionId: string; title?: string }) => void> = [];
+      cursor.onDidChangeAgentHostSessionCatalogTitle = (next) => {
+        listeners.push(next);
+        return { dispose: () => {} };
+      };
+      vscode.workspace.workspaceFolders = [
+        { uri: { fsPath: directory }, name: "p", index: 0 },
+      ] as unknown as vscode.WorkspaceFolder[];
+      vscode.env.appName = "Cursor";
+      const subscriptions: vscode.ExtensionContext["subscriptions"] = [];
+      try {
+        await activate({
+          subscriptions,
+          globalState: { get: () => undefined, update: async () => {} },
+          extension: { id: "jubr.variant-worktrees", packageJSON: { identifier: { value: "jubr.variant-worktrees" } } },
+          globalStorageUri: { fsPath: "/tmp/variant-worktrees-test" },
+        } as unknown as vscode.ExtensionContext);
+        // The renamer sets its listeners up asynchronously: the title event one, then the existing chats one.
+        for (let waited = 0; waited < 3000 && listeners.length < 2; waited += 20) {
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        for (const listener of listeners) {
+          listener({ sessionId: "c1", title: "demo" });
+        }
+        for (let waited = 0; waited < 15000 && !debugs.some((line) => line.startsWith("[harvest]")); waited += 50) {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+      } finally {
+        for (const item of subscriptions) {
+          item.dispose();
+        }
+        await deactivate();
+        cursor.onDidChangeAgentHostSessionCatalogTitle = undefined;
+        vscode.env.appName = undefined;
+        rmSync(directory, { recursive: true, force: true });
+      }
+
+      expect(listeners.length).toBeGreaterThan(0);
+      expect(debugs.some((line) => line.startsWith("[harvest] harvest skip: the title is no active variant"))).toBe(
+        true,
+      );
+      expect(errors.filter((line) => line.includes("harvest failed"))).toEqual([]);
+    }, 20000);
+
     it("lists the long version after the activation line", () => {
       const infos: string[] = [];
       const noop = () => {};
