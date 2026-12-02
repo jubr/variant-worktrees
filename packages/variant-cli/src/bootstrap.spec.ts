@@ -54,9 +54,7 @@ beforeEach(() => {
     [
       "#!/bin/sh",
       `echo "$*" >> "${miseLog}"`,
-      'for word in "$@"; do',
-      '  case "$word" in config|ls) echo "[]";; esac',
-      "done",
+      'case "$*" in *" config ls"*|*" ls "*) echo "[]";; esac',
       "exit 0",
       "",
     ].join("\n"),
@@ -94,21 +92,23 @@ describe("variant bootstrap", () => {
     expect(lines[0]).toBe(`Bootstrap ${root}`);
     expect(lines[1]).toMatch(/^abbr:\s+sa$/);
     expect(lines[2]).toMatch(new RegExp(`^git source:\\s+${remote}$`));
-    expect(lines[3]).toMatch(new RegExp(`^git checkout:\\s+${main} at the default branch$`));
-    expect(lines[4]).toBe(`Cloning ${remote} into ${main}`);
+    expect(lines[3]).toMatch(/^git checkout:\s+sa\/shop-api at main$/);
+    expect(lines[4]).toBe(`Cloning ${remote} into sa/shop-api`);
     const order = [
       /^Cloning /,
       /^Skipping \.agents: not in the checkout$/,
-      new RegExp(`^Linking ${root}/AGENTS\\.md to shop-api/AGENTS\\.md$`),
-      /^Writing .*mise\.local\.toml with placeholders/,
-      new RegExp(`^Trusting ${root}/mise\\.local\\.toml$`),
-      /^Not trusting the Mise configuration of .*--mise-trust=no/,
+      /^Linking sa\/AGENTS\.md to shop-api\/AGENTS\.md$/,
+      /^Writing sa\/mise\.local\.toml with placeholders/,
+      /^Trusting sa\/mise\.local\.toml$/,
+      /^Not trusting the Mise configuration of sa\/shop-api .*--mise-trust=no/,
       new RegExp(`^Initializing ${main}$`),
-      /^variants\.yaml:\s+written to /,
+      /^variants\.yaml:\s+written to sa\/shop-api\/variants\.yaml$/,
       /^\.gitignore:\s+created /,
     ].map(at);
     expect(order.every((index) => index >= 0)).toBe(true);
     expect(order).toEqual([...order].sort((x, y) => x - y));
+    // from the checkout line on only the line that initializes the checkout holds a full path
+    expect(lines.slice(3).filter((line) => line.includes(work))).toEqual([`Initializing ${main}`]);
     expect(result.stdout).not.toMatch(/Bootstrapped|Initialized|symlinks:/);
     expect(readlinkSync(join(root, "AGENTS.md"))).toBe(join("shop-api", "AGENTS.md"));
     expect(existsSync(join(root, "mise.local.toml"))).toBe(true);
@@ -136,7 +136,7 @@ describe("variant bootstrap", () => {
     const result = await bootstrap("--url", remote, "--abbr", "sa", "--branch", "develop");
 
     expect(result.exitCode).toBe(0);
-    expect(result.stdout).toMatch(new RegExp(`git checkout:\\s+${join(work, "sa", "shop-api")} at develop\\n`));
+    expect(result.stdout).toMatch(/git checkout:\s+sa\/shop-api at develop\n/);
     expect(existsSync(join(work, "sa", "shop-api", "dev.txt"))).toBe(true);
   });
 
@@ -201,9 +201,7 @@ describe("variant bootstrap", () => {
     );
 
     expect(result.exitCode).toBe(0);
-    expect(result.stdout).toMatch(
-      new RegExp(`git checkout:\\s+${join(work, "bs", "bun-slim")} at the default branch\\n`),
-    );
+    expect(result.stdout).toMatch(/git checkout:\s+bs\/bun-slim at main\n/);
     expect(existsSync(join(work, "bs", "bun-slim", "AGENTS.md"))).toBe(true);
     expect(existsSync(join(work, "bs", "bun-slim", "variants.yaml"))).toBe(true);
     expect(readlinkSync(join(work, "bs", "AGENTS.md"))).toBe(join("bun-slim", "AGENTS.md"));

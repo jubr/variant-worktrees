@@ -179,6 +179,20 @@ const untrustedFailure = (error: unknown, main: string): unknown =>
       )
     : error;
 
+/** The branch the remote's HEAD points at, or undefined when the remote cannot be asked or has none. */
+const remoteDefaultBranch = (url: string): string | undefined => {
+  const result = spawnSync("git", ["ls-remote", "--symref", "--", url, "HEAD"], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"],
+    env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+    timeout: 20_000,
+  });
+  if (result.error || result.status !== 0) {
+    return undefined;
+  }
+  return /^ref:\s+refs\/heads\/(\S+)\s+HEAD$/m.exec(result.stdout ?? "")?.[1];
+};
+
 /** `git clone` without prompts; a failure carries the message of git. */
 const clone = (url: string, name: string, cwd: string, branch: string | undefined): void => {
   const result = spawnSync(
@@ -232,8 +246,10 @@ export const bootstrapProject = (context: BootstrapContext, options: BootstrapOp
   }
 
   const report: Report = (event) => options.onProgress?.(event);
-  const at = branch === undefined ? {} : { branch };
-  report({ step: "start", root, abbr, url, main, ...at });
+  // AIDEV-NOTE: the branch shown is the asked one, else the remote's own default, which only the remote can say
+  const shown = branch ?? remoteDefaultBranch(url);
+  const at = shown === undefined ? {} : { branch: shown };
+  report({ step: "start", directory, root, abbr, url, main, ...at });
   const createdRoot = !existsSync(root);
   mkdirSync(root, { recursive: true });
   report({ step: "clone", url, main, ...at });

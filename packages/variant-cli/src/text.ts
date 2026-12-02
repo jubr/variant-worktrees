@@ -1,3 +1,4 @@
+import { relative } from "node:path";
 import type {
   BootstrapProgress,
   DownResult,
@@ -226,9 +227,14 @@ const started = (result: UpResult | WatchResult): string[] => [
 ];
 
 /** What each init step did, one pair per step. */
-const initDetails = (result: InitResult): string[] => [
+const initDetails = (result: InitResult, directory?: string): string[] => [
   ...pairs([
-    ["variants.yaml", result.file === null ? "skipped" : `written to ${result.file}`],
+    [
+      "variants.yaml",
+      result.file === null
+        ? "skipped"
+        : `written to ${directory === undefined ? result.file : shownPath(directory, result.file)}`,
+    ],
     [".gitignore", result.gitignore.message],
     ["mise", result.mise.message],
     ...(result.detected
@@ -256,8 +262,18 @@ const initLines = (result: InitResult): string[] => [`Initialized ${result.direc
 const displayUrl = (url: string): string =>
   url.replace(/^(https?:\/\/)[^/@]+@/i, "$1***@").replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/@:]+:[^/@]*@/i, "$1***@");
 
-/** The lines of one step of `bootstrap`, printed as the step starts, in the present tense. */
-export const renderBootstrapProgress = (event: BootstrapProgress): string[] => {
+/** A path as `bootstrap` shows it: relative to the directory it works in, unless it lies outside that. */
+const shownPath = (directory: string, path: string): string => {
+  const shown = relative(directory, path);
+  return shown === "" || shown.startsWith("..") ? path : shown;
+};
+
+/**
+ * The lines of one step of `bootstrap`, printed as the step starts, in the present tense. The root heading and the
+ * line that initializes the checkout name full paths; every other path is relative to `directory` (`{dir}`).
+ */
+export const renderBootstrapProgress = (event: BootstrapProgress, directory: string): string[] => {
+  const shown = (path: string): string => shownPath(directory, path);
   switch (event.step) {
     case "start":
       return [
@@ -265,37 +281,37 @@ export const renderBootstrapProgress = (event: BootstrapProgress): string[] => {
         ...pairs([
           ["abbr", event.abbr],
           ["git source", displayUrl(event.url)],
-          ["git checkout", `${event.main} at ${event.branch ?? "the default branch"}`],
+          ["git checkout", `${shown(event.main)} at ${event.branch ?? "the default branch"}`],
         ]),
       ];
     case "clone":
-      return [`Cloning ${displayUrl(event.url)} into ${event.main}`];
+      return [`Cloning ${displayUrl(event.url)} into ${shown(event.main)}`];
     case "symlink":
       return [
         event.status === "created"
-          ? `Linking ${event.path} to ${event.target}`
+          ? `Linking ${shown(event.path)} to ${event.target}`
           : event.status === "missing"
             ? `Skipping ${event.name}: not in the checkout`
-            : `Skipping ${event.name}: ${event.path} exists`,
+            : `Skipping ${event.name}: ${shown(event.path)} exists`,
       ];
     case "mise-local":
       return [
         event.status === "created"
-          ? `Writing ${event.file} with placeholders to replace`
-          : `Keeping ${event.file}: it exists`,
+          ? `Writing ${shown(event.file)} with placeholders to replace`
+          : `Keeping ${shown(event.file)}: it exists`,
       ];
     case "mise-trust-file":
-      return [`Trusting ${event.file}`];
+      return [`Trusting ${shown(event.file)}`];
     case "mise-trust-clone":
       return [
         event.status === "trusted"
-          ? `Trusting the Mise configuration of ${event.main}`
-          : `Not trusting the Mise configuration of ${event.main} (--mise-trust=no)`,
+          ? `Trusting the Mise configuration of ${shown(event.main)}`
+          : `Not trusting the Mise configuration of ${shown(event.main)} (--mise-trust=no)`,
       ];
     case "init":
       return [`Initializing ${event.main}`];
     case "init-result":
-      return initDetails(event.result);
+      return initDetails(event.result, directory);
   }
 };
 

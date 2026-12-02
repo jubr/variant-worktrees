@@ -308,7 +308,7 @@ export interface BootstrapOptions extends InitOptions {
 
 /** One step of `bootstrap`, reported before it runs. */
 export type BootstrapProgress =
-  | { step: "start"; root: string; abbr: string; url: string; main: string; branch?: string }
+  | { step: "start"; directory: string; root: string; abbr: string; url: string; main: string; branch?: string }
   | { step: "clone"; url: string; main: string; branch?: string }
   | { step: "symlink"; name: string; status: "created" | "missing" | "exists"; path: string; target: string }
   | { step: "mise-local"; status: "created" | "exists"; file: string }

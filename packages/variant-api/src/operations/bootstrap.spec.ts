@@ -242,8 +242,16 @@ describe("bootstrap progress", () => {
       "init",
       "init-result",
     ]);
-    expect(events[0]).toEqual({ step: "start", root: join(dir, "sa"), abbr: "sa", url, main });
-    expect(events[1]).toEqual({ step: "clone", url, main });
+    expect(events[0]).toEqual({
+      step: "start",
+      directory: dir,
+      root: join(dir, "sa"),
+      abbr: "sa",
+      url,
+      main,
+      branch: "main",
+    });
+    expect(events[1]).toEqual({ step: "clone", url, main, branch: "main" });
     expect(events.filter((event) => event.step === "symlink").map((event) => [event.name, event.status])).toEqual([
       [".agents", "created"],
       [".vscode", "missing"],
@@ -299,6 +307,29 @@ describe("bootstrap progress", () => {
 
     expect(events[0]).toMatchObject({ step: "start", branch: "develop" });
     expect(events[1]).toMatchObject({ step: "clone", branch: "develop" });
+  });
+
+  it("reports the default branch of the remote when none was asked for", async () => {
+    const url = remote("shop-api");
+    git(url, "checkout", "-q", "-b", "master");
+    git(url, "branch", "-D", "main");
+    const { client } = setup();
+    const { events, onProgress } = progress();
+
+    const result = await client.bootstrap({ url, onProgress });
+
+    expect(events[0]).toMatchObject({ step: "start", branch: "master" });
+    expect(git(result.main, "rev-parse", "--abbrev-ref", "HEAD")).toBe("master");
+  });
+
+  it("reports no branch when the remote cannot be asked for its default", async () => {
+    const { client } = setup();
+    const { events, onProgress } = progress();
+
+    await expect(client.bootstrap({ url: join(work, "remotes", "missing"), onProgress })).rejects.toThrow();
+
+    expect(events[0]).toMatchObject({ step: "start" });
+    expect(events[0]).not.toHaveProperty("branch");
   });
 
   it("reports nothing when it refuses", async () => {

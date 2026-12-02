@@ -50,18 +50,19 @@ Text output is printed as each step starts, in the present tense, and ends with 
 Bootstrap /work/bs
 abbr:          bs
 git source:    https://github.com/oven-sh/bun
-git checkout:  /work/bs/bun-slim at master
-Cloning https://github.com/oven-sh/bun into /work/bs/bun-slim
+git checkout:  bs/bun-slim at main
+Cloning https://github.com/oven-sh/bun into bs/bun-slim
 Skipping .agents: not in the checkout
-Linking /work/bs/AGENTS.md to bun-slim/AGENTS.md
-Writing /work/bs/mise.local.toml with placeholders to replace
-Trusting /work/bs/mise.local.toml
-Trusting the Mise configuration of /work/bs/bun-slim
+Linking bs/AGENTS.md to bun-slim/AGENTS.md
+Writing bs/mise.local.toml with placeholders to replace
+Trusting bs/mise.local.toml
+Trusting the Mise configuration of bs/bun-slim
 Initializing /work/bs/bun-slim
-variants.yaml:  written to /work/bs/bun-slim/variants.yaml
+variants.yaml:  written to bs/bun-slim/variants.yaml
 ```
 
-Without `--branch` the checkout line says `at the default branch`.
+Without `--branch` the checkout line names the default branch of the remote (`at the default branch` when the remote does not say).
+From that line on, paths are relative to the working directory, except for the `Initializing` line, which has the full path of the checkout.
 A password in the URL is shown as `***`.
 With `--json` or `--yaml` nothing is printed while it runs and the result is the returned object at the end.
 The result names `root`, `main`, `abbr`, each symlink with its status (`created`, `missing` or `exists`), the Mise file, the trust and the `init` result.

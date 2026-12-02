@@ -66,9 +66,13 @@ export const lifecycleCommand = (definition: CommandDefinition, format: OutputFo
       // AIDEV-NOTE: bootstrap prints each step as it starts, so the text result has nothing left to print at the end
       let printedProgress = false;
       if (definition.name === "bootstrap" && format === "text") {
+        let directory = process.cwd();
         args.onProgress = (event: BootstrapProgress) => {
           printedProgress = true;
-          for (const line of renderBootstrapProgress(event)) {
+          if (event.step === "start") {
+            directory = event.directory;
+          }
+          for (const line of renderBootstrapProgress(event, directory)) {
             console.log(line);
           }
         };
