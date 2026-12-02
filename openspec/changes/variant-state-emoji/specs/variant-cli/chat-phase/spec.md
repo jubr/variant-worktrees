@@ -95,3 +95,43 @@ The generated completions SHALL offer `chat`, its subcommand `phase` and the eig
 
 - **WHEN** a completion is requested after `variant chat phase `
 - **THEN** the eight phases are offered
+
+### Requirement: The debug log shows the chat and the editor exchange
+
+At the log level `debug` or lower, `variant chat phase` SHALL write these lines to stderr, so that a run can be followed without a debugger. The chat id and where it came from, one line with the step `chat`: `chatId=<id> from --chat-id`, `chatId=<id> from CURSOR_CONVERSATION_ID`, or `chatId=<id> from the last chat of the variant`. When a request goes to the editor socket, the request as one line with the step `ipc` and the message `send:` and its JSON, and then the answer as the message `recv:` and its JSON, or `recv failed:` and the reason when the editor fails the request, does not answer, or is not there. The lines of the step `ipc` SHALL stay on stderr and SHALL NOT be sent to the editor. Without a request nothing is logged for the socket, and at the default level none of these lines is written.
+
+#### Scenario: The chat comes from the environment
+
+- **WHEN** `CURSOR_CONVERSATION_ID` is `c1`, no `--chat-id` is given and the log level is `debug`
+- **THEN** stderr has the line `[debug] chat chatId=c1 from CURSOR_CONVERSATION_ID`
+
+#### Scenario: The chat comes from the flag
+
+- **WHEN** `--chat-id c9` is given and the log level is `debug`
+- **THEN** stderr has the line `[debug] chat chatId=c9 from --chat-id`
+
+#### Scenario: The chat comes from the last chat of the variant
+
+- **WHEN** neither is set, the variant lists `c2` first and the log level is `debug`
+- **THEN** stderr has the line `[debug] chat chatId=c2 from the last chat of the variant`
+
+#### Scenario: Request and answer
+
+- **WHEN** the phase rises, the editor answers `{"title":"🔨 demo"}` and the log level is `debug`
+- **THEN** stderr has the line `[debug] ipc send: {"name":"setChatEmoji","args":{"chatId":"c1","emoji":"🔨"}}`
+- **AND** a later line is `[debug] ipc recv: {"title":"🔨 demo"}`
+
+#### Scenario: Failed request
+
+- **WHEN** the phase rises, the editor fails the request with `chat renamer is off` and the log level is `debug`
+- **THEN** stderr has an `ipc` line that starts with `recv failed:` and names `chat renamer is off`
+
+#### Scenario: No request
+
+- **WHEN** the phase does not raise `runtime.phase` and the log level is `debug`
+- **THEN** stderr has no line with `ipc send:`
+
+#### Scenario: Default level
+
+- **WHEN** the log level is not given
+- **THEN** none of these lines is written
