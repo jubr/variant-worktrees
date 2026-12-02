@@ -11,7 +11,7 @@ so a person starts from the layout the Workspace guide describes without repeati
 The system SHALL provide the command `bootstrap` in `variant-api`, reachable as `variant bootstrap --url <git-url>`, as the
 library call `bootstrap` and as the MCP tool `variant_bootstrap`, which runs in-process and not through the editor
 socket. It SHALL take a required string `url` (the git URL; the CLI flag is `--url`, which is mandatory, and
-the command SHALL take no positional argument), the optional strings `root`, `mainDir` (the CLI flag is `--main-dir`), `abbr` and `symlinks`, and the choice
+the command SHALL take no positional argument), the optional strings `branch` (the CLI flag is `--branch`), `root`, `mainDir` (the CLI flag is `--main-dir`), `abbr` and `symlinks`, and the choice
 `miseTrust` with the tokens `yes` and `no` (the CLI flag is `--mise-trust`; omitted it is `no`). The CLI flags of `url`
 and `miseTrust` SHALL have no short flag, and `--mise-trust` SHALL follow
 [specs/variant-api/commands | Choice flags use yes and no](../commands/spec.md#requirement-choice-flags-use-yes-and-no).
@@ -112,12 +112,26 @@ resolved against `{dir}`. A URL without a last segment SHALL be refused.
 `bootstrap` SHALL create `{root}` (with missing parents) and clone the URL into `{root}/{main}` with `git clone`. It
 SHALL refuse before creating anything when `{root}/{main}` exists. An existing `{root}` SHALL be kept and used. When
 the clone fails, `bootstrap` SHALL remove a `{root}` it created, SHALL leave an existing one as it was and SHALL
-fail with the message of git.
+fail with the message of git. When `branch` is given, it SHALL clone with `git clone --branch` so that branch or tag is
+checked out, and otherwise the default branch of the remote. A `branch` that is empty or starts with `-` SHALL be
+refused before anything is created.
 
 #### Scenario: Existing root
 
 - **WHEN** `{root}` exists and holds other files and `{root}/{main}` does not exist
 - **THEN** the clone is added and the other files are untouched
+
+#### Scenario: Branch
+
+- **WHEN** a person runs `variant bootstrap --url <url> --branch master`
+- **THEN** the clone has `master` checked out
+- **AND** without `--branch` it has the default branch of the remote
+
+#### Scenario: Unknown or invalid branch
+
+- **WHEN** the remote has no `--branch` of that name
+- **THEN** the command fails with the message of git and removes a root it created
+- **AND** a `--branch` that is empty or starts with `-` fails naming `branch` and creates nothing
 
 #### Scenario: Existing checkout
 
@@ -265,15 +279,31 @@ created. A failing `mise trust` SHALL fail `bootstrap` with Mise's message and k
 
 ### Requirement: Text and structured output
 
-The text output SHALL name each step in order: the root, the clone, one line per symlink with its status, the Mise
-file and the init steps as `init` prints them. `--json` and `--yaml` SHALL render the returned result.
+The text output SHALL be printed while the steps run, each line when its step starts and in the present tense, and
+SHALL NOT repeat a summary at the end. It SHALL start with `Bootstrap {root}` and the aligned lines `abbr:`,
+`git source:` (the URL, with the user info of an HTTP URL, or a password of another one, replaced by `***`) and
+`git checkout:` (`{main} at {branch}`, `the default branch` without `--branch`). Then, in order, `Cloning {url} into {main}`;
+one line per symlink (`Linking {path} to {target}`, `Skipping {name}: not in the checkout`, or
+`Skipping {name}: {path} exists`); `Writing {file} with placeholders to replace` or `Keeping {file}: it exists`;
+`Trusting {file}` when it trusts the Mise file it wrote; `Trusting the Mise configuration of {main}` or
+`Not trusting the Mise configuration of {main} (--mise-trust=no)`; `Initializing {main}` and then the lines of the init
+steps as `init` prints them, without its own heading. Nothing is printed when `bootstrap` refuses before it starts, and
+a failing step leaves the lines printed so far. The library SHALL report the same steps, before they run, to an optional
+`onProgress` callback. `--json` and `--yaml` SHALL print only the returned result, once, at the end.
 
 #### Scenario: Text output
 
 - **WHEN** `bootstrap` succeeds
-- **THEN** the text names `{root}`, `{main}`, each link with `created`, `missing` or `exists`, the Mise file and the lines of `init`
+- **THEN** the lines appear in the order above, each before its step runs
+- **AND** the output has no `Bootstrapped` or `Initialized` summary
+
+#### Scenario: Credentials hidden
+
+- **WHEN** the URL is `https://user:secret@example.test/o/a.git`
+- **THEN** the lines show `https://***@example.test/o/a.git` and never `secret`
 
 #### Scenario: JSON output
 
 - **WHEN** a person runs `variant bootstrap --url <url> --json`
 - **THEN** the output is the result with `root`, `main`, `abbr`, `symlinks`, `miseLocal`, `miseTrust` and `init`
+- **AND** no progress line is printed
