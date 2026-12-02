@@ -11,7 +11,7 @@ so a person starts from the layout the Workspace guide describes without repeati
 The system SHALL provide the command `bootstrap` in `variant-api`, reachable as `variant bootstrap --url <git-url>`, as the
 library call `bootstrap` and as the MCP tool `variant_bootstrap`, which runs in-process and not through the editor
 socket. It SHALL take a required string `url` (the git URL; the CLI flag is `--url`, which is mandatory, and
-the command SHALL take no positional argument), the optional strings `root`, `abbr` and `symlinks`, and the choice
+the command SHALL take no positional argument), the optional strings `root`, `mainDir` (the CLI flag is `--main-dir`), `abbr` and `symlinks`, and the choice
 `miseTrust` with the tokens `yes` and `no` (the CLI flag is `--mise-trust`; omitted it is `no`). The CLI flags of `url`
 and `miseTrust` SHALL have no short flag, and `--mise-trust` SHALL follow
 [specs/variant-api/commands | Choice flags use yes and no](../commands/spec.md#requirement-choice-flags-use-yes-and-no).
@@ -62,8 +62,9 @@ configuration was trusted, and the `InitResult` of the init steps. It SHALL chan
 
 ### Requirement: Names of the layout
 
-`{main}` SHALL be the last path segment of the URL without trailing `/` and without a `.git` suffix; it SHALL be the
-same for `https://`, `ssh://`, `file://`, `user@host:path` and plain path URLs. `{abbr}` SHALL be `abbr` when given and
+`{main}` SHALL be `mainDir` when given and else the last path segment of the URL without trailing `/` and without a
+`.git` suffix; the latter SHALL be the same for `https://`, `ssh://`, `file://`, `user@host:path` and plain path URLs.
+A `mainDir` SHALL be a plain directory name (not empty, not `.` or `..`, no path separator) or be refused. `{abbr}` SHALL be `abbr` when given and
 else the abbreviation of `{main}` by the rule of
 [specs/variant-config/cfg-settings | Project abbreviation](../../variant-config/cfg-settings/spec.md#requirement-project-abbreviation). An `abbr` that
 `variant.abbr` would reject SHALL be refused. `{root}` SHALL be `root` when given and else `{abbr}`; it SHALL be
@@ -73,6 +74,22 @@ resolved against `{dir}`. A URL without a last segment SHALL be refused.
 
 - **WHEN** the URL is `https://github.com/jubr/variant-worktrees.git`, `git@github.com:jubr/variant-worktrees.git` or `/srv/git/variant-worktrees/`
 - **THEN** `{main}` is `variant-worktrees` and `{abbr}` is `vw`
+
+#### Scenario: Explicit checkout directory
+
+- **WHEN** a person runs `variant -C ~/jb/priv bootstrap --url https://github.com/oven-sh/bun --abbr bs --main-dir bun-slim --mise-trust yes`
+- **THEN** the clone is in `~/jb/priv/bs/bun-slim`, `{main}` is `bun-slim`, and the links point into `bun-slim`
+- **AND** nothing is created at `~/jb/priv/bs/bun`
+
+#### Scenario: Abbreviation follows the checkout directory
+
+- **WHEN** a person runs `variant bootstrap --url https://example.test/acme/shop-api.git --main-dir bun-slim`
+- **THEN** `{abbr}` and `{root}` are `bs`
+
+#### Scenario: Invalid checkout directory
+
+- **WHEN** a person runs `variant bootstrap --url <url> --main-dir a/b`, `--main-dir ..` or `--main-dir ""`
+- **THEN** the command fails naming `mainDir` and creates nothing
 
 #### Scenario: Explicit abbreviation
 
