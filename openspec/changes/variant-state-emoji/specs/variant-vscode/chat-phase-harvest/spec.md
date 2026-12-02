@@ -1,0 +1,50 @@
+## Purpose
+
+Gives a chat that predates the recording its phase: when the editor reports a chat title, the chat that works on an active variant gets the emoji of the highest spec skill it used, an entry in the variant's chats, and its part in the variant's phase.
+
+## ADDED Requirements
+
+### Requirement: Harvesting the phase of a chat from its prompts
+
+For every chat title event of the embedded renamer, once per chat and editor session, the extension SHALL decide in this order. It SHALL skip a chat whose title starts with an emoji. It SHALL skip every chat when `variant.phase.titleEmoji` is `ignore`. It SHALL find the active variant whose slug equals the title with its trailing digits removed, an exact match, and skip the chat when there is none; an active variant is a listed variant that has a worktree. It SHALL read the user prompts of the chat (`chat-renamer-api/chat-prompts`) and find the highest spec phase in them, and skip the chat when there is none. A user prompt names a phase when it starts, after an optional `<user_query>` tag and white space, with a slash command `/<name>-spec-start`, `-spec-iterate`, `-spec-pipeline`, `-spec-wrapup` or `-spec-archive`, which give `start`, `iterate`, `pipeline`, `wrapup` and `wrapup`. It SHALL then call `chatPhase` of that variant with that phase, the chat id, the title and the option `backfill`, with the editor's own set-chat-emoji command as the hook, so that the chat title gets the emoji of the phase, the chat is added to `runtime.chats.cursor` or updated in place, and `runtime.phase` becomes the highest of its value and the phase. State that is already recorded SHALL stay. A failure SHALL be logged and SHALL NOT stop later chats or the renamer.
+
+#### Scenario: Chat titled with the slug
+
+- **WHEN** the title event of chat `c1` has the title `demo2`, the variant `demo` is active, and the user prompts of `c1` begin with `/vw-spec-start demo` and later `/vw-spec-iterate`
+- **THEN** the title of `c1` becomes `🔨 demo2`
+- **AND** `runtime.chats.cursor` of `demo` has an entry for `c1` with phase `iterate`, and `runtime.phase` is at least `iterate`
+
+#### Scenario: Title with an emoji
+
+- **WHEN** the title is `🧪 demo`
+- **THEN** the prompts are not read and nothing changes
+
+#### Scenario: No active variant of that name
+
+- **WHEN** the title is `notes` and no active variant has the slug `notes`
+- **THEN** the prompts are not read and nothing changes
+
+#### Scenario: No spec skill
+
+- **WHEN** the prompts of the chat hold no slash command of a spec skill
+- **THEN** nothing changes
+
+#### Scenario: Highest skill wins
+
+- **WHEN** the prompts use `/vw-spec-iterate`, then `/vw-spec-start`
+- **THEN** the phase is `iterate`
+
+#### Scenario: Once per chat
+
+- **WHEN** a second title event arrives for a chat that was already examined in this session
+- **THEN** the prompts are not read again
+
+#### Scenario: Titles ignored
+
+- **WHEN** `variant.phase.titleEmoji` is `ignore`
+- **THEN** no title is edited and no prompt is read
+
+#### Scenario: Existing state stays
+
+- **WHEN** `runtime.chats.cursor` lists `c2` then `c1` and the harvest finds chat `c3`
+- **THEN** the list is `c2`, `c1`, `c3`, and the entries of `c2` and `c1` are unchanged

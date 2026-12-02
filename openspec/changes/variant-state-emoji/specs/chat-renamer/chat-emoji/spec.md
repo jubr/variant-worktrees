@@ -32,3 +32,22 @@ Each host of the renamer SHALL register a command `setChatEmoji` under its comma
 
 - **WHEN** the chat is not listed
 - **THEN** the command rejects with a message naming the chat and one `error` line is logged
+
+### Requirement: The host follows title events
+
+`registerChatRenamer` SHALL accept a callback `onTitleEvent` that the renamer calls with `{sessionId, title}` for every chat title event it receives, including the events Cursor sends for chats it loads at startup, whatever the renamer decided about the chat, and only for the instance that owns the trigger. A callback that throws or rejects SHALL be logged and SHALL NOT affect renaming or other callbacks.
+
+#### Scenario: Callback called
+
+- **WHEN** the renamer owns the trigger and Cursor reports the title `demo` of chat `c1`
+- **THEN** `onTitleEvent` is called with `{sessionId: "c1", title: "demo"}`
+
+#### Scenario: Idle instance
+
+- **WHEN** this instance stays idle because another extension owns renaming
+- **THEN** `onTitleEvent` is never called
+
+#### Scenario: Failing callback
+
+- **WHEN** `onTitleEvent` rejects
+- **THEN** one `error` line is logged and the chat is still handled as before

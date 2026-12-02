@@ -80,6 +80,18 @@ A person who dislikes an emoji, or whose chat list already uses it, can replace 
 
 Validation reuses the rule of Decision 6 (one grapheme, pictographic or a flag), so a value that the config accepts is one that `setChatEmoji` accepts and no chat rename fails later. `variant-config` cannot import `chat-renamer-api`, so the small check is repeated there, with its tests as the guard. A changed table affects only later recordings and later reads: the title of a chat that already has an emoji keeps it until its phase is raised again, and records show the new emoji at once. Alternatives: an editor (VS Code) setting, which the CLI and the browser app could not see; an environment variable per phase, which is noisy for eight values.
 
+### 9. Two settings switch the display off
+
+`variant.phase.treeEmoji` (`show` | `hide`) and `variant.phase.titleEmoji` (`update` | `ignore`) sit beside `variant.phase.emoji`, the room that Decision 8 left. `treeEmoji: hide` is applied where the record is built, so the Variants view and the app, which only render records, both lose the emoji and still know the `phase`. `titleEmoji: ignore` gates every edit of a chat title that a phase causes: the library does not call the hook (the result says `skipped`), the extension answers a `setChatEmoji` request with an error, and the harvest does nothing. The palette command **Set chat emoji** stays, because a person runs it on purpose. Defaults keep today's behavior.
+
+### 10. Chats that predate the recording are harvested on title events
+
+The skills record a phase from now on, but chats that ran the skills before have no entry and no emoji. The renamer already receives a title event for each chat Cursor loads, so the harvest hangs on that event through a callback (`onTitleEvent`) instead of scanning the store on its own. The order is cheap first: a title that already starts with an emoji is done; the title with its trailing digits removed (the renamer numbers a second chat `demo2`) must equal the slug of an active variant, or the chat is not ours; only then the prompts are read. The prompts come from Cursor's store (the rows `bubbleId:<chat>:<bubble>`, read with the same read-only `sqlite3` runner and key-range habit as the first-prompt read), and, when the store cannot answer, from the agent transcripts. Both readers live in `chat-renamer-api/src/cursor`; the pure rule that turns prompts into a phase lives in `variant-vscode/src/cursor`, which knows the phases.
+
+A prompt only shows that a skill started, so the harvest gives the started phase (`start`, `iterate`, `pipeline`, `wrapup`), never a `-done`; a later skill call of the real chat raises it. The result is written through `chatPhase` with `backfill`, so the entry, the chat title emoji and the highest `runtime.phase` come from the one place that already owns those rules, and the order of chats that reported live is not disturbed (a chat that was never listed goes last). `setChatEmoji` itself writes nothing to the state file; the state is written by `chatPhase`, which the harvest calls. A chat is examined once per editor session, so the emoji it receives (which raises a new title event) does not start a second read.
+
+Alternatives: a scan of every chat of the last days at startup (reads thousands of chats; the title filter does not need it); a SQLite binding inside the extension (the repository already shells out to `sqlite3`); inferring `-done` from the assistant bubbles (a guess).
+
 ## Risks / Trade-offs
 
 - [A skill is interrupted before its `-done` call] → the phase stays at the started phase, which is true; the next run raises it.

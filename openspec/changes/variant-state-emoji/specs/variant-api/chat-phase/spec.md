@@ -151,3 +151,37 @@ The emoji of a phase SHALL be the one of the resolved `variant.phase.emoji` of t
 
 - **WHEN** `variant.phase.emoji` overrides only `iterate` and `pipeline` is recorded
 - **THEN** the emoji is 🚦
+
+### Requirement: The display settings gate the emoji
+
+When the resolved `variant.phase.treeEmoji` is `hide`, a variant record SHALL carry `phase` and SHALL NOT carry `phaseEmoji`. When the resolved `variant.phase.titleEmoji` is `ignore`, `chatPhase` SHALL NOT call the editor hook, SHALL still record the phase and the chat, and SHALL report the emoji as `skipped`. The phase and the chats SHALL be recorded in both cases.
+
+#### Scenario: Tree emoji hidden
+
+- **WHEN** `variant.phase.treeEmoji` is `hide` and `runtime.phase` of `demo` is `iterate-done`
+- **THEN** the record of `demo` from `list` has `phase: iterate-done` and no `phaseEmoji`
+
+#### Scenario: Title emoji ignored
+
+- **WHEN** `variant.phase.titleEmoji` is `ignore` and `iterate` raises `runtime.phase` for chat `c1`
+- **THEN** the hook is not called, the result reports the emoji as `skipped`, and `runtime.phase` and chat `c1` are recorded
+
+### Requirement: Backfilling a chat
+
+`chatPhase` SHALL accept the option `backfill`, for a chat whose phase is learned after the fact. With it, a chat that is already listed SHALL keep its position and a chat that is not listed SHALL be appended after the others, so the order of most recently reported chats SHALL NOT change. With it, a chat that is known SHALL have the editor hook called once with the emoji of its own highest phase, also when `runtime.phase` did not change, unless `variant.phase.titleEmoji` is `ignore`. `runtime.phase` SHALL still become the highest of its value and the phase. Nothing already recorded SHALL be removed.
+
+#### Scenario: Chat appended
+
+- **WHEN** `runtime.chats.cursor` lists `c2` then `c1` and `start` is backfilled for chat `c3`
+- **THEN** the list is `c2`, `c1`, `c3`
+
+#### Scenario: Chat keeps its place
+
+- **WHEN** the list is `c2` then `c1` and `iterate` is backfilled for chat `c1`
+- **THEN** the list is still `c2` then `c1`, with `c1` at phase `iterate`
+
+#### Scenario: Lower chat phase still gets its emoji
+
+- **WHEN** `runtime.phase` is `pipeline` and `start` is backfilled for chat `c3` that has no emoji yet
+- **THEN** the hook is called once with `c3` and the emoji of `start`
+- **AND** `runtime.phase` is still `pipeline`

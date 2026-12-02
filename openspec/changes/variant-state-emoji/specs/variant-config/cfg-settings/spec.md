@@ -36,3 +36,22 @@ The system SHALL accept an optional `variant.phase`, the settings of the spec ph
 
 - **WHEN** a value of `variant.phase.emoji` is a flag, a skin-tone emoji or a zero-width-joined sequence
 - **THEN** loading the configuration succeeds
+
+### Requirement: Phase display settings
+
+The system SHALL accept two more settings under `variant.phase`. `variant.phase.treeEmoji` SHALL be `show` or `hide` and default to `show`; it decides whether the views show the phase emoji. `variant.phase.titleEmoji` SHALL be `update` or `ignore` and default to `update`; with `ignore` no chat title is edited for a phase. Any other value SHALL fail validation. The resolved configuration SHALL always carry both. The JSON schema of `variants.yaml` SHALL describe them.
+
+#### Scenario: Defaults
+
+- **WHEN** `variants.yaml` sets neither setting
+- **THEN** the resolved `variant.phase.treeEmoji` is `show` and `variant.phase.titleEmoji` is `update`
+
+#### Scenario: Configured values
+
+- **WHEN** `variant.phase.treeEmoji` is `hide` and `variant.phase.titleEmoji` is `ignore`
+- **THEN** the resolved configuration carries exactly those values
+
+#### Scenario: Other values
+
+- **WHEN** `variant.phase.treeEmoji` is `off` or `variant.phase.titleEmoji` is `true`
+- **THEN** loading the configuration fails validation

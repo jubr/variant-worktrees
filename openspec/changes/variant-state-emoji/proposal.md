@@ -11,7 +11,9 @@ A person runs several variants at once, each with one or more Cursor chats that 
 - chat-renamer gains a command **Set chat emoji** (`chatId`, `emoji`) that replaces the leading emoji of a chat title, or puts one in front. `variant-vscode` embeds it like the other rename commands.
 - The four spec skills report their phase through the new command.
 - A setting `variant.phase.emoji` in `variants.yaml` overrides the emoji of any phase. The default table stays, the setting names only the phases it changes, and every view and the chat title read the resolved emoji.
-- Non-goals: detecting phases without the skills (hooks, transcripts, git side effects), an MCP tool for the command, emoji for chats of other agents than Cursor, keeping the emoji when the chat is renamed later, and a Cursor-URI fallback when the editor extension is not running.
+- Two settings switch the display off: `variant.phase.treeEmoji` (`show` or `hide`) for the emoji in the views, and `variant.phase.titleEmoji` (`update` or `ignore`) for every edit of a chat title.
+- When the editor starts, chats that the editor reports through its title events and whose title has no emoji get their phase back from what they said: the highest spec skill in their user prompts, read from Cursor's store or, failing that, from the agent transcripts. The chat that is titled with the slug of an active variant gets the phase emoji, an entry in `runtime.chats.cursor`, and raises `runtime.phase`; nothing already recorded is removed or reordered.
+- Non-goals: detecting phases of live chats without the skills (hooks, git side effects), inferring that a skill finished, an MCP tool for the command, emoji for chats of other agents than Cursor, keeping the emoji when the chat is renamed later, and a Cursor-URI fallback when the editor extension is not running.
 
 ## Capabilities
 
@@ -21,11 +23,13 @@ A person runs several variants at once, each with one or more Cursor chats that 
 - `variant-cli/chat-phase`: `variant chat phase <phase>`, its chat id resolution, output and exit codes.
 - `chat-renamer-api/chat-emoji`: how an emoji is put in a chat title, and the editor-independent call that sets it.
 - `chat-renamer/chat-emoji`: the **Set chat emoji** command of Chat Renamer and of Variant Worktrees.
+- `chat-renamer-api/chat-prompts`: reading what the user said in a chat, from Cursor's store or the agent transcripts.
+- `variant-vscode/chat-phase-harvest`: the phase of chats that predate the recording, found when the editor starts.
 - `meta/spec-skills`: the spec skills report their phase with `variant chat phase`.
 
 ### Modified Capabilities
 
-- `variant-config/cfg-settings`: the `variant.phase.emoji` setting.
+- `variant-config/cfg-settings`: the `variant.phase.emoji`, `variant.phase.treeEmoji` and `variant.phase.titleEmoji` settings.
 - `variant-config/core`: the runtime state records `phase` and `chats`.
 - `variant-vscode/ipc-endpoint`: a `setChatEmoji` request that the extension runs through the embedded renamer.
 - `variant-vscode/variants-tree`: the phase emoji leads the label of a row.
@@ -38,6 +42,7 @@ A person runs several variants at once, each with one or more Cursor chats that 
 - `packages/variant-cli`: the `chat` command, completions, help.
 - `packages/variant-ipc`, `packages/variant-vscode`: the `setChatEmoji` request handler, the tree label, `variant.setChatEmoji` in the manifest.
 - `packages/chat-renamer-api`, `packages/chat-renamer-vscode`: title function, `setChatEmoji`, command id and manifest entry.
+- `packages/chat-renamer-api/src/cursor`, `packages/chat-renamer-vscode`: reading the user prompts of a chat, and a title-event callback for the host. `packages/variant-vscode/src/cursor`: the harvest on title events.
 - `packages/variant-ui`, `packages/variant-server`: the `Variant` model and the row.
 - `.agents/skills/vw-spec-{start,iterate,pipeline,wrapup}/SKILL.md` and a script test that guards them.
 - `README.md`, `docs/`, the changelogs of the root, `variant-vscode` and `chat-renamer`.

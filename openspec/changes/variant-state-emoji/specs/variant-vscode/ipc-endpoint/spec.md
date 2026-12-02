@@ -23,3 +23,9 @@ The socket SHALL answer the request `setChatEmoji` with `args` `chatId` and `emo
 
 - **WHEN** the request `setChatEmoji` is handled
 - **THEN** no `variant-api` lifecycle operation runs
+
+#### Scenario: Title emoji ignored
+
+- **WHEN** `variant.phase.titleEmoji` is `ignore` in the `variants.yaml` of the project and the request `setChatEmoji` arrives
+- **THEN** the response has an `error.message` that says title emoji edits are ignored by `variant.phase.titleEmoji`
+- **AND** no chat is renamed
