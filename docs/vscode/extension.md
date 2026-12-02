@@ -36,6 +36,16 @@ The view follows changes made by the CLI, an agent over MCP or another window wi
 `main` stays pinned first, under the UI server item.
 A variant whose spec skills reported a phase shows its emoji before the slug, such as `🔨 demo`, and the tooltip names the phase.
 The emoji comes from [`variant chat`](/guide/cli#variant-chat); sorting still uses the slug.
+[`variant.phase.treeEmoji`](/guide/configuration#variant-phase-treeemoji) set to `hide` takes it out of the view.
+
+### Chats from before the phases
+
+When Cursor reports the title of a chat that has no emoji, and that title is the slug of an active variant (trailing digits such as the `2` of `demo2` do not count), the extension reads what you said in that chat.
+The highest spec skill command in it (`/vw-spec-start`, `-iterate`, `-pipeline`, `-wrapup` or `-archive`) gives the phase the chat started.
+The chat then gets that phase's emoji, an entry in `runtime.chats.cursor` after the chats already listed, and raises the phase of the variant when it is ahead.
+What the variant already recorded stays.
+The prompts come from Cursor's chat store, or from the agent transcripts when the store has nothing of the chat.
+[`variant.phase.titleEmoji`](/guide/configuration#variant-phase-titleemoji) set to `ignore` turns this off.
 
 **Variant: Open Variants Panel** shows the same list, in the same order, in an editor panel.
 **Variant: Open Variants in Browser** opens the web page served by `variant ui`; without a running server it names `variant ui --detach`.

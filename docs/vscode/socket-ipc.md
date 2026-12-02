@@ -41,5 +41,5 @@ A worktree `.vscode`, including one that contains `settings.json`, is not the en
 
 `variant chat phase` sends `{"name":"setChatEmoji","args":{"chatId":"<id>","emoji":"<emoji>"}}` when a phase rises.
 The extension runs the `variant.setChatEmoji` command of the embedded [chat renamer](/chat-renamer/#palette-commands) with both values and answers `{"title":"<title>"}`, the title the chat now has.
-A missing or non-string argument, a renamer that is switched off with `variant.enable`, and a chat that Cursor does not list answer an error response with a message.
+A missing or non-string argument, a renamer that is switched off with `variant.enable`, a project that sets [`variant.phase.titleEmoji`](/guide/configuration#variant-phase-titleemoji) to `ignore`, and a chat that Cursor does not list answer an error response with a message.
 The request is an editor request, not a lifecycle command: it starts, stops and changes no variant.

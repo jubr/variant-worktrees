@@ -11,6 +11,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The Variant Worktrees view and the variants app show the spec phase emoji of a variant before its slug, and the tooltip names the phase.
 - The spec phase emoji of the view and the app follows `variant.phase.emoji` in `variants.yaml`.
 - The `variant.setChatEmoji` command and the `setChatEmoji` request on the editor socket put an emoji in front of a chat title; `variant chat phase` uses them.
+- When Cursor reports the title of a chat that has no emoji and is named after an active variant, the extension reads the chat's prompts (Cursor's store, else the agent transcripts) and gives it the emoji of the highest spec skill it started, an entry in the variant's chats, and its part in the variant's phase. `variant.phase.titleEmoji: ignore` turns it off, and also refuses `setChatEmoji` requests.
+- `variant.phase.treeEmoji: hide` takes the phase emoji out of the view and the app.
 
 ## [0.0.13] - 2026-11-25
 

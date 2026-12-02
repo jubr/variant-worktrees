@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - The command `chat-renamer.setChatEmoji(id, emoji)` puts an emoji in front of a chat title, or replaces the one it has, and returns the new title. A leading emoji no longer counts when chat titles are compared and numbered.
+- `registerChatRenamer` takes `onTitleEvent`, called for every chat title event the renamer receives, so a host can act on chats Cursor loads at startup.
 
 ## [0.0.13] - 2026-11-25
 
