@@ -37,6 +37,11 @@ export type RegisterChatRenamerOptions = ChatRenamerNamesInput & {
   /** Whether `caffeinate` can be run. For tests. */
   caffeinateAvailable?: TriggerHost["caffeinateAvailable"];
   /**
+   * Called with every chat title event the renamer receives, also for chats Cursor loads at startup and for chats the
+   * renamer decided nothing about. Only the instance that owns renaming calls it. A failure is logged only.
+   */
+  onTitleEvent?: TriggerHost["onTitleEvent"];
+  /**
    * Option values from the host, such as the `chatRenamer` section of `variants.yaml`. An editor setting the user set
    * explicitly wins over them; they win over the defaults.
    */
@@ -67,6 +72,7 @@ export const registerChatRenamer = (
     awakeSpawn,
     parentPid,
     caffeinateAvailable,
+    onTitleEvent,
     ...nameInput
   }: RegisterChatRenamerOptions = {},
 ): { names: ChatRenamerNames; ready: Promise<void> } => {
@@ -97,6 +103,7 @@ export const registerChatRenamer = (
     awakeSpawn,
     parentPid,
     caffeinateAvailable,
+    onTitleEvent,
   });
   return { names, ready };
 };

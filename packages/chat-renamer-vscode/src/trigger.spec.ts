@@ -606,6 +606,83 @@ describe("trigger", () => {
     });
   });
 
+  describe("the title event callback", () => {
+    const STARTED = Date.parse("2026-10-12T08:30:00.000Z");
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+    it("is called for every title event, also for a chat that was handled before", async () => {
+      const seen: Array<{ sessionId: string; title?: string }> = [];
+      await registerChatRenamer(context("variant.chat-renamer"), {
+        log: quiet,
+        now: () => STARTED,
+        readFirstPrompt: async () => ({ text: "hello", submittedAtMs: STARTED + 1_000 }),
+        onTitleEvent: async (change) => {
+          seen.push(change);
+        },
+      }).ready;
+
+      listeners[0]?.({ sessionId: "c1", title: "demo" });
+      listeners[0]?.({ sessionId: "c1", title: "demo2" });
+      await settle();
+
+      expect(seen).toEqual([
+        { sessionId: "c1", title: "demo" },
+        { sessionId: "c1", title: "demo2" },
+      ]);
+    });
+
+    it("is never called by an idle instance", async () => {
+      vscodeMock.extensions.all = [{ id: "jubr.variant-worktrees" }];
+      const seen: string[] = [];
+
+      await registerChatRenamer(context("jubr.chat-renamer"), {
+        log: quiet,
+        onTitleEvent: async (change) => {
+          seen.push(change.sessionId);
+        },
+      }).ready;
+
+      expect(listeners).toHaveLength(0);
+      expect(seen).toEqual([]);
+    });
+
+    it("logs a rejection once and still decides about the chat", async () => {
+      const captured = captureLog();
+      await registerChatRenamer(context("variant.chat-renamer"), {
+        log: captured.log,
+        now: () => STARTED,
+        readFirstPrompt: async () => ({ text: "hello", submittedAtMs: STARTED + 1_000 }),
+        onTitleEvent: async () => {
+          throw new Error("harvest broke");
+        },
+      }).ready;
+
+      listeners[0]?.({ sessionId: "c1", title: "demo" });
+      await settle();
+
+      expect(captured.entries.filter((entry) => entry.level === "error")).toHaveLength(1);
+      expect(captured.entries.some((entry) => entry.message.includes("[title-event] decision"))).toBe(true);
+    });
+
+    it("logs a callback that throws at once", async () => {
+      const captured = captureLog();
+      await registerChatRenamer(context("variant.chat-renamer"), {
+        log: captured.log,
+        now: () => STARTED,
+        readFirstPrompt: async () => ({ text: "hello", submittedAtMs: STARTED + 1_000 }),
+        onTitleEvent: () => {
+          throw new Error("sync break");
+        },
+      }).ready;
+
+      listeners[0]?.({ sessionId: "c1", title: "demo" });
+      await settle();
+
+      expect(captured.entries.filter((entry) => entry.level === "error")).toHaveLength(1);
+      expect(captured.entries.some((entry) => entry.message.includes("[title-event] decision"))).toBe(true);
+    });
+  });
+
   describe("dragged-in worktree folders", () => {
     const STARTED = Date.parse("2026-10-12T08:30:00.000Z");
     let renamed: Array<{ sessionId: string; title: string }>;
