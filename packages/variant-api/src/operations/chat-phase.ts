@@ -22,23 +22,34 @@ const assertPhase = (phase: string): SpecPhase => {
   return phase as SpecPhase;
 };
 
-/** The chat list with `id` at the front, holding the highest phase that chat reported. */
-const withChatFirst = (
+/**
+ * The chat list with `id` holding the highest phase that chat reported: at the front, or with `backfill` where it
+ * already is, and after the others when it is new.
+ */
+const withChat = (
   chats: readonly Chat[],
   id: string,
   reported: SpecPhase,
   title: string | undefined,
+  backfill: boolean,
 ): { cursor: Chat[]; entry: Chat } => {
   const existing = chats.find((chat) => chat.id === id);
   const phase = highestPhase(existing?.phase, reported) as SpecPhase;
   const kept = title ?? existing?.title;
   const entry: Chat = { id, ...(kept === undefined ? {} : { title: kept }), phase };
+  if (backfill) {
+    return {
+      cursor: existing === undefined ? [...chats, entry] : chats.map((chat) => (chat === existing ? entry : chat)),
+      entry,
+    };
+  }
   return { cursor: [entry, ...chats.filter((chat) => chat.id !== id)], entry };
 };
 
 /**
  * Records a phase of the spec workflow for a variant: `runtime.phase` becomes the highest of its value and `reported`,
- * and the chat that reported it moves to the front of `runtime.chats.cursor`. When the phase raised `runtime.phase`
+ * and the chat that reported it moves to the front of `runtime.chats.cursor`; with `options.backfill` the chat keeps
+ * its place or goes last, and the emoji of its own phase is asked for even when `runtime.phase` did not change. When the phase raised `runtime.phase`
  * and a chat is known, `options.setEmoji` is asked once to put the emoji of the new phase on the chat's title; its
  * failure never undoes what was recorded.
  * Specification: openspec/specs/variant-api/chat-phase/spec.md
@@ -65,7 +76,8 @@ export const chatPhaseVariant = async (
   if (!given && chatId !== undefined) {
     logD(`chatId=${chatId} from the last chat of the variant`, { step: "chat", slug });
   }
-  const recorded = chatId === undefined ? undefined : withChatFirst(chats, chatId, reported, options.title);
+  const backfill = options.backfill === true;
+  const recorded = chatId === undefined ? undefined : withChat(chats, chatId, reported, options.title, backfill);
   const write = (cursor: Chat[] | undefined): void => {
     writeVariantRuntime(config, worktree, {
       ...previous,
@@ -77,11 +89,22 @@ export const chatPhaseVariant = async (
   write(recorded?.cursor);
 
   const emoji = specPhaseEmoji(phase, config.variant.phase.emoji);
+  // AIDEV-NOTE: a backfilled chat gets the emoji of its own phase, which may be lower than `runtime.phase`.
+  const chatEmoji =
+    backfill && recorded !== undefined
+      ? specPhaseEmoji(recorded.entry.phase as SpecPhase, config.variant.phase.emoji)
+      : emoji;
   let outcome: ChatEmojiOutcome = { status: "skipped" };
   let title = recorded?.entry.title;
-  if (changed && chatId !== undefined && recorded !== undefined && options.setEmoji !== undefined) {
+  if (
+    config.variant.phase.titleEmoji === "update" &&
+    (changed || backfill) &&
+    chatId !== undefined &&
+    recorded !== undefined &&
+    options.setEmoji !== undefined
+  ) {
     try {
-      const answer = await options.setEmoji(chatId, emoji);
+      const answer = await options.setEmoji(chatId, chatEmoji);
       outcome = { status: "set" };
       if (answer?.title !== undefined && answer.title !== title) {
         title = answer.title;

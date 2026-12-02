@@ -320,6 +320,118 @@ describe("client.chatPhase", () => {
       }, configured));
   });
 
+  describe("with variant.phase.treeEmoji hide", () => {
+    it("keeps phase on the records and drops phaseEmoji", () =>
+      withProject(async ({ client }) => {
+        await client().chatPhase("demo", { phase: "iterate-done", chatId: "c1" });
+
+        const [listed] = await client().list();
+        const status = await client().status("demo");
+
+        expect(listed).toMatchObject({ slug: "demo", phase: "iterate-done" });
+        expect(listed).not.toHaveProperty("phaseEmoji");
+        expect(status).toMatchObject({ phase: "iterate-done" });
+        expect(status).not.toHaveProperty("phaseEmoji");
+      }, "db:\n  type: sqlite\nvariant:\n  phase:\n    treeEmoji: hide\n"));
+  });
+
+  describe("with variant.phase.titleEmoji ignore", () => {
+    it("records the phase and the chat without calling the hook", () =>
+      withProject(async ({ client, directory }) => {
+        const calls: string[] = [];
+
+        const result = await client().chatPhase("demo", {
+          phase: "iterate",
+          chatId: "c1",
+          setEmoji: async (chatId) => {
+            calls.push(chatId);
+            return {};
+          },
+        });
+
+        expect(calls).toEqual([]);
+        expect(result.emoji).toEqual({ status: "skipped" });
+        expect(readRuntime(directory, {})).toMatchObject({
+          phase: "iterate",
+          chats: { cursor: [{ id: "c1", phase: "iterate" }] },
+        });
+      }, "db:\n  type: sqlite\nvariant:\n  phase:\n    titleEmoji: ignore\n"));
+  });
+
+  describe("with backfill", () => {
+    const ids = (directory: string): (string | undefined)[] =>
+      readRuntime(directory, {})?.chats?.cursor?.map((chat) => chat.id) ?? [];
+
+    it("appends a chat that is not listed after the others", () =>
+      withProject(async ({ client, directory }) => {
+        await client().chatPhase("demo", { phase: "start", chatId: "c1" });
+        await client().chatPhase("demo", { phase: "iterate", chatId: "c2" });
+
+        await client().chatPhase("demo", { phase: "start", chatId: "c3", backfill: true });
+
+        expect(ids(directory)).toEqual(["c2", "c1", "c3"]);
+      }));
+
+    it("keeps the position of a chat that is listed and raises its phase", () =>
+      withProject(async ({ client, directory }) => {
+        await client().chatPhase("demo", { phase: "start", chatId: "c1" });
+        await client().chatPhase("demo", { phase: "iterate", chatId: "c2" });
+
+        await client().chatPhase("demo", { phase: "iterate", chatId: "c1", backfill: true });
+
+        expect(ids(directory)).toEqual(["c2", "c1"]);
+        expect(readRuntime(directory, {})?.chats?.cursor?.[1]).toMatchObject({ id: "c1", phase: "iterate" });
+      }));
+
+    it("asks for the emoji of the chat's own phase when runtime.phase does not change, and keeps runtime.phase", () =>
+      withProject(async ({ client, directory }) => {
+        await client().chatPhase("demo", { phase: "pipeline", chatId: "c1" });
+        const calls: { chatId: string; emoji: string }[] = [];
+
+        const result = await client().chatPhase("demo", {
+          phase: "start",
+          chatId: "c3",
+          backfill: true,
+          setEmoji: async (chatId, emoji) => {
+            calls.push({ chatId, emoji });
+            return {};
+          },
+        });
+
+        expect(calls).toEqual([{ chatId: "c3", emoji: "▶️" }]);
+        expect(result).toMatchObject({ changed: false, phase: "pipeline", emoji: { status: "set" } });
+        expect(readRuntime(directory, {})?.phase).toBe("pipeline");
+      }));
+
+    it("raises runtime.phase when the chat is ahead of it", () =>
+      withProject(async ({ client, directory }) => {
+        await client().chatPhase("demo", { phase: "start", chatId: "c1" });
+
+        await client().chatPhase("demo", { phase: "iterate", chatId: "c3", backfill: true });
+
+        expect(readRuntime(directory, {})?.phase).toBe("iterate");
+      }));
+
+    it("does not call the hook when titleEmoji is ignore", () =>
+      withProject(async ({ client, directory }) => {
+        const calls: string[] = [];
+
+        const result = await client().chatPhase("demo", {
+          phase: "start",
+          chatId: "c3",
+          backfill: true,
+          setEmoji: async (chatId) => {
+            calls.push(chatId);
+            return {};
+          },
+        });
+
+        expect(calls).toEqual([]);
+        expect(result.emoji).toEqual({ status: "skipped" });
+        expect(ids(directory)).toEqual(["c3"]);
+      }, "db:\n  type: sqlite\nvariant:\n  phase:\n    titleEmoji: ignore\n"));
+  });
+
   it("keeps the other facts of the runtime state", () =>
     withProject(async ({ client, directory, stateFile }) => {
       mkdirSync(join(directory, ".cache", "variant"), { recursive: true });

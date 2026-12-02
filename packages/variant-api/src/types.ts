@@ -233,6 +233,12 @@ export interface ChatPhaseOptions {
    * puts the emoji in front of the chat title and may answer the title it wrote.
    */
   setEmoji?: (chatId: string, emoji: string) => Promise<{ title?: string } | undefined>;
+  /**
+   * The phase is learned after the fact, for a chat that predates the recording. The chat keeps its place in
+   * `runtime.chats.cursor`, or goes last when it is new, and `setEmoji` is asked for the emoji of the chat's own
+   * highest phase even when `runtime.phase` did not change. Nothing recorded is removed.
+   */
+  backfill?: boolean;
 }
 
 /** What happened to the emoji of the chat: asked and done, not asked, or asked and failed. */
