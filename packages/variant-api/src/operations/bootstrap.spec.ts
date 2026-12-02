@@ -207,6 +207,51 @@ const warnings = (events: LogEvent[]): LogEvent[] =>
 
 const AGENT_FILES = { ".agents/skills/a.md": "skill\n", "AGENTS.md": "agents\n", "CONTRIBUTING.md": "contributing\n" };
 
+describe("bootstrap checkout directory", () => {
+  it("clones into the directory of mainDir, with the abbreviation and the links of that name", async () => {
+    const url = remote("oven-sh-bun", AGENT_FILES);
+    const { dir, client } = setup();
+
+    const result = await client.bootstrap({ url, abbr: "bs", mainDir: "bun-slim" });
+
+    expect(result).toMatchObject({ abbr: "bs", root: join(dir, "bs"), main: join(dir, "bs", "bun-slim") });
+    expect(readFileSync(join(dir, "bs", "bun-slim", "AGENTS.md"), "utf8")).toBe("agents\n");
+    expect(existsSync(join(dir, "bs", "oven-sh-bun"))).toBe(false);
+    expect(readlinkSync(join(dir, "bs", "AGENTS.md"))).toBe(join("bun-slim", "AGENTS.md"));
+    expect(existsSync(join(dir, "bs", "bun-slim", "variants.yaml"))).toBe(true);
+  });
+
+  it("derives the abbreviation and the root from mainDir", async () => {
+    const url = remote("shop-api");
+    const { dir, client } = setup();
+
+    const result = await client.bootstrap({ url, mainDir: "bun-slim" });
+
+    expect(result).toMatchObject({ abbr: "bs", root: join(dir, "bs"), main: join(dir, "bs", "bun-slim") });
+    expect(parseYaml(readFileSync(join(result.main, "variants.yaml"), "utf8")).variant.abbr).toBe("bs");
+  });
+
+  it.each(["a/b", "..", ".", "", "  ", "a\\b"])("refuses mainDir %p before creating anything", async (mainDir) => {
+    const url = remote("shop-api");
+    const { dir, client } = setup();
+
+    await expect(client.bootstrap({ url, mainDir })).rejects.toThrow(/mainDir/);
+
+    expect(existsSync(join(dir, "sa"))).toBe(false);
+    expect(existsSync(join(dir, "b"))).toBe(false);
+  });
+
+  it("refuses an existing directory of that name and changes nothing", async () => {
+    const url = remote("shop-api");
+    const { dir, client } = setup();
+    mkdirSync(join(dir, "bs", "bun-slim"), { recursive: true });
+
+    await expect(client.bootstrap({ url, abbr: "bs", mainDir: "bun-slim" })).rejects.toThrow(
+      join(dir, "bs", "bun-slim"),
+    );
+  });
+});
+
 describe("bootstrap symlinks", () => {
   it("links the default names that the clone has, relative into the checkout", async () => {
     const url = remote("shop-api", AGENT_FILES);

@@ -109,6 +109,7 @@ describe("command registry", () => {
     expect(args.map((arg) => arg.name)).toEqual([
       "url",
       "root",
+      "mainDir",
       "abbr",
       "symlinks",
       "miseTrust",
@@ -132,6 +133,7 @@ describe("command registry", () => {
     await definition("bootstrap").execute(client, {
       url: "https://example.test/a.git",
       root: "r",
+      mainDir: "m",
       abbr: "ab",
       symlinks: "AGENTS.md",
       miseTrust: "yes",
@@ -149,6 +151,7 @@ describe("command registry", () => {
         {
           url: "https://example.test/a.git",
           root: "r",
+          mainDir: "m",
           abbr: "ab",
           symlinks: "AGENTS.md",
           miseTrust: "yes",

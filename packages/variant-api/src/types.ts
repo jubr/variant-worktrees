@@ -294,6 +294,8 @@ export interface BootstrapOptions extends InitOptions {
   url: string;
   /** The root folder, resolved against the working directory; the abbreviation by default. */
   root?: string;
+  /** The directory name of the checkout in the root; the last segment of the URL by default. */
+  mainDir?: string;
   /** Comma-separated names linked from the root into the checkout. */
   symlinks?: string;
   /** `yes` runs `mise trust --all` in the clone before the init steps; `no` (the default) trusts nothing of it. */

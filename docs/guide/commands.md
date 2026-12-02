@@ -15,10 +15,11 @@ Set up the [workspace layout](./workspace#starting-from-this-layout) for a proje
 variant bootstrap --url https://github.com/acme/shop-api.git
 variant bootstrap --url git@github.com:acme/shop-api.git --abbr shop --root work/shop
 variant -C ~/work bootstrap --url https://github.com/acme/shop-api.git --mise-trust yes
+variant -C ~/work bootstrap --url https://github.com/oven-sh/bun --abbr bs --main-dir bun-slim --mise-trust yes
 ```
 
 `--url` is required and the command takes no positional argument.
-`{main}` is the last segment of the URL without a trailing `/` and without `.git` (`shop-api` above), and `{abbr}` is `--abbr` or the abbreviation of `{main}` (`sa`; see [`variant.abbr`](./configuration#variant-abbr)).
+`{main}` is `--main-dir`, a plain directory name, or else the last segment of the URL without a trailing `/` and without `.git` (`shop-api` above; `bun-slim` in the last example, which ends up in `~/work/bs/bun-slim`), and `{abbr}` is `--abbr` or the abbreviation of `{main}` (`sa`; see [`variant.abbr`](./configuration#variant-abbr)).
 `{root}` is `--root` or `{abbr}`, relative to the working directory (`-C` sets it).
 Everything is checked before anything is written: an invalid `--abbr`, an unsafe `--symlinks` entry, a URL without a last segment, a `--mise-trust` that is not `yes` or `no`, an existing `{root}/{main}` and a `{root}` that is not a directory all stop it with nothing created.
 

@@ -134,6 +134,7 @@ describe("MCP server", () => {
       expect(Object.keys(bootstrap?.inputSchema.properties ?? {})).toEqual([
         "url",
         "root",
+        "mainDir",
         "abbr",
         "symlinks",
         "miseTrust",

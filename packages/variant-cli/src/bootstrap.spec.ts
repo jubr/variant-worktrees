@@ -119,6 +119,47 @@ describe("variant bootstrap", () => {
     expect(miseCalls().some((call) => call.includes(`${join(work, "sa", "shop-api")} trust --all`))).toBe(true);
   });
 
+  it("clones into {dir}/{abbr}/{main-dir} with -C, --abbr, --main-dir and --mise-trust yes", async () => {
+    const result = await runCommand(
+      [
+        "bun",
+        "run",
+        `${import.meta.dir}/../src/cli.ts`,
+        "-C",
+        work,
+        "bootstrap",
+        "--url",
+        remote,
+        "--abbr",
+        "bs",
+        "--main-dir",
+        "bun-slim",
+        "--mise-trust",
+        "yes",
+      ],
+      [],
+      { PATH: `${join(directory, "bin")}${delimiter}${process.env.PATH ?? ""}` },
+      directory,
+    );
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toMatch(new RegExp(`checkout:\\s+${join(work, "bs", "bun-slim")}\\n`));
+    expect(existsSync(join(work, "bs", "bun-slim", "AGENTS.md"))).toBe(true);
+    expect(existsSync(join(work, "bs", "bun-slim", "variants.yaml"))).toBe(true);
+    expect(readlinkSync(join(work, "bs", "AGENTS.md"))).toBe(join("bun-slim", "AGENTS.md"));
+    expect(existsSync(join(work, "bs", "shop-api"))).toBe(false);
+    expect(miseCalls().some((call) => call.includes(`${join(work, "bs", "bun-slim")} trust --all`))).toBe(true);
+    expect(existsSync(join(directory, "bs"))).toBe(false);
+  });
+
+  it("refuses a --main-dir with a path separator and creates nothing", async () => {
+    const result = await bootstrap("--url", remote, "--main-dir", "a/b");
+
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stderr).toMatch(/mainDir|main-dir/);
+    expect(existsSync(join(work, "sa"))).toBe(false);
+  });
+
   it("prints the result as JSON", async () => {
     const result = await bootstrap("--json", "--url", remote, "--abbr", "sa", "--root", "there");
     const json = JSON.parse(result.stdout);

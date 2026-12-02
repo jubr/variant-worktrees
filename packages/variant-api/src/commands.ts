@@ -142,6 +142,12 @@ export const commands: CommandDefinition[] = [
         required: false,
       },
       {
+        name: "mainDir",
+        description: "Directory name of the checkout in the root; default is the last segment of the URL",
+        type: "string",
+        required: false,
+      },
+      {
         name: "abbr",
         description: "Project abbreviation (variant.abbr); default is derived from the checkout name",
         type: "string",
@@ -167,6 +173,7 @@ export const commands: CommandDefinition[] = [
       client.bootstrap({
         url: args.url as string,
         ...stringOf(args, "root"),
+        ...stringOf(args, "mainDir"),
         ...stringOf(args, "abbr"),
         ...stringOf(args, "symlinks"),
         ...(args.miseTrust === undefined ? {} : { miseTrust: args.miseTrust as "yes" | "no" }),

@@ -45,6 +45,7 @@ It acts in-process, not through the editor.
 | --- | --- | --- | --- |
 | `url` | string | yes | Git URL to clone |
 | `root` | string | no | Root folder, relative to the working directory; default is the abbreviation of the checkout name |
+| `mainDir` | string | no | Directory name of the checkout in the root; default is the last segment of the URL |
 | `abbr` | string | no | Project abbreviation ([`variant.abbr`](/guide/configuration#variant-abbr)); default is derived from the checkout name |
 | `symlinks` | string | no | Comma-separated names linked from the root into the checkout; default `.agents,.vscode,AGENTS.md,CONTRIBUTING.md,CLAUDE.md` |
 | `miseTrust` | `yes` or `no` | no | Run `mise trust --all` in the clone before the init steps, default `no` |

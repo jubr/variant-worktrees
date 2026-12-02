@@ -56,6 +56,20 @@ const symlinkNames = (list: string): string[] => {
   return names;
 };
 
+/** The directory name of the checkout: `mainDir` when given, else the name the URL has. */
+const mainDirName = (mainDir: string | undefined, url: string): string => {
+  if (mainDir === undefined) {
+    return checkoutName(url);
+  }
+  const name = typeof mainDir === "string" ? mainDir.trim() : "";
+  if (name === "" || name === "." || name === ".." || /[\\/]/.test(name)) {
+    throw new Error(
+      `Invalid mainDir ${JSON.stringify(mainDir)}: it must be a plain directory name, not empty, . or .., and without a path separator`,
+    );
+  }
+  return name;
+};
+
 const pathExists = (path: string): boolean => {
   try {
     lstatSync(path);
@@ -163,7 +177,7 @@ export const bootstrapProject = (context: BootstrapContext, options: BootstrapOp
   if (url === "") {
     throw new Error("A git URL is required: url");
   }
-  const name = checkoutName(url);
+  const name = mainDirName(options.mainDir, url);
   const abbr = options.abbr ?? abbreviate(name);
   if (!ABBR_PATTERN.test(abbr)) {
     throw new Error(
