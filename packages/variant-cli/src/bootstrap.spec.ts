@@ -98,6 +98,14 @@ describe("variant bootstrap", () => {
     expect(existsSync(join(work, "sa", "shop-api", "variants.yaml"))).toBe(true);
   });
 
+  it("warns on standard error that Mise trust does not work in a temporary directory", async () => {
+    const result = await bootstrap("--url", remote, "--abbr", "sa");
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stderr).toMatch(/temporary directory.*mise trust does not work/);
+    expect(result.stderr).toContain(join(work, "sa"));
+  });
+
   it("trusts only the Mise file of the root by default, and the clone as well with --mise-trust yes", async () => {
     await bootstrap("--url", remote, "--abbr", "sa");
     expect(miseCalls().some((call) => call.includes("trust --all"))).toBe(false);

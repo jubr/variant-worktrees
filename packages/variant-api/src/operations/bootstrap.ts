@@ -3,6 +3,7 @@ import { existsSync, lstatSync, mkdirSync, rmSync, statSync, symlinkSync, writeF
 import { basename, join, resolve } from "node:path";
 import { ABBR_PATTERN, abbreviate, findConfigFile, resolveMiseBinary } from "variant-config";
 import { logD, logW } from "../log.js";
+import { isTemporaryDirectory } from "../log-directory.js";
 import { MiseError, runMise } from "../mise.js";
 import type { BootstrapOptions, BootstrapResult, InitOptions } from "../types.js";
 import { initProject } from "./init.js";
@@ -192,6 +193,14 @@ export const bootstrapProject = (context: BootstrapContext, options: BootstrapOp
       rmSync(root, { recursive: true, force: true });
     }
     throw error;
+  }
+
+  // AIDEV-NOTE: `mise trust` does not work in a temporary directory, so say so once, whichever trust steps follow
+  if (isTemporaryDirectory(root)) {
+    logW(
+      `${root} is in a temporary directory, where mise trust does not work: the Mise files stay untrusted. Bootstrap in a directory outside it, or trust them there by hand`,
+      { step: "bootstrap" },
+    );
   }
 
   const symlinks = linkNames(root, main, names, options.symlinks !== undefined);

@@ -39,6 +39,8 @@ The steps, in this order:
    The `variants.yaml` refers to the variables of the `mise.local.toml` of the root, and has [`variant.abbr`](./configuration#variant-abbr) set to `{abbr}`.
    A clone that has its own `variants.yaml` keeps it unless you pass `--force`.
 
+`mise trust` does not work in a temporary directory (`/tmp`, `/var/folders` and the like).
+When `{root}` is in one, `bootstrap` logs one warning that names it and carries on; the Mise files stay untrusted, so bootstrap in another directory or trust them there by hand.
 `--prefix`, `--file`, `--gitignore`, `--mise` and `--force` mean what they mean for `init`.
 The result names `root`, `main`, `abbr`, each symlink with its status (`created`, `missing` or `exists`), the Mise file, the trust and the `init` result; with `--json` or `--yaml` it is the returned object.
 The MCP tool is `variant_bootstrap`.

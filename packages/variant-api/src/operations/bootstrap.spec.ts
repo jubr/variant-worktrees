@@ -12,6 +12,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { parse as parseToml } from "smol-toml";
 import { loadConfig } from "variant-config";
@@ -197,6 +198,13 @@ const logged = (): LogEvent[] => {
   return events;
 };
 
+/** The warning that Mise trust does not work in a temporary directory, which every test in `/tmp` also gets. */
+const TEMPORARY_WARNING = /temporary directory/;
+
+/** The warnings of a call, without the one about the temporary directory the tests work in. */
+const warnings = (events: LogEvent[]): LogEvent[] =>
+  events.filter((event) => event.level === "warn" && !TEMPORARY_WARNING.test(event.message));
+
 const AGENT_FILES = { ".agents/skills/a.md": "skill\n", "AGENTS.md": "agents\n", "CONTRIBUTING.md": "contributing\n" };
 
 describe("bootstrap symlinks", () => {
@@ -230,7 +238,7 @@ describe("bootstrap symlinks", () => {
 
     const missing = events.filter((event) => /\.vscode|CLAUDE\.md/.test(event.message));
     expect(missing.map((event) => event.level)).toEqual(["debug", "debug"]);
-    expect(events.filter((event) => event.level === "warn")).toEqual([]);
+    expect(warnings(events)).toEqual([]);
   });
   it("links only the names of an explicit list and warns about one the clone lacks", async () => {
     const url = remote("shop-api", { ...AGENT_FILES, "docs/a.md": "doc\n" });
@@ -245,10 +253,10 @@ describe("bootstrap symlinks", () => {
       ["docs", "created"],
     ]);
     expect(existsSync(join(dir, "sa", ".agents"))).toBe(false);
-    const warnings = events.filter((event) => event.level === "warn");
-    expect(warnings).toHaveLength(1);
-    expect(warnings[0]?.message).toContain("nothing-here");
-    expect(warnings[0]?.message).toContain(join(dir, "sa", "shop-api"));
+    const found = warnings(events);
+    expect(found).toHaveLength(1);
+    expect(found[0]?.message).toContain("nothing-here");
+    expect(found[0]?.message).toContain(join(dir, "sa", "shop-api"));
   });
 
   it("warns for a missing name of an explicit list that equals the default", async () => {
@@ -258,7 +266,7 @@ describe("bootstrap symlinks", () => {
 
     await client.bootstrap({ url, symlinks: ".agents,.vscode,AGENTS.md,CONTRIBUTING.md,CLAUDE.md" });
 
-    expect(events.filter((event) => event.level === "warn").map((event) => event.message)).toEqual([
+    expect(warnings(events).map((event) => event.message)).toEqual([
       expect.stringContaining(".vscode"),
       expect.stringContaining("CLAUDE.md"),
     ]);
@@ -519,5 +527,51 @@ describe("bootstrap Mise trust of the clone", () => {
     await expect(client.bootstrap({ url, miseTrust: "true" as never })).rejects.toThrow(/miseTrust.*yes.*no/);
 
     expect(existsSync(join(dir, "sa"))).toBe(false);
+  });
+});
+
+describe("bootstrap in a temporary directory", () => {
+  it.each([
+    "no",
+    "yes",
+  ] as const)("warns once that Mise trust does not work there, with --mise-trust %s", async (miseTrust) => {
+    const url = remote("shop-api", { "mise.toml": "[tools]\n" });
+    const { dir, client } = setup();
+    const events = logged();
+
+    await client.bootstrap({ url, miseTrust });
+
+    const found = events.filter((event) => TEMPORARY_WARNING.test(event.message));
+    expect(found.map((event) => event.level)).toEqual(["warn"]);
+    expect(found[0]?.message).toContain("mise trust");
+    expect(found[0]?.message).toContain(join(dir, "sa"));
+  });
+
+  it("refuses nothing: the clone, the links and the Mise file are made as before", async () => {
+    const url = remote("shop-api", AGENT_FILES);
+    const { dir, client } = setup();
+
+    await client.bootstrap({ url });
+
+    expect(existsSync(join(dir, "sa", "mise.local.toml"))).toBe(true);
+    expect(lstatSync(join(dir, "sa", "AGENTS.md")).isSymbolicLink()).toBe(true);
+  });
+
+  it("does not warn about a directory that is no temporary one", async () => {
+    const url = remote("shop-api");
+    const parent = join(homedir(), ".cache", "variant-bootstrap-test");
+    mkdirSync(parent, { recursive: true });
+    const dir = realpathSync(mkdtempSync(join(parent, "run-")));
+    try {
+      const fake = fakeMise(work, { configLs: "[]" });
+      const client = createVariantClient({ cwd: dir, miseBinPath: fake.binary, worktree: false });
+      const events = logged();
+
+      await client.bootstrap({ url });
+
+      expect(events.filter((event) => TEMPORARY_WARNING.test(event.message))).toEqual([]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
