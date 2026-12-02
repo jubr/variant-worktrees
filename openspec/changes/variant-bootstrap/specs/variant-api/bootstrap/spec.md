@@ -282,12 +282,15 @@ created. A failing `mise trust` SHALL fail `bootstrap` with Mise's message and k
 The text output SHALL be printed while the steps run, each line when its step starts and in the present tense, and
 SHALL NOT repeat a summary at the end. It SHALL start with `Bootstrap {root}` and the aligned lines `abbr:`,
 `git source:` (the URL, with the user info of an HTTP URL, or a password of another one, replaced by `***`) and
-`git checkout:` (`{main} at {branch}`, `the default branch` without `--branch`). Then, in order, `Cloning {url} into {main}`;
+`git checkout:` (`{main} at {branch}`; without `--branch` the branch is the default branch of the remote, asked for with
+`git ls-remote --symref`, and `the default branch` when the remote does not say). From the `git checkout:` line on,
+every path SHALL be relative to `{dir}` (so it starts with `{root}/` for the default layout, such as `bs/bun-slim`),
+except that the `Initializing` line names the full path of `{main}`; a path outside `{dir}` stays absolute. Then, in order, `Cloning {url} into {main}`;
 one line per symlink (`Linking {path} to {target}`, `Skipping {name}: not in the checkout`, or
 `Skipping {name}: {path} exists`); `Writing {file} with placeholders to replace` or `Keeping {file}: it exists`;
 `Trusting {file}` when it trusts the Mise file it wrote; `Trusting the Mise configuration of {main}` or
-`Not trusting the Mise configuration of {main} (--mise-trust=no)`; `Initializing {main}` and then the lines of the init
-steps as `init` prints them, without its own heading. Nothing is printed when `bootstrap` refuses before it starts, and
+`Not trusting the Mise configuration of {main} (--mise-trust=no)`; `Initializing {main}` (the full path) and then the lines of the init
+steps as `init` prints them, relative again and without its own heading. Nothing is printed when `bootstrap` refuses before it starts, and
 a failing step leaves the lines printed so far. The library SHALL report the same steps, before they run, to an optional
 `onProgress` callback. `--json` and `--yaml` SHALL print only the returned result, once, at the end.
 
@@ -295,6 +298,7 @@ a failing step leaves the lines printed so far. The library SHALL report the sam
 
 - **WHEN** `bootstrap` succeeds
 - **THEN** the lines appear in the order above, each before its step runs
+- **AND** `git checkout:` shows the default branch of the remote, such as `bs/bun-slim at master`, and no path below the heading but the `Initializing` line is absolute
 - **AND** the output has no `Bootstrapped` or `Initialized` summary
 
 #### Scenario: Credentials hidden
