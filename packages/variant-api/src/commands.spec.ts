@@ -108,6 +108,7 @@ describe("command registry", () => {
 
     expect(args.map((arg) => arg.name)).toEqual([
       "url",
+      "branch",
       "root",
       "mainDir",
       "abbr",
@@ -132,6 +133,7 @@ describe("command registry", () => {
     await definition("bootstrap").execute(client, { url: "https://example.test/a.git" });
     await definition("bootstrap").execute(client, {
       url: "https://example.test/a.git",
+      branch: "dev",
       root: "r",
       mainDir: "m",
       abbr: "ab",
@@ -150,6 +152,7 @@ describe("command registry", () => {
         "bootstrap",
         {
           url: "https://example.test/a.git",
+          branch: "dev",
           root: "r",
           mainDir: "m",
           abbr: "ab",
@@ -163,6 +166,15 @@ describe("command registry", () => {
         },
       ],
     ]);
+  });
+
+  it("hands the progress callback of bootstrap to the client", async () => {
+    const { client, calls } = recordingClient();
+    const onProgress = () => {};
+
+    await definition("bootstrap").execute(client, { url: "https://example.test/a.git", onProgress });
+
+    expect(calls).toEqual([["bootstrap", { url: "https://example.test/a.git", onProgress }]]);
   });
 
   it("routes list through the client with the verbose option", async () => {

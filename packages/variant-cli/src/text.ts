@@ -1,5 +1,5 @@
 import type {
-  BootstrapResult,
+  BootstrapProgress,
   DownResult,
   ImplodeResult,
   InitResult,
@@ -225,9 +225,8 @@ const started = (result: UpResult | WatchResult): string[] => [
   ...watches(result.watches),
 ];
 
-/** The lines of `init`: the directory and one pair per step. */
-const initLines = (result: InitResult): string[] => [
-  `Initialized ${result.directory}`,
+/** What each init step did, one pair per step. */
+const initDetails = (result: InitResult): string[] => [
   ...pairs([
     ["variants.yaml", result.file === null ? "skipped" : `written to ${result.file}`],
     [".gitignore", result.gitignore.message],
@@ -250,27 +249,57 @@ const initLines = (result: InitResult): string[] => [
   ...indented(result.bun.hint),
 ];
 
+/** The lines of `init`: the directory and one pair per step. */
+const initLines = (result: InitResult): string[] => [`Initialized ${result.directory}`, ...initDetails(result)];
+
+/** A URL as shown: the user info of an HTTP URL, and a password of any other, is `***`. */
+const displayUrl = (url: string): string =>
+  url.replace(/^(https?:\/\/)[^/@]+@/i, "$1***@").replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/@:]+:[^/@]*@/i, "$1***@");
+
+/** The lines of one step of `bootstrap`, printed as the step starts, in the present tense. */
+export const renderBootstrapProgress = (event: BootstrapProgress): string[] => {
+  switch (event.step) {
+    case "start":
+      return [
+        `Bootstrap ${event.root}`,
+        ...pairs([
+          ["abbr", event.abbr],
+          ["git source", displayUrl(event.url)],
+          ["git checkout", `${event.main} at ${event.branch ?? "the default branch"}`],
+        ]),
+      ];
+    case "clone":
+      return [`Cloning ${displayUrl(event.url)} into ${event.main}`];
+    case "symlink":
+      return [
+        event.status === "created"
+          ? `Linking ${event.path} to ${event.target}`
+          : event.status === "missing"
+            ? `Skipping ${event.name}: not in the checkout`
+            : `Skipping ${event.name}: ${event.path} exists`,
+      ];
+    case "mise-local":
+      return [
+        event.status === "created"
+          ? `Writing ${event.file} with placeholders to replace`
+          : `Keeping ${event.file}: it exists`,
+      ];
+    case "mise-trust-file":
+      return [`Trusting ${event.file}`];
+    case "mise-trust-clone":
+      return [
+        event.status === "trusted"
+          ? `Trusting the Mise configuration of ${event.main}`
+          : `Not trusting the Mise configuration of ${event.main} (--mise-trust=no)`,
+      ];
+    case "init":
+      return [`Initializing ${event.main}`];
+    case "init-result":
+      return initDetails(event.result);
+  }
+};
+
 const layouts: Record<string, (result: never, options: TextOptions) => string[] | string> = {
-  bootstrap: (result: BootstrapResult) => [
-    `Bootstrapped ${result.root}`,
-    ...pairs([
-      ["checkout", result.main],
-      ["abbr", result.abbr],
-      [
-        "symlinks",
-        result.symlinks.length === 0 ? "none" : result.symlinks.map((link) => `${link.name} ${link.status}`).join(", "),
-      ],
-      [
-        "mise.local.toml",
-        result.miseLocal.status === "created"
-          ? `created ${result.miseLocal.file}; replace the placeholders`
-          : `${result.miseLocal.file} already exists`,
-      ],
-      ["mise trust", result.miseTrust.message],
-    ]),
-    "",
-    ...initLines(result.init),
-  ],
   init: initLines,
   list: (records: VariantRecord[], { variantRoot, verbose }) =>
     verbose ? records.map((record) => statusBlock(record).join("\n")).join("\n\n") : formatTable(records, variantRoot),

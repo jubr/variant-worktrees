@@ -44,6 +44,7 @@ It acts in-process, not through the editor.
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
 | `url` | string | yes | Git URL to clone |
+| `branch` | string | no | Branch or tag to check out; default is the default branch of the remote |
 | `root` | string | no | Root folder, relative to the working directory; default is the abbreviation of the checkout name |
 | `mainDir` | string | no | Directory name of the checkout in the root; default is the last segment of the URL |
 | `abbr` | string | no | Project abbreviation ([`variant.abbr`](/guide/configuration#variant-abbr)); default is derived from the checkout name |

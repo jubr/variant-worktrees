@@ -1,5 +1,5 @@
 import { LOG_LEVELS } from "variant-log";
-import type { VariantClient, WatchResult } from "./types.js";
+import type { BootstrapProgress, VariantClient, WatchResult } from "./types.js";
 
 /** Command names the extension socket refuses. The views call these in-process. */
 export const LIFECYCLE_COMMANDS = new Set(["config", "create", "list", "provision", "up", "down", "watch", "implode"]);
@@ -136,6 +136,12 @@ export const commands: CommandDefinition[] = [
     args: [
       { name: "url", description: "Git URL to clone", type: "string", required: true },
       {
+        name: "branch",
+        description: "Branch or tag to check out; default is the default branch of the remote",
+        type: "string",
+        required: false,
+      },
+      {
         name: "root",
         description: "Root folder, relative to the working directory; default is the abbreviation of the checkout name",
         type: "string",
@@ -172,12 +178,16 @@ export const commands: CommandDefinition[] = [
     execute: (client, args) =>
       client.bootstrap({
         url: args.url as string,
+        ...stringOf(args, "branch"),
         ...stringOf(args, "root"),
         ...stringOf(args, "mainDir"),
         ...stringOf(args, "abbr"),
         ...stringOf(args, "symlinks"),
         ...(args.miseTrust === undefined ? {} : { miseTrust: args.miseTrust as "yes" | "no" }),
         ...initOptionsOf(args),
+        ...(typeof args.onProgress === "function"
+          ? { onProgress: args.onProgress as (event: BootstrapProgress) => void }
+          : {}),
       }),
   },
   {

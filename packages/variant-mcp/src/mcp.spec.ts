@@ -133,6 +133,7 @@ describe("MCP server", () => {
       const bootstrap = tools.find((tool) => tool.name === "variant_bootstrap");
       expect(Object.keys(bootstrap?.inputSchema.properties ?? {})).toEqual([
         "url",
+        "branch",
         "root",
         "mainDir",
         "abbr",

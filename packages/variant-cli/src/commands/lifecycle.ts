@@ -1,9 +1,10 @@
 import { command } from "cleye";
-import { createVariantClient, type WatchResult } from "variant-api";
+import { type BootstrapProgress, createVariantClient, type WatchResult } from "variant-api";
 import type { CommandDefinition } from "variant-api/commands";
 import { renderHelp } from "../help.js";
 import { migrateConfigFiles } from "../migration.js";
 import { type OutputFormat, renderOutput, stdoutColor } from "../output.js";
+import { renderBootstrapProgress } from "../text.js";
 import { printWarnings } from "../warnings.js";
 import { collectArgs } from "./args.js";
 import { flagSpecsFor } from "./flags.js";
@@ -62,13 +63,23 @@ export const lifecycleCommand = (definition: CommandDefinition, format: OutputFo
           console.log(renderOutput("watch", started, rendered));
         };
       }
+      // AIDEV-NOTE: bootstrap prints each step as it starts, so the text result has nothing left to print at the end
+      let printedProgress = false;
+      if (definition.name === "bootstrap" && format === "text") {
+        args.onProgress = (event: BootstrapProgress) => {
+          printedProgress = true;
+          for (const line of renderBootstrapProgress(event)) {
+            console.log(line);
+          }
+        };
+      }
       const result = await definition.execute(client, args);
-      if (printedStart) {
+      if (!printedProgress && printedStart) {
         const exitCode = (result as { exitCode?: unknown } | undefined)?.exitCode;
         if (typeof exitCode === "number" && exitCode !== 0) {
           console.log(`exit code:  ${exitCode}`);
         }
-      } else {
+      } else if (!printedProgress) {
         console.log(renderOutput(String(definition.name), result, rendered));
       }
       const exitCode = (result as { exitCode?: unknown } | undefined)?.exitCode;

@@ -292,6 +292,8 @@ export interface InitResult {
 export interface BootstrapOptions extends InitOptions {
   /** The git URL to clone. */
   url: string;
+  /** The branch or tag to check out; the default branch of the remote when omitted. */
+  branch?: string;
   /** The root folder, resolved against the working directory; the abbreviation by default. */
   root?: string;
   /** The directory name of the checkout in the root; the last segment of the URL by default. */
@@ -300,7 +302,20 @@ export interface BootstrapOptions extends InitOptions {
   symlinks?: string;
   /** `yes` runs `mise trust --all` in the clone before the init steps; `no` (the default) trusts nothing of it. */
   miseTrust?: "yes" | "no";
+  /** Called with each step just before it runs. Nothing is reported when `bootstrap` refuses. */
+  onProgress?: (event: BootstrapProgress) => void;
 }
+
+/** One step of `bootstrap`, reported before it runs. */
+export type BootstrapProgress =
+  | { step: "start"; root: string; abbr: string; url: string; main: string; branch?: string }
+  | { step: "clone"; url: string; main: string; branch?: string }
+  | { step: "symlink"; name: string; status: "created" | "missing" | "exists"; path: string; target: string }
+  | { step: "mise-local"; status: "created" | "exists"; file: string }
+  | { step: "mise-trust-file"; file: string }
+  | { step: "mise-trust-clone"; status: "trusted" | "skipped"; main: string }
+  | { step: "init"; main: string }
+  | { step: "init-result"; result: InitResult };
 
 /** What `bootstrap` did, step by step. */
 export interface BootstrapResult {

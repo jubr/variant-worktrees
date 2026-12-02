@@ -82,20 +82,78 @@ const miseCalls = (): string[] =>
     .filter((line) => line !== "");
 
 describe("variant bootstrap", () => {
-  it("clones into the root, links the shared files and names each step in the text output", async () => {
+  it("prints each step in the present tense, in the order it runs", async () => {
     const result = await bootstrap("--url", remote, "--abbr", "sa");
+    const root = join(work, "sa");
+    const main = join(root, "shop-api");
 
     expect(result.stderr).not.toContain("Error");
     expect(result.exitCode).toBe(0);
-    expect(result.stdout.split("\n")[0]).toBe(`Bootstrapped ${join(work, "sa")}`);
-    expect(result.stdout).toMatch(/checkout:\s+.*\/sa\/shop-api/);
-    expect(result.stdout).toMatch(/symlinks:\s+.*AGENTS\.md created/);
-    expect(result.stdout).toMatch(/mise\.local\.toml:\s+created /);
-    expect(result.stdout).toMatch(/mise trust:\s+.*not trusted/);
-    expect(result.stdout).toContain(`Initialized ${join(work, "sa", "shop-api")}`);
-    expect(readlinkSync(join(work, "sa", "AGENTS.md"))).toBe(join("shop-api", "AGENTS.md"));
-    expect(existsSync(join(work, "sa", "mise.local.toml"))).toBe(true);
-    expect(existsSync(join(work, "sa", "shop-api", "variants.yaml"))).toBe(true);
+    const lines = result.stdout.split("\n");
+    const at = (pattern: RegExp): number => lines.findIndex((line) => pattern.test(line));
+    expect(lines[0]).toBe(`Bootstrap ${root}`);
+    expect(lines[1]).toMatch(/^abbr:\s+sa$/);
+    expect(lines[2]).toMatch(new RegExp(`^git source:\\s+${remote}$`));
+    expect(lines[3]).toMatch(new RegExp(`^git checkout:\\s+${main} at the default branch$`));
+    expect(lines[4]).toBe(`Cloning ${remote} into ${main}`);
+    const order = [
+      /^Cloning /,
+      /^Skipping \.agents: not in the checkout$/,
+      new RegExp(`^Linking ${root}/AGENTS\\.md to shop-api/AGENTS\\.md$`),
+      /^Writing .*mise\.local\.toml with placeholders/,
+      new RegExp(`^Trusting ${root}/mise\\.local\\.toml$`),
+      /^Not trusting the Mise configuration of .*--mise-trust=no/,
+      new RegExp(`^Initializing ${main}$`),
+      /^variants\.yaml:\s+written to /,
+      /^\.gitignore:\s+created /,
+    ].map(at);
+    expect(order.every((index) => index >= 0)).toBe(true);
+    expect(order).toEqual([...order].sort((x, y) => x - y));
+    expect(result.stdout).not.toMatch(/Bootstrapped|Initialized|symlinks:/);
+    expect(readlinkSync(join(root, "AGENTS.md"))).toBe(join("shop-api", "AGENTS.md"));
+    expect(existsSync(join(root, "mise.local.toml"))).toBe(true);
+    expect(existsSync(join(main, "variants.yaml"))).toBe(true);
+  });
+
+  it("checks out the branch of --branch and names it in the checkout line", async () => {
+    execFileSync("git", ["-C", remote, "checkout", "-q", "-b", "develop"]);
+    writeFileSync(join(remote, "dev.txt"), "dev\n");
+    execFileSync("git", ["-C", remote, "add", "."]);
+    execFileSync("git", [
+      "-C",
+      remote,
+      "-c",
+      "user.name=t",
+      "-c",
+      "user.email=t@example.test",
+      "commit",
+      "-q",
+      "-m",
+      "d",
+    ]);
+    execFileSync("git", ["-C", remote, "checkout", "-q", "main"]);
+
+    const result = await bootstrap("--url", remote, "--abbr", "sa", "--branch", "develop");
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toMatch(new RegExp(`git checkout:\\s+${join(work, "sa", "shop-api")} at develop\\n`));
+    expect(existsSync(join(work, "sa", "shop-api", "dev.txt"))).toBe(true);
+  });
+
+  it("fails for a branch the remote lacks, after printing the steps so far, and keeps no root", async () => {
+    const result = await bootstrap("--url", remote, "--abbr", "sa", "--branch", "nope");
+
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stdout).toContain("Cloning ");
+    expect(result.stderr).toContain("nope");
+    expect(existsSync(join(work, "sa"))).toBe(false);
+  });
+
+  it("hides the credentials of the URL in the lines it prints", async () => {
+    const result = await bootstrap("--url", "https://user:secret@127.0.0.1:1/o/a.git", "--abbr", "sa");
+
+    expect(result.stdout).toContain("https://***@127.0.0.1:1/o/a.git");
+    expect(result.stdout).not.toContain("secret");
   });
 
   it("warns on standard error that Mise trust does not work in a temporary directory", async () => {
@@ -143,7 +201,9 @@ describe("variant bootstrap", () => {
     );
 
     expect(result.exitCode).toBe(0);
-    expect(result.stdout).toMatch(new RegExp(`checkout:\\s+${join(work, "bs", "bun-slim")}\\n`));
+    expect(result.stdout).toMatch(
+      new RegExp(`git checkout:\\s+${join(work, "bs", "bun-slim")} at the default branch\\n`),
+    );
     expect(existsSync(join(work, "bs", "bun-slim", "AGENTS.md"))).toBe(true);
     expect(existsSync(join(work, "bs", "bun-slim", "variants.yaml"))).toBe(true);
     expect(readlinkSync(join(work, "bs", "AGENTS.md"))).toBe(join("bun-slim", "AGENTS.md"));
@@ -224,6 +284,7 @@ describe("variant bootstrap", () => {
 
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toMatch(/--url.*\(required\)/);
+    expect(result.stdout).toContain("--branch");
     expect(result.stdout).toContain("--mise-trust");
     expect(result.stdout).toContain("--symlinks");
   });

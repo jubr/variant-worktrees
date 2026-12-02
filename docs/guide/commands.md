@@ -19,6 +19,7 @@ variant -C ~/work bootstrap --url https://github.com/oven-sh/bun --abbr bs --mai
 ```
 
 `--url` is required and the command takes no positional argument.
+`--branch` checks out that branch or tag instead of the default branch of the remote.
 `{main}` is `--main-dir`, a plain directory name, or else the last segment of the URL without a trailing `/` and without `.git` (`shop-api` above; `bun-slim` in the last example, which ends up in `~/work/bs/bun-slim`), and `{abbr}` is `--abbr` or the abbreviation of `{main}` (`sa`; see [`variant.abbr`](./configuration#variant-abbr)).
 `{root}` is `--root` or `{abbr}`, relative to the working directory (`-C` sets it).
 Everything is checked before anything is written: an invalid `--abbr`, an unsafe `--symlinks` entry, a URL without a last segment, a `--mise-trust` that is not `yes` or `no`, an existing `{root}/{main}` and a `{root}` that is not a directory all stop it with nothing created.
@@ -43,7 +44,27 @@ The steps, in this order:
 `mise trust` does not work in a temporary directory (`/tmp`, `/var/folders` and the like).
 When `{root}` is in one, `bootstrap` logs one warning that names it and carries on; the Mise files stay untrusted, so bootstrap in another directory or trust them there by hand.
 `--prefix`, `--file`, `--gitignore`, `--mise` and `--force` mean what they mean for `init`.
-The result names `root`, `main`, `abbr`, each symlink with its status (`created`, `missing` or `exists`), the Mise file, the trust and the `init` result; with `--json` or `--yaml` it is the returned object.
+Text output is printed as each step starts, in the present tense, and ends with the lines of the init steps:
+
+```text
+Bootstrap /work/bs
+abbr:          bs
+git source:    https://github.com/oven-sh/bun
+git checkout:  /work/bs/bun-slim at master
+Cloning https://github.com/oven-sh/bun into /work/bs/bun-slim
+Skipping .agents: not in the checkout
+Linking /work/bs/AGENTS.md to bun-slim/AGENTS.md
+Writing /work/bs/mise.local.toml with placeholders to replace
+Trusting /work/bs/mise.local.toml
+Trusting the Mise configuration of /work/bs/bun-slim
+Initializing /work/bs/bun-slim
+variants.yaml:  written to /work/bs/bun-slim/variants.yaml
+```
+
+Without `--branch` the checkout line says `at the default branch`.
+A password in the URL is shown as `***`.
+With `--json` or `--yaml` nothing is printed while it runs and the result is the returned object at the end.
+The result names `root`, `main`, `abbr`, each symlink with its status (`created`, `missing` or `exists`), the Mise file, the trust and the `init` result.
 The MCP tool is `variant_bootstrap`.
 The command runs in-process in the CLI, the MCP server and the library; the editor does not take it.
 

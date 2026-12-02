@@ -20,6 +20,7 @@ import { parse as parseYaml } from "yaml";
 import { createVariantClient } from "../index.js";
 import { type LogEvent, setLogSink } from "../log.js";
 import { fakeMise } from "../test/mise-mock.js";
+import type { BootstrapProgress } from "../types.js";
 import { checkoutName } from "./bootstrap.js";
 
 /** Specification: openspec/specs/variant-api/bootstrap/spec.md */
@@ -206,6 +207,160 @@ const warnings = (events: LogEvent[]): LogEvent[] =>
   events.filter((event) => event.level === "warn" && !TEMPORARY_WARNING.test(event.message));
 
 const AGENT_FILES = { ".agents/skills/a.md": "skill\n", "AGENTS.md": "agents\n", "CONTRIBUTING.md": "contributing\n" };
+
+/** Collects the progress events of one call. */
+const progress = (): { events: BootstrapProgress[]; onProgress: (event: BootstrapProgress) => void } => {
+  const events: BootstrapProgress[] = [];
+  return { events, onProgress: (event) => events.push(event) };
+};
+
+describe("bootstrap progress", () => {
+  it("reports each step before it runs, in order", async () => {
+    const url = remote("shop-api", AGENT_FILES);
+    const { dir, client } = setup();
+    const { events, onProgress } = progress();
+    const clonedBefore: boolean[] = [];
+    const watching = (event: BootstrapProgress) => {
+      clonedBefore.push(existsSync(join(dir, "sa", "shop-api", "AGENTS.md")));
+      onProgress(event);
+    };
+
+    await client.bootstrap({ url, miseTrust: "yes", onProgress: watching });
+
+    const main = join(dir, "sa", "shop-api");
+    expect(events.map((event) => event.step)).toEqual([
+      "start",
+      "clone",
+      "symlink",
+      "symlink",
+      "symlink",
+      "symlink",
+      "symlink",
+      "mise-local",
+      "mise-trust-file",
+      "mise-trust-clone",
+      "init",
+      "init-result",
+    ]);
+    expect(events[0]).toEqual({ step: "start", root: join(dir, "sa"), abbr: "sa", url, main });
+    expect(events[1]).toEqual({ step: "clone", url, main });
+    expect(events.filter((event) => event.step === "symlink").map((event) => [event.name, event.status])).toEqual([
+      [".agents", "created"],
+      [".vscode", "missing"],
+      ["AGENTS.md", "created"],
+      ["CONTRIBUTING.md", "created"],
+      ["CLAUDE.md", "missing"],
+    ]);
+    expect(events[7]).toEqual({ step: "mise-local", status: "created", file: join(dir, "sa", "mise.local.toml") });
+    expect(events[9]).toEqual({ step: "mise-trust-clone", status: "trusted", main });
+    expect(events[10]).toEqual({ step: "init", main });
+    expect(events[11]).toMatchObject({ step: "init-result", result: { directory: main } });
+    expect(events[4]).toEqual({
+      step: "symlink",
+      name: "AGENTS.md",
+      status: "created",
+      path: join(dir, "sa", "AGENTS.md"),
+      target: join("shop-api", "AGENTS.md"),
+    });
+    // the clone does not exist when "start" is reported, and exists from the first link on
+    expect(clonedBefore[0]).toBe(false);
+    expect(clonedBefore[1]).toBe(false);
+    expect(clonedBefore[2]).toBe(true);
+  });
+
+  it("reports a kept Mise file and a clone left untrusted", async () => {
+    const url = remote("shop-api");
+    const { dir, client } = setup();
+    mkdirSync(join(dir, "sa"));
+    writeFileSync(join(dir, "sa", "mise.local.toml"), "# mine\n");
+    const { events, onProgress } = progress();
+
+    await client.bootstrap({ url, symlinks: "", onProgress });
+
+    expect(events.map((event) => event.step)).toEqual([
+      "start",
+      "clone",
+      "mise-local",
+      "mise-trust-clone",
+      "init",
+      "init-result",
+    ]);
+    expect(events[2]).toEqual({ step: "mise-local", status: "exists", file: join(dir, "sa", "mise.local.toml") });
+    expect(events[3]).toEqual({ step: "mise-trust-clone", status: "skipped", main: join(dir, "sa", "shop-api") });
+  });
+
+  it("reports the branch of the option in start and clone", async () => {
+    const url = remote("shop-api");
+    git(url, "branch", "develop");
+    const { client } = setup();
+    const { events, onProgress } = progress();
+
+    await client.bootstrap({ url, branch: "develop", onProgress });
+
+    expect(events[0]).toMatchObject({ step: "start", branch: "develop" });
+    expect(events[1]).toMatchObject({ step: "clone", branch: "develop" });
+  });
+
+  it("reports nothing when it refuses", async () => {
+    const url = remote("shop-api");
+    const { client } = setup();
+    const { events, onProgress } = progress();
+
+    await expect(client.bootstrap({ url, abbr: "Shop", onProgress })).rejects.toThrow(/abbr/);
+
+    expect(events).toEqual([]);
+  });
+});
+
+describe("bootstrap branch", () => {
+  const withBranches = (): string => {
+    const url = remote("shop-api");
+    git(url, "checkout", "-q", "-b", "develop");
+    writeFileSync(join(url, "dev.txt"), "dev\n");
+    git(url, "add", "-A");
+    git(url, "commit", "-q", "-m", "develop");
+    git(url, "checkout", "-q", "main");
+    return url;
+  };
+
+  it("checks out the branch of the option", async () => {
+    const url = withBranches();
+    const { client } = setup();
+
+    const result = await client.bootstrap({ url, branch: "develop" });
+
+    expect(git(result.main, "rev-parse", "--abbrev-ref", "HEAD")).toBe("develop");
+    expect(existsSync(join(result.main, "dev.txt"))).toBe(true);
+  });
+
+  it("checks out the default branch of the remote without the option", async () => {
+    const url = withBranches();
+    const { client } = setup();
+
+    const result = await client.bootstrap({ url });
+
+    expect(git(result.main, "rev-parse", "--abbrev-ref", "HEAD")).toBe("main");
+    expect(existsSync(join(result.main, "dev.txt"))).toBe(false);
+  });
+
+  it("fails with the message of git for a branch the remote lacks and removes the root it created", async () => {
+    const url = withBranches();
+    const { dir, client } = setup();
+
+    await expect(client.bootstrap({ url, branch: "nope" })).rejects.toThrow(/nope/);
+
+    expect(existsSync(join(dir, "sa"))).toBe(false);
+  });
+
+  it.each(["", "  ", "-x", "--upload-pack=x"])("refuses the branch %p before creating anything", async (branch) => {
+    const url = remote("shop-api");
+    const { dir, client } = setup();
+
+    await expect(client.bootstrap({ url, branch })).rejects.toThrow(/branch/);
+
+    expect(existsSync(join(dir, "sa"))).toBe(false);
+  });
+});
 
 describe("bootstrap checkout directory", () => {
   it("clones into the directory of mainDir, with the abbreviation and the links of that name", async () => {

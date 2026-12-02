@@ -5,7 +5,7 @@ import { ABBR_PATTERN, abbreviate, findConfigFile, resolveMiseBinary } from "var
 import { logD, logW } from "../log.js";
 import { isTemporaryDirectory } from "../log-directory.js";
 import { MiseError, runMise } from "../mise.js";
-import type { BootstrapOptions, BootstrapResult, InitOptions } from "../types.js";
+import type { BootstrapOptions, BootstrapProgress, BootstrapResult, InitOptions } from "../types.js";
 import { initProject } from "./init.js";
 
 /**
@@ -79,11 +79,21 @@ const pathExists = (path: string): boolean => {
   }
 };
 
+type Report = (event: BootstrapProgress) => void;
+
 /** Links `<root>/<name>` to `<main>/<name>` for each name, relative; what is missing or present is reported, not changed. */
-const linkNames = (root: string, main: string, names: string[], explicit: boolean): BootstrapResult["symlinks"] =>
+const linkNames = (
+  root: string,
+  main: string,
+  names: string[],
+  explicit: boolean,
+  report: Report,
+): BootstrapResult["symlinks"] =>
   names.map((name) => {
     const path = join(root, name);
+    const target = join(basename(main), name);
     if (!pathExists(join(main, name))) {
+      report({ step: "symlink", name, status: "missing", path, target });
       const message = `${name} is not in ${main}; not linked`;
       if (explicit) {
         logW(message, { step: "bootstrap" });
@@ -93,9 +103,11 @@ const linkNames = (root: string, main: string, names: string[], explicit: boolea
       return { name, status: "missing", path };
     }
     if (pathExists(path)) {
+      report({ step: "symlink", name, status: "exists", path, target });
       return { name, status: "exists", path };
     }
-    symlinkSync(join(basename(main), name), path);
+    report({ step: "symlink", name, status: "created", path, target });
+    symlinkSync(target, path);
     return { name, status: "created", path };
   });
 
@@ -114,16 +126,24 @@ const miseLocalText = (abbr: string): string =>
   ].join("\n");
 
 /** Writes `<root>/mise.local.toml` unless it exists, and marks a file it wrote as trusted for Mise. */
-const writeMiseLocal = (root: string, abbr: string, miseBinPath: string | undefined): BootstrapResult["miseLocal"] => {
+const writeMiseLocal = (
+  root: string,
+  abbr: string,
+  miseBinPath: string | undefined,
+  report: Report,
+): BootstrapResult["miseLocal"] => {
   const file = join(root, "mise.local.toml");
   if (pathExists(file)) {
+    report({ step: "mise-local", status: "exists", file });
     return { status: "exists", file };
   }
+  report({ step: "mise-local", status: "created", file });
   writeFileSync(file, miseLocalText(abbr));
   const binary = resolveMiseBinary({ configured: miseBinPath });
   if (binary === undefined) {
     logD(`Mise was not found; ${file} is not marked as trusted`, { step: "bootstrap" });
   } else {
+    report({ step: "mise-trust-file", file });
     runMise({ directory: root, binary }, ["trust", file]);
   }
   return { status: "created", file };
@@ -134,14 +154,17 @@ const trustClone = (
   main: string,
   trust: "yes" | "no",
   miseBinPath: string | undefined,
+  report: Report,
 ): BootstrapResult["miseTrust"] => {
   if (trust === "no") {
+    report({ step: "mise-trust-clone", status: "skipped", main });
     return { status: "skipped", message: "the Mise configuration of the clone is not trusted (--mise-trust=no)" };
   }
   const binary = resolveMiseBinary({ configured: miseBinPath });
   if (binary === undefined) {
     throw new Error("Mise was not found. Set variant.mise.binPath to the executable.");
   }
+  report({ step: "mise-trust-clone", status: "trusted", main });
   logD("mise trust --all", { step: "bootstrap" });
   runMise({ directory: main, binary }, ["trust", "--all"]);
   return { status: "trusted", message: `trusted the Mise configuration of ${main}` };
@@ -157,13 +180,17 @@ const untrustedFailure = (error: unknown, main: string): unknown =>
     : error;
 
 /** `git clone` without prompts; a failure carries the message of git. */
-const clone = (url: string, name: string, cwd: string): void => {
-  const result = spawnSync("git", ["clone", "--quiet", "--", url, name], {
-    cwd,
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-    env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
-  });
+const clone = (url: string, name: string, cwd: string, branch: string | undefined): void => {
+  const result = spawnSync(
+    "git",
+    ["clone", "--quiet", ...(branch === undefined ? [] : ["--branch", branch]), "--", url, name],
+    {
+      cwd,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+    },
+  );
   if (result.error || result.status !== 0) {
     const message =
       `${result.stderr ?? ""}${result.stdout ?? ""}`.trim() || result.error?.message || "git clone failed";
@@ -184,6 +211,12 @@ export const bootstrapProject = (context: BootstrapContext, options: BootstrapOp
       `Invalid abbr ${JSON.stringify(abbr)}: use lowercase letters and digits, optionally separated by single -`,
     );
   }
+  const branch = options.branch === undefined ? undefined : options.branch.trim();
+  if (branch !== undefined && (branch === "" || branch.startsWith("-"))) {
+    throw new Error(
+      `Invalid branch ${JSON.stringify(options.branch)}: it must name a branch or tag and not start with -`,
+    );
+  }
   const miseTrust = options.miseTrust ?? "no";
   if (miseTrust !== "yes" && miseTrust !== "no") {
     throw new Error(`miseTrust must be yes or no, not ${JSON.stringify(miseTrust)}`);
@@ -198,10 +231,14 @@ export const bootstrapProject = (context: BootstrapContext, options: BootstrapOp
     throw new Error(`${root} exists and is not a directory`);
   }
 
+  const report: Report = (event) => options.onProgress?.(event);
+  const at = branch === undefined ? {} : { branch };
+  report({ step: "start", root, abbr, url, main, ...at });
   const createdRoot = !existsSync(root);
   mkdirSync(root, { recursive: true });
+  report({ step: "clone", url, main, ...at });
   try {
-    clone(url, name, root);
+    clone(url, name, root, branch);
   } catch (error) {
     if (createdRoot) {
       rmSync(root, { recursive: true, force: true });
@@ -217,9 +254,9 @@ export const bootstrapProject = (context: BootstrapContext, options: BootstrapOp
     );
   }
 
-  const symlinks = linkNames(root, main, names, options.symlinks !== undefined);
+  const symlinks = linkNames(root, main, names, options.symlinks !== undefined, report);
 
-  const miseLocal = writeMiseLocal(root, abbr, context.miseBinPath);
+  const miseLocal = writeMiseLocal(root, abbr, context.miseBinPath, report);
 
   // AIDEV-NOTE: a repository that already has a variants.yaml keeps it unless `force` replaces it; `init` itself would refuse.
   const keepsFile = options.force !== true && findConfigFile(main) !== undefined;
@@ -231,13 +268,15 @@ export const bootstrapProject = (context: BootstrapContext, options: BootstrapOp
     ...(options.force === undefined ? {} : { force: options.force }),
     file: options.file !== false && !keepsFile,
   };
-  const trusted = trustClone(main, miseTrust, context.miseBinPath);
+  const trusted = trustClone(main, miseTrust, context.miseBinPath, report);
   let init: BootstrapResult["init"];
+  report({ step: "init", main });
   try {
     init = initProject({ cwd: main, miseBinPath: context.miseBinPath }, initOptions);
   } catch (error) {
     throw untrustedFailure(error, main);
   }
 
+  report({ step: "init-result", result: init });
   return { directory, url, abbr, root, main, symlinks, miseLocal, miseTrust: trusted, init };
 };

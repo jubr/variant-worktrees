@@ -32,6 +32,7 @@ export { redacted } from "./redact.js";
 export { resolveSlug, sanitizeSlug } from "./slug.js";
 export type {
   BootstrapOptions,
+  BootstrapProgress,
   BootstrapResult,
   DatabaseAdapter,
   DeprovisionResult,
