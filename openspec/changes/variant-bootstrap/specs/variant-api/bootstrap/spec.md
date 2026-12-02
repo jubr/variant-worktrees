@@ -180,6 +180,26 @@ steps, so that `variants.yaml` references its variables.
 - **WHEN** `{root}/mise.local.toml` already exists
 - **THEN** it is not changed and the result reports it as `exists`
 
+### Requirement: Warning about temporary directories
+
+`mise trust` does not work in a temporary directory. When `{root}` is a known temporary directory or below one
+(`/tmp`, `/private/tmp`, `/var/tmp`, `/var/folders`, the system temporary directory, also through a symlink),
+`bootstrap` SHALL log one `warn` event that names `{root}`, says that `mise trust` does not work there and that the Mise
+files stay untrusted, and says to bootstrap outside a temporary directory or trust them by hand. It SHALL log that
+event once, whatever `miseTrust` is, and SHALL NOT refuse or change any other step. It SHALL log nothing of the kind
+for another directory.
+
+#### Scenario: Temporary directory
+
+- **WHEN** `bootstrap` runs with `{root}` below `/tmp`
+- **THEN** one `warn` event names `{root}` and `mise trust`
+- **AND** the clone, links, Mise file and init steps are made as usual
+
+#### Scenario: Other directory
+
+- **WHEN** `bootstrap` runs with `{root}` below the home directory
+- **THEN** no such event is logged
+
 ### Requirement: Init steps in the checkout
 
 After the clone, the links and the Mise file, `bootstrap` SHALL run the steps of
