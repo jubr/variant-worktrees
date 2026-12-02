@@ -31,6 +31,8 @@ variant:
     - feat/
     - fix/
   phase: # the spec phases of `variant chat phase`
+    treeEmoji: show # hide; show the phase emoji in the Variants view and the app. Default: show
+    titleEmoji: update # ignore; ignore stops every edit of a chat title for a phase. Default: update
     emoji: # replaces the emoji of a phase; name only the phases you change, one emoji each
       iterate: 🛠️ # start, start-done, iterate, iterate-done, pipeline, pipeline-done, wrapup, wrapup-done
   containerEngine: docker # podman; CONTAINER_ENGINE wins. Absent: docker if installed, else podman

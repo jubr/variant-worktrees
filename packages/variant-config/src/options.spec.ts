@@ -156,6 +156,31 @@ describe("phase emoji setting", () => {
     expect(variant({ phase: {} })).toBe(true);
   });
 
+  it("shows the emoji in the tree and updates chat titles by default", () => {
+    const { phase } = loaded("db:\n  type: sqlite\n").variant;
+
+    expect(phase.treeEmoji).toBe("show");
+    expect(phase.titleEmoji).toBe("update");
+  });
+
+  it("carries treeEmoji hide and titleEmoji ignore, beside the emoji table", () => {
+    const { phase } = loaded(
+      'variant:\n  phase:\n    treeEmoji: hide\n    titleEmoji: ignore\n    emoji:\n      iterate: "🛠️"\n',
+    ).variant;
+
+    expect(phase.treeEmoji).toBe("hide");
+    expect(phase.titleEmoji).toBe("ignore");
+    expect(phase.emoji.iterate).toBe("🛠️");
+  });
+
+  it("rejects other values of treeEmoji and titleEmoji", () => {
+    expect(variant({ phase: { treeEmoji: "off" } })).toBe(false);
+    expect(variant({ phase: { treeEmoji: true } })).toBe(false);
+    expect(variant({ phase: { titleEmoji: "no" } })).toBe(false);
+    expect(variant({ phase: { titleEmoji: false } })).toBe(false);
+    expect(variant({ phase: { treeEmoji: "show", titleEmoji: "update" } })).toBe(true);
+  });
+
   it("rejects a value that is not exactly one emoji", () => {
     for (const value of ["", "ok", "7", "🔨🧪", "🔨 ", " 🔨", 7]) {
       expect(variant({ phase: { emoji: { iterate: value } } })).toBe(false);

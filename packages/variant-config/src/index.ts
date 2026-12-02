@@ -406,7 +406,11 @@ const resolveVariant = (
     watches: resolveWatches(config, configDir, environment),
     baseBranch: variant.baseBranch ?? detectDefaultBranch(main)?.branch ?? DEFAULT_BASE_BRANCH,
     branchPrefixes: variant.branchPrefixes ?? [...DEFAULT_BRANCH_PREFIXES],
-    phase: { emoji: resolveSpecPhaseEmoji(phase?.emoji) },
+    phase: {
+      emoji: resolveSpecPhaseEmoji(phase?.emoji),
+      treeEmoji: phase?.treeEmoji ?? "show",
+      titleEmoji: phase?.titleEmoji ?? "update",
+    },
     open: resolveOpen(variant.open, env),
     ports: resolvePorts(ports?.range),
     ...(storage

@@ -363,6 +363,10 @@ const PhaseEmojiSchema = z.partialRecord(
 const VariantPhaseSchema = z.strictObject({
   /** Replaces the emoji of the named phases. */
   emoji: PhaseEmojiSchema.optional(),
+  /** Whether the views show the phase emoji. */
+  treeEmoji: z.enum(["show", "hide"]).optional(),
+  /** Whether a phase edits chat titles; `ignore` gates every such edit. */
+  titleEmoji: z.enum(["update", "ignore"]).optional(),
 });
 
 export const VariantRuntimeSchema = z
@@ -621,6 +625,10 @@ export type ResolvedVariant = Omit<
   phase: {
     /** The emoji of all eight spec phases: the defaults, with `variant.phase.emoji` applied. */
     emoji: SpecPhaseEmojiTable;
+    /** `hide` takes the phase emoji out of the views. Default `show`. */
+    treeEmoji: "show" | "hide";
+    /** `ignore` stops every edit of a chat title for a phase. Default `update`. */
+    titleEmoji: "update" | "ignore";
   };
   open: boolean;
   ports: { range: string; low: number; high: number };

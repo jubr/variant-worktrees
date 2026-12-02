@@ -131,6 +131,20 @@
               "additionalProperties": {
                 "type": "string"
               }
+            },
+            "treeEmoji": {
+              "type": "string",
+              "enum": [
+                "show",
+                "hide"
+              ]
+            },
+            "titleEmoji": {
+              "type": "string",
+              "enum": [
+                "update",
+                "ignore"
+              ]
             }
           },
           "additionalProperties": false
