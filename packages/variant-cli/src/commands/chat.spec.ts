@@ -217,6 +217,96 @@ describe("variant chat phase", () => {
     );
   });
 
+  describe("the debug log", () => {
+    const debug = "--log-level=debug";
+
+    it("names the chat of the environment and says where it came from", () =>
+      withVariants(async (environment, directory) => {
+        const result = await chat(environment, directory, ["start", "-s", "alpha", debug], {
+          CURSOR_CONVERSATION_ID: "c1",
+        });
+
+        expect(result.stderr).toContain("[debug] chat chatId=c1 from CURSOR_CONVERSATION_ID\n");
+      }));
+
+    it("names the chat of --chat-id", () =>
+      withVariants(async (environment, directory) => {
+        const result = await chat(environment, directory, ["start", "-s", "alpha", "--chat-id", "c9", debug], {
+          CURSOR_CONVERSATION_ID: "c1",
+        });
+
+        expect(result.stderr).toContain("[debug] chat chatId=c9 from --chat-id\n");
+        expect(result.stderr).not.toContain("chatId=c1");
+      }));
+
+    it("names the last chat of the variant when neither is set", () =>
+      withVariants(async (environment, directory) => {
+        await chat(environment, directory, ["start", "-s", "alpha"], { CURSOR_CONVERSATION_ID: "c1" });
+        await chat(environment, directory, ["start", "-s", "alpha"], { CURSOR_CONVERSATION_ID: "c2" });
+
+        const result = await chat(environment, directory, ["iterate", "-s", "alpha", debug]);
+
+        expect(result.stderr).toContain("[debug] chat chatId=c2 from the last chat of the variant\n");
+      }));
+
+    it("shows the request to the editor and its answer", () =>
+      withVariants(async (environment, directory) => {
+        const listening = await editor(directory, () => ({ title: "🔨 demo" }));
+        try {
+          const result = await chat(environment, directory, ["iterate", "-s", "alpha", "--chat-id", "c1", debug]);
+
+          const lines = result.stderr.split("\n");
+          const sent = lines.indexOf(`[debug] ipc send: {"name":"setChatEmoji","args":{"chatId":"c1","emoji":"🔨"}}`);
+          expect(sent).toBeGreaterThanOrEqual(0);
+          expect(lines.indexOf('[debug] ipc recv: {"title":"🔨 demo"}')).toBeGreaterThan(sent);
+        } finally {
+          await listening.stop();
+        }
+      }));
+
+    it("shows why a request failed", () =>
+      withVariants(async (environment, directory) => {
+        const listening = await editor(directory, () => {
+          throw new Error("chat renamer is off");
+        });
+        try {
+          const result = await chat(environment, directory, ["start", "-s", "alpha", "--chat-id", "c1", debug]);
+
+          expect(result.stderr).toMatch(/\[debug\] ipc recv failed: .*chat renamer is off/);
+        } finally {
+          await listening.stop();
+        }
+      }));
+
+    it("shows why there is no editor", () =>
+      withVariants(async (environment, directory) => {
+        const result = await chat(environment, directory, ["start", "-s", "alpha", "--chat-id", "c1", debug]);
+
+        expect(result.stderr).toMatch(/\[debug\] ipc recv failed: no editor/);
+      }));
+
+    it("sends nothing and logs no request for a phase that does not raise the phase", () =>
+      withVariants(async (environment, directory) => {
+        await chat(environment, directory, ["iterate", "-s", "alpha", "--chat-id", "c1"]);
+        const listening = await editor(directory, () => ({}));
+        try {
+          const result = await chat(environment, directory, ["start", "-s", "alpha", "--chat-id", "c1", debug]);
+
+          expect(result.stderr).not.toContain("ipc send:");
+          expect(listening.requests).toEqual([]);
+        } finally {
+          await listening.stop();
+        }
+      }));
+
+    it("writes none of it at the default level", () =>
+      withVariants(async (environment, directory) => {
+        const result = await chat(environment, directory, ["start", "-s", "alpha", "--chat-id", "c1"]);
+
+        expect(result.stderr).not.toContain("chatId=");
+      }));
+  });
+
   describe("the output", () => {
     it("is one text line with the slug, the phase, its emoji and the earlier phase", () =>
       withVariants(async (environment, directory) => {

@@ -1,5 +1,5 @@
 import { command } from "cleye";
-import { createVariantClient, logI, logW } from "variant-api";
+import { createVariantClient, logD, logI, logW } from "variant-api";
 import { SPEC_PHASES } from "variant-config";
 import { renderHelp } from "../help.js";
 import { requestChatEmoji } from "../ipc-vscode.js";
@@ -49,7 +49,13 @@ export const chatCommand = (format: OutputFormat, slug?: string) =>
       }
       const client = createVariantClient({ worktree: process.env.VARIANT_WORKTREE !== "0" });
       printWarnings(client.config().warnings);
-      const chatId = given(argv.flags.chatId) ?? given(process.env.CURSOR_CONVERSATION_ID);
+      const fromFlag = given(argv.flags.chatId);
+      const chatId = fromFlag ?? given(process.env.CURSOR_CONVERSATION_ID);
+      if (chatId !== undefined) {
+        logD(`chatId=${chatId} from ${fromFlag === undefined ? "CURSOR_CONVERSATION_ID" : "--chat-id"}`, {
+          step: "chat",
+        });
+      }
       const title = given(argv.flags.title);
       const result = await client.chatPhase(slug, {
         phase: known,

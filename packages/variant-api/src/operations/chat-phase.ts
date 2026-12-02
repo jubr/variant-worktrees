@@ -7,6 +7,7 @@ import {
   specPhaseEmoji,
 } from "variant-config";
 import { locateWorktree } from "../locate.js";
+import { logD } from "../log.js";
 import { variantConfigDir, writeVariantRuntime } from "../runtime-state.js";
 import { resolveSlug } from "../slug.js";
 import type { ChatEmojiOutcome, ChatPhaseOptions, ChatPhaseResult } from "../types.js";
@@ -59,7 +60,11 @@ export const chatPhaseVariant = async (
   const phase = highestPhase(previous?.phase, reported) as SpecPhase;
   const changed = phase !== previous?.phase;
   const chats = previous?.chats?.cursor ?? [];
-  const chatId = options.chatId === undefined || options.chatId === "" ? chats[0]?.id : options.chatId;
+  const given = options.chatId !== undefined && options.chatId !== "";
+  const chatId = given ? options.chatId : chats[0]?.id;
+  if (!given && chatId !== undefined) {
+    logD(`chatId=${chatId} from the last chat of the variant`, { step: "chat", slug });
+  }
   const recorded = chatId === undefined ? undefined : withChatFirst(chats, chatId, reported, options.title);
   const write = (cursor: Chat[] | undefined): void => {
     writeVariantRuntime(config, worktree, {
