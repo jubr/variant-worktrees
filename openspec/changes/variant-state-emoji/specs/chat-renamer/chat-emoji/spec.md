@@ -51,3 +51,27 @@ Each host of the renamer SHALL register a command `setChatEmoji` under its comma
 
 - **WHEN** `onTitleEvent` rejects
 - **THEN** one `error` line is logged and the chat is still handled as before
+
+### Requirement: The host follows the existing-chats window
+
+`registerChatRenamer` SHALL accept a callback `onExistingChats`. Every run of the existing-chats feature (at startup, when `renameExistingDays` changes, and by command) that is not off SHALL, after its renames, list Cursor's session catalog again and call the callback once with the listed chats `{sessionId, title?}` and the window of that run: `notBeforeMs` and `startedAtMs`, the same values the run renames by, the `days` of the setting, and the `trigger`. A run with `renameExistingDays` 0 SHALL NOT call it. A failure of the callback or of the listing SHALL be logged as one `error` line and SHALL NOT change the outcome of the run.
+
+#### Scenario: Startup run
+
+- **WHEN** the renamer starts with `renameExistingDays` 3 and the catalog lists two chats
+- **THEN** `onExistingChats` is called once with both chats, `days` 3, `trigger` `startup` and `notBeforeMs` three days before `startedAtMs`
+
+#### Scenario: Setting changed
+
+- **WHEN** `renameExistingDays` changes from 3 to 7 while the editor runs
+- **THEN** `onExistingChats` is called again with `days` 7 and `trigger` `setting changed`
+
+#### Scenario: Off
+
+- **WHEN** `renameExistingDays` is 0
+- **THEN** `onExistingChats` is not called
+
+#### Scenario: Chats are listed after the renames
+
+- **WHEN** the run renames chat `c1` from `AI 1` to `abc`
+- **THEN** the chat the callback receives for `c1` is titled `abc`

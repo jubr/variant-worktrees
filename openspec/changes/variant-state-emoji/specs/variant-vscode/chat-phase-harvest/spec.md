@@ -49,6 +49,31 @@ For every chat title event of the embedded renamer, once per chat and editor ses
 - **WHEN** `runtime.chats.cursor` lists `c2` then `c1` and the harvest finds chat `c3`
 - **THEN** the list is `c2`, `c1`, `c3`, and the entries of `c2` and `c1` are unchanged
 
+### Requirement: Harvesting the chats of the existing-chats window
+
+Cursor reports a title event only for chats it loads, so the extension SHALL also harvest the chats of `onExistingChats` (`chat-renamer/chat-emoji`), at startup and whenever `variant.renameExistingDays` changes, with the same cutoff: only a chat whose first prompt was sent at or after `notBeforeMs` is harvested. It SHALL decide in the same order as for a title event, with the cutoff after the variant is found and before the prompts are read: a title with an emoji, `variant.phase.titleEmoji` `ignore`, and a title that names no active variant skip the chat; then a chat whose first prompt is unreadable or older than the cutoff SHALL be skipped; then the prompts are read and recorded as for a title event. A chat skipped for age SHALL be examined again by a later window, so a wider setting finds it. A chat that was harvested or has an emoji SHALL NOT be read again in the same session. A failure SHALL be logged and SHALL NOT stop the other chats. A debug line `[phase] window` SHALL give `trigger`, `days`, `notBefore` (ISO time) and `chats` (the number listed).
+
+#### Scenario: Old chat inside the window
+
+- **WHEN** the window is 3 days, chat `c9` is titled `demo`, `demo` is an active variant, its first prompt is 2 days old and its prompts hold `/vw-spec-start` and `/vw-spec-iterate`
+- **THEN** `c9` is recorded at `iterate` and titled `🔨 demo`, and `runtime.chats.cursor` of `demo` lists it
+
+#### Scenario: Chat older than the window
+
+- **WHEN** the first prompt of `c9` is 5 days old and the window is 3 days
+- **THEN** its prompts are not read and nothing changes
+- **AND** when the window is later 7 days, `c9` is harvested
+
+#### Scenario: Window line
+
+- **WHEN** a run lists 180 chats for a window of 3 days at startup
+- **THEN** one debug line reads `[phase] window trigger="startup" days=3 notBefore="<ISO time>" chats=180`
+
+#### Scenario: Already harvested
+
+- **WHEN** a chat was harvested at startup and the setting then changes
+- **THEN** its prompts are not read again
+
 ### Requirement: The harvest is logged under `[phase]`
 
 Every log line of the harvest and of the recording done for `setChatEmoji` SHALL start with the category `[phase]`. After the prompts of a chat are read, a debug line `[phase] harvested` SHALL give `title`, `chatId`, `skillRefs` (the number of prompts that start a spec skill command), `highestSkill` (the command name without its slash, such as `vw-spec-iterate`, of the highest phase) and `phase` (the highest phase), with `none` for a value that does not exist. When a phase is known, a debug line `[phase] chatBackfill` SHALL follow, before the state is written, with `title`, `chatId`, `phase`, `titlePhase` (the phase whose emoji starts the title in the resolved table, or `none`) and `action`. `action` SHALL be `updateTitle` and the line SHALL add `setTitleEmoji` with the emoji to set when `titlePhase` is not the phase and the title may be edited, and `none` otherwise. Skips SHALL be logged at debug, and a recorded chat at info, under the same category.
