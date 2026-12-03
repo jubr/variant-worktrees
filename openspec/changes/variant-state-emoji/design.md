@@ -96,6 +96,10 @@ Alternatives: a scan of every chat of the last days at startup (reads thousands 
 
 The CLI records the chat before it asks the editor for the emoji, but anything else that calls `setChatEmoji` (a script, the socket) only renamed the chat. The handler therefore also records: the emoji gives the phase through the resolved table, the new title gives the variant (the same exact-slug rule as the harvest), and `chatPhase` with `backfill` and no hook writes the chat and the highest phase. For the CLI call it is a no-op beyond what was written, because `backfill` keeps the position and `runtime.phase` is already the highest. All lines of the feature go to the category `[phase]`, with `harvested` and `chatBackfill` at debug as the trace of what was found and decided.
 
+### 12. The harvest also follows the existing-chats window
+
+Cursor reports a title only for the chats it loads, so an older chat of a variant was never harvested. The existing-chats feature already lists the session catalog and has a cutoff (`renameExistingDays`, at startup and when it changes), so the renamer gets a second callback, `onExistingChats`, called after the renames of a run with the re-listed chats (their new titles) and the window. The harvest takes the cutoff from there rather than a setting of its own. The order stays cheap first (emoji, `ignore`, active variant), then the cutoff by the time of the first prompt (one small read, the same as the renamer's), then the prompts. A chat left for age or an unreadable first prompt is not marked as seen, so a wider window finds it; every other outcome is final for the session.
+
 ## Risks / Trade-offs
 
 - [A skill is interrupted before its `-done` call] → the phase stays at the started phase, which is true; the next run raises it.
