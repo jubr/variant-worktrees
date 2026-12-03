@@ -48,3 +48,32 @@ For every chat title event of the embedded renamer, once per chat and editor ses
 
 - **WHEN** `runtime.chats.cursor` lists `c2` then `c1` and the harvest finds chat `c3`
 - **THEN** the list is `c2`, `c1`, `c3`, and the entries of `c2` and `c1` are unchanged
+
+### Requirement: The harvest is logged under `[phase]`
+
+Every log line of the harvest and of the recording done for `setChatEmoji` SHALL start with the category `[phase]`. After the prompts of a chat are read, a debug line `[phase] harvested` SHALL give `title`, `chatId`, `skillRefs` (the number of prompts that start a spec skill command), `highestSkill` (the command name without its slash, such as `vw-spec-iterate`, of the highest phase) and `phase` (the highest phase), with `none` for a value that does not exist. When a phase is known, a debug line `[phase] chatBackfill` SHALL follow, before the state is written, with `title`, `chatId`, `phase`, `titlePhase` (the phase whose emoji starts the title in the resolved table, or `none`) and `action`. `action` SHALL be `updateTitle` and the line SHALL add `setTitleEmoji` with the emoji to set when `titlePhase` is not the phase and the title may be edited, and `none` otherwise. Skips SHALL be logged at debug, and a recorded chat at info, under the same category.
+
+#### Scenario: Harvested line
+
+- **WHEN** the prompts of chat `c1`, titled `demo2`, hold `/vw-spec-start` and `/vw-spec-iterate`
+- **THEN** the debug line is `[phase] harvested title="demo2" chatId="c1" skillRefs=2 highestSkill="vw-spec-iterate" phase="iterate"`
+
+#### Scenario: Nothing found
+
+- **WHEN** the prompts hold no spec skill
+- **THEN** the line reads `skillRefs=0 highestSkill="none" phase="none"` and no `chatBackfill` line follows
+
+#### Scenario: Backfill line with a title update
+
+- **WHEN** the phase is `iterate` and the title `demo2` has no emoji
+- **THEN** the debug line is `[phase] chatBackfill title="demo2" chatId="c1" phase="iterate" titlePhase="none" action="updateTitle" setTitleEmoji="🔨"`
+
+#### Scenario: Backfill line without a change
+
+- **WHEN** the title of the chat already starts with the emoji of the phase, as after a `setChatEmoji` request
+- **THEN** the line has `titlePhase` equal to `phase` and `action="none"`, and no `setTitleEmoji`
+
+#### Scenario: Category
+
+- **WHEN** the harvest skips a chat or fails
+- **THEN** the line starts with `[phase]`

@@ -2,7 +2,7 @@
 
 ### Requirement: Set chat emoji request
 
-The socket SHALL answer the request `setChatEmoji` with `args` `chatId` and `emoji`, both strings, by running the embedded renamer's `setChatEmoji` command with them and answering `{"title":"<resulting title>"}`. Missing or non-string arguments, a renamer that is switched off, and a failure of the command SHALL produce an error response with a non-empty message. `setChatEmoji` is not a lifecycle command: it SHALL NOT start, stop or change a variant.
+The socket SHALL answer the request `setChatEmoji` with `args` `chatId` and `emoji`, both strings, by running the embedded renamer's `setChatEmoji` command with them and answering `{"title":"<resulting title>"}`. Missing or non-string arguments, a renamer that is switched off, and a failure of the command SHALL produce an error response with a non-empty message. After the title is written, the extension SHALL record the chat like the harvest of `variant-vscode/chat-phase-harvest` does: when the emoji is the emoji of a phase in the resolved `variant.phase.emoji` table and the resulting title, without its emoji and trailing digits, is the slug of an active variant, `chatPhase` of that variant SHALL run with that phase and `backfill` and no editor hook, so the chat is upserted into `runtime.chats.cursor` and `runtime.phase` becomes the highest. An emoji that is no phase emoji, or a title that names no active variant, SHALL record nothing. A failure of the recording SHALL be logged and SHALL NOT change the response. `setChatEmoji` is not a lifecycle command: it SHALL NOT start or stop a variant.
 
 #### Scenario: Request marks the chat
 
@@ -18,6 +18,22 @@ The socket SHALL answer the request `setChatEmoji` with `args` `chatId` and `emo
 
 - **WHEN** chat renaming is switched off and the request arrives
 - **THEN** the response has an `error.message` that says chat renaming is off
+
+#### Scenario: Request records the chat
+
+- **WHEN** the request `{"chatId":"c1","emoji":"🔨"}` is answered with the title `🔨 demo2`, `🔨` is the emoji of `iterate` and `demo` is an active variant
+- **THEN** `runtime.chats.cursor` of `demo` holds `c1` at phase `iterate`, and `runtime.phase` is at least `iterate`
+- **AND** no second title edit is made
+
+#### Scenario: Not a phase emoji
+
+- **WHEN** the emoji is `🎉`, which no phase uses
+- **THEN** the chat is titled and nothing is recorded
+
+#### Scenario: Recording fails
+
+- **WHEN** the state file cannot be written
+- **THEN** the response still carries the title and one `[phase]` error line is logged
 
 #### Scenario: Not a lifecycle command
 

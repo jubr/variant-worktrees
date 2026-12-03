@@ -92,6 +92,10 @@ A prompt only shows that a skill started, so the harvest gives the started phase
 
 Alternatives: a scan of every chat of the last days at startup (reads thousands of chats; the title filter does not need it); a SQLite binding inside the extension (the repository already shells out to `sqlite3`); inferring `-done` from the assistant bubbles (a guess).
 
+### 11. `setChatEmoji` records the chat it marks
+
+The CLI records the chat before it asks the editor for the emoji, but anything else that calls `setChatEmoji` (a script, the socket) only renamed the chat. The handler therefore also records: the emoji gives the phase through the resolved table, the new title gives the variant (the same exact-slug rule as the harvest), and `chatPhase` with `backfill` and no hook writes the chat and the highest phase. For the CLI call it is a no-op beyond what was written, because `backfill` keeps the position and `runtime.phase` is already the highest. All lines of the feature go to the category `[phase]`, with `harvested` and `chatBackfill` at debug as the trace of what was found and decided.
+
 ## Risks / Trade-offs
 
 - [A skill is interrupted before its `-done` call] → the phase stays at the started phase, which is true; the next run raises it.
