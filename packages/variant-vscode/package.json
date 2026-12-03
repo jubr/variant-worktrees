@@ -365,7 +365,7 @@
       "activitybar": [
         {
           "id": "variantWorktrees",
-          "title": "Variant Worktrees",
+          "title": "Variant",
           "icon": "media/vw-mini-icon.svg"
         }
       ]

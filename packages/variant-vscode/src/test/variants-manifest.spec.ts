@@ -133,11 +133,11 @@ const onEitherView = (rest: string): string => (rest === "" ? eitherView : `${ei
 const menu = (name: "view/title" | "view/item/context"): MenuEntry[] => manifest.contributes.menus?.[name] ?? [];
 
 describe("activity bar manifest", () => {
-  it("contributes one Variant Worktrees activity-bar container and no panel container", () => {
+  it("contributes one Variant activity-bar container and no panel container", () => {
     expect(manifest.contributes.viewsContainers?.activitybar).toEqual([
       {
         id: "variantWorktrees",
-        title: "Variant Worktrees",
+        title: "Variant",
         icon: "media/vw-mini-icon.svg",
       },
     ]);
