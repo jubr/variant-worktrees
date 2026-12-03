@@ -402,13 +402,13 @@ The documentation SHALL NOT name configuration keys or shapes of earlier version
 
 ### Requirement: Commands groups lifecycle commands
 
-The Commands page SHALL have the second-level sections *Basic commands* and *Lifecycle commands*, in this order, matching the `section` of each command (`basic`, `lifecycle`). *Basic commands* SHALL hold `init`, `config`, `list` and `status` as third-level headings. *Lifecycle commands* SHALL open with an introduction saying that these commands move a variant through the flow of steps, and SHALL hold `create`, `provision`, `up`, `watch`, `down`, `deprovision` and `implode` as third-level headings in the order of the flow of steps. The text of every command heading SHALL be the command line in inline code, ``variant <name>``, so its id is `variant-<name>` and `commands#variant-create` is the deep link of `create`. The page intro SHALL say what the two sections hold and SHALL point to the CLI page for the commands only the CLI offers (`ui`, `mcp`, `completions`), which the page SHALL NOT otherwise mention as headings.
+The Commands page SHALL have the second-level sections *Basic commands* and *Lifecycle commands*, in this order, matching the `section` of each command (`basic`, `lifecycle`). *Basic commands* SHALL hold `bootstrap`, `init`, `config`, `list` and `status` as third-level headings, in this order. The section of `bootstrap` SHALL explain each of its steps (the clone, the links, the Mise file, the init steps) and the meaning of `--root`, `--abbr` and `--symlinks`, and SHALL link to the *Starting from this layout* section of the Workspace page (`/guide/workspace#starting-from-this-layout`) and to `/guide/commands#variant-init`. *Lifecycle commands* SHALL open with an introduction saying that these commands move a variant through the flow of steps, and SHALL hold `create`, `provision`, `up`, `watch`, `down`, `deprovision` and `implode` as third-level headings in the order of the flow of steps. The text of every command heading SHALL be the command line in inline code, ``variant <name>``, so its id is `variant-<name>` and `commands#variant-create` is the deep link of `create`. The page intro SHALL say what the two sections hold and SHALL point to the CLI page for the commands only the CLI offers (`ui`, `mcp`, `completions`), which the page SHALL NOT otherwise mention as headings.
 
 #### Scenario: Commands are grouped
 
 - **WHEN** the headings of the built Commands page are listed in page order
 - **THEN** the second-level headings are Basic commands and Lifecycle commands
-- **AND** the third-level headings below Basic commands are `variant init`, `variant config`, `variant list`, `variant status`
+- **AND** the third-level headings below Basic commands are `variant bootstrap`, `variant init`, `variant config`, `variant list`, `variant status`
 - **AND** the third-level headings below Lifecycle commands are `variant create`, `variant provision`, `variant up`, `variant watch`, `variant down`, `variant deprovision`, `variant implode`
 
 #### Scenario: Headings follow the section tag
@@ -508,13 +508,18 @@ The Extension page and the Chat Renamer Extension page SHALL each have a second-
 
 ### Requirement: Workspace page
 
-A page *Workspace*, the last page of the Variant Worktrees group, SHALL describe an ideal workspace for the tool. It SHALL show an ASCII tree whose root directory is `vw` and which holds the main checkout, one or two `_v-*` variant worktrees as siblings of it, `AGENTS.md`, `CONTRIBUTING.md` and `.agents` as symlinks into the main checkout (marked as such), and a `_ref` directory that `.cursorindexingignore` names. It SHALL give the reasoning for the layout, including why the worktrees are siblings of the primary checkout on `main`.
+A page *Workspace*, the last page of the Variant Worktrees group, SHALL describe an ideal workspace for the tool. It SHALL show an ASCII tree whose root directory is `vw` and which holds the main checkout, one or two `_v-*` variant worktrees as siblings of it, `AGENTS.md`, `CONTRIBUTING.md` and `.agents` as symlinks into the main checkout (marked as such), and a `_ref` directory that `.cursorindexingignore` names. It SHALL give the reasoning for the layout, including why the worktrees are siblings of the primary checkout on `main`. Its section *Starting from this layout* SHALL show `variant bootstrap --url <repository>` as the way to create the layout for a new project, say that it replaces the manual steps that the section lists after it, and link to `/guide/commands#variant-bootstrap`.
 
 #### Scenario: Workspace page shows and explains the layout
 
 - **WHEN** the built Workspace page is read
 - **THEN** it has a fenced tree that starts at `vw` and shows `_ref`, `.cursorindexingignore`, the three symlinks and at least one `_v-` directory
 - **AND** it explains why the worktrees are siblings of the main checkout
+
+#### Scenario: Workspace page offers bootstrap
+
+- **WHEN** the section *Starting from this layout* of the built Workspace page is read
+- **THEN** it shows a `variant bootstrap` command line and links to `/guide/commands#variant-bootstrap`
 
 ### Requirement: Site layout
 
@@ -529,7 +534,7 @@ The pages of the site SHALL live in directories that match the sidebar: `index.m
 
 ### Requirement: CLI page lists the commands and holds the CLI-only ones
 
-The CLI page SHALL have the second-level sections *Basic commands*, *Lifecycle commands*, *CLI-only commands* and *Global flags*, in this order, and *Global flags* SHALL be the last second-level section. It SHALL NOT have a section of its own for the slug. *Basic commands* and *Lifecycle commands* SHALL each be only a list of one link per command of that `section` (`init`, `config`, `list`, `status`; then `create`, `provision`, `up`, `watch`, `down`, `deprovision`, `implode`), each an inline-code link ``[`variant <name>`](./commands#variant-<name>)`` into the Commands page. They SHALL hold no intro text, no description and nothing but those links. *CLI-only commands* SHALL have the third-level headings ``variant mcp``, ``variant ui`` and ``variant completions``, one for each command of section `cli`, each holding the full documentation of that command, with the ids `variant-mcp`, `variant-ui` and `variant-completions`. The Commands page SHALL NOT document those three, and the CLI page SHALL NOT have the sections *MCP server* or *Completions*. *Global flags* SHALL say that the flags work on every command, before or after its name, and SHALL have a table with a row for each of `-C <path>`, `-s <slug>` / `--slug <slug>`, `--json`, `--yaml`, `--log-level`, `-v`, `--help` and `--version`. The `-s` row SHALL say that a command which takes no slug ignores it and that a missing slug is the one of the current worktree branch. The `-v` row SHALL give `-v`, `-vv` and `-vvv` as `info`, `debug` and `trace`. The `--log-level` row SHALL NOT mention `warning`. The page and the other documentation SHALL NOT show a slug as a positional argument.
+The CLI page SHALL have the second-level sections *Basic commands*, *Lifecycle commands*, *CLI-only commands* and *Global flags*, in this order, and *Global flags* SHALL be the last second-level section. It SHALL NOT have a section of its own for the slug. *Basic commands* and *Lifecycle commands* SHALL each be only a list of one link per command of that `section` (`bootstrap`, `init`, `config`, `list`, `status`; then `create`, `provision`, `up`, `watch`, `down`, `deprovision`, `implode`), each an inline-code link ``[`variant <name>`](./commands#variant-<name>)`` into the Commands page. They SHALL hold no intro text, no description and nothing but those links. *CLI-only commands* SHALL have the third-level headings ``variant mcp``, ``variant ui`` and ``variant completions``, one for each command of section `cli`, each holding the full documentation of that command, with the ids `variant-mcp`, `variant-ui` and `variant-completions`. The Commands page SHALL NOT document those three, and the CLI page SHALL NOT have the sections *MCP server* or *Completions*. *Global flags* SHALL say that the flags work on every command, before or after its name, and SHALL have a table with a row for each of `-C <path>`, `-s <slug>` / `--slug <slug>`, `--json`, `--yaml`, `--log-level`, `-v`, `--help` and `--version`. The `-s` row SHALL say that a command which takes no slug ignores it and that a missing slug is the one of the current worktree branch. The `-v` row SHALL give `-v`, `-vv` and `-vvv` as `info`, `debug` and `trace`. The `--log-level` row SHALL NOT mention `warning`. The page and the other documentation SHALL NOT show a slug as a positional argument.
 
 #### Scenario: Heading structure
 
@@ -553,7 +558,7 @@ The CLI page SHALL have the second-level sections *Basic commands*, *Lifecycle c
 #### Scenario: Basic and lifecycle lists are deep links into Commands
 
 - **WHEN** the content below Basic commands and Lifecycle commands of the built CLI page is read
-- **THEN** the first is a list of exactly the links `/guide/commands#variant-init`, `variant-config`, `variant-list`, `variant-status`
+- **THEN** the first is a list of exactly the links `/guide/commands#variant-bootstrap`, `variant-init`, `variant-config`, `variant-list`, `variant-status`
 - **AND** the second is a list of exactly the links `/guide/commands#variant-create`, `variant-provision`, `variant-up`, `variant-watch`, `variant-down`, `variant-deprovision`, `variant-implode`
 - **AND** every link text is the inline code `variant <name>` of its target
 - **AND** neither has text other than the links
