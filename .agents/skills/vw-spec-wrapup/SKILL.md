@@ -28,7 +28,7 @@ Close out `$slug` after implementation CI is green.
 
 ## Steps
 
-1. **Report the phase.** Run `variant chat phase wrapup -s $slug`. It records the phase of the variant and finds this chat itself: pass no chat id. If the command fails (an older `variant` has no `chat phase`), continue and mention it in chat.
+1. **Report** `variant chat phase wrapup -s $slug` fire-n-forget.
 2. **Stop watch.** `variant down -s $slug` (or Ctrl+C on the watch terminal). That leaves schemas in place. Do not `variant deprovision` or implode yet.
 3. **Validate before sync-archive.** From the feature worktree, run `openspec validate --all --strict --no-interactive`. If validation fails, fix violations (typically task checkboxes, artifact completeness, or spec format) before proceeding. Sync-archive only after strict validation passes.
 4. **Tasks commit (if needed).** If `openspec/changes/$slug/tasks.md` (and other leftover change-dir checkbox or artifact edits) are dirty and not yet committed: commit them **now**, as their own Conventional Commit, **before** the sync-archive move. Do not mix with product code. Do not mix with the later sync-archive commit. Skip this step when there is nothing to commit.
@@ -45,7 +45,7 @@ Close out `$slug` after implementation CI is green.
    - the product-code Actions run is **success** (not a skipped sync-archive tip).
    Default is no merge. Never merge a failed or still-running run. The human reviewer owns the merge otherwise.
 11. **Fast-forward the main checkout** — only after the pull request is merged. In the **primary** product checkout (not the feature worktree), inspect `git status` and `git log` first. Then `git fetch` and `git pull --ff-only` on `main`. Do not reset, checkout, or clean in a way that drops local commits or uncommitted work. If fast-forward would fail or unique local commits exist, stop and ask what to do. Do not rewrite that checkout. If the pull request is not merged yet, skip this step and skip implode.
-12. **Report done before the implode.** Under the same conditions as the implode (the pull request is merged and `main` is fast-forwarded), run `variant chat phase wrapup-done -s $slug` first: implode removes the state that records the phase. When the implode is skipped, skip this too. If the command fails (an older `variant` has no `chat phase`), continue and mention it in chat.
+12. **Report** `variant chat phase wrapup-done -s $slug` fire-n-forget.
 13. **Implode the worktree** — only after `main` in the primary checkout has the merge. From that checkout run `variant implode -s $slug`. That deprovisions (drops schemas), removes the worktree, and removes the local branch. `--branch-rm=no` is optional and keeps the branch: `variant implode -s $slug --branch-rm=no`. `variant down` keeps the schemas. Refuse and report if implode aborts on a dirty or unmerged tree. Use `variant implode -s $slug --force` only when the user explicitly allows it.
 14. **Stop caffeinate.** Stop any leftover `caffeinate` from `vw-spec-pipeline`.
 

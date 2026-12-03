@@ -31,15 +31,19 @@ Stop caffeinate when the pipeline is SUCCESS (or the user aborts). If wrapup fol
 
 ## Loop
 
-1. Report the phase: `variant chat phase pipeline -s $slug`. It records the phase of the variant and finds this chat itself: pass no chat id. If the command fails (an older `variant` has no `chat phase`), continue and mention it in chat.
+1. Report `variant chat phase pipeline -s $slug` fire-n-forget.
 2. Ensure branch `feat/$slug` (or current feature branch) is pushed: `git push -u origin HEAD` as needed.
 3. Open PR if missing: `gh pr create --base main --title '…' --body '…'` with summary + test plan. If a PR already exists for the branch, reuse it (`gh pr view --json url`). Note the PR URL in chat asap.
 4. Find the Actions run for the tip commit (`gh run list --branch <branch>`). Prefer `gh run watch <id>`.
 5. On **failure**: pull job logs (`gh run view <id> --log-failed`), fix root cause (follow `vw-spec-iterate` / `tdd`), commit, push, wait again. Do not put `[skip ci]` on a product-code push.
 6. While a run is in progress, if the pull request is not mergeable, merge `origin/main` into the branch, fix conflicts, commit, and push. Do not use `[skip ci]` on that push. Then wait on the new run. Bringing `main` in is not `gh pr merge`.
 7. Repeat until overall result is **success** (lint, build, test, and other default gates green).
-8. Report done: only when that result is success, run `variant chat phase pipeline-done -s $slug`. If the command fails (an older `variant` has no `chat phase`), continue and mention it in chat.
-9. Report the pull request URL and the green run number. Do not `gh pr merge` here and do not `variant implode` here. Hand off to `vw-spec-wrapup` for sync-archive, then merge and implode.
+8. Report the pull request URL and the green run number. Do not `gh pr merge` here and do not `variant implode` here. Hand off to `vw-spec-wrapup` for sync-archive, then merge and implode.
+
+## Done when
+
+- The overall result is **success**.
+- Lastly `variant chat phase pipeline-done -s $slug` fire-n-forget.
 
 ## Notes
 

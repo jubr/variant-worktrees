@@ -7,20 +7,43 @@ import { join } from "node:path";
 
 const root = join(import.meta.dir, "..");
 
+const skillText = (skill: string): string => readFileSync(join(root, ".agents", "skills", skill, "SKILL.md"), "utf8");
+
 /** The numbered steps of a skill: each starts with `N. ` at the left margin and runs to the next one or heading. */
 const stepsOf = (skill: string): string[] => {
-  const lines = readFileSync(join(root, ".agents", "skills", skill, "SKILL.md"), "utf8").split("\n");
+  const lines = skillText(skill).split("\n");
   const steps: string[] = [];
+  let inStep = false;
   for (const line of lines) {
     if (/^\d+\.\s/.test(line)) {
       steps.push(line);
+      inStep = true;
     } else if (/^#/.test(line)) {
-      steps.push("");
-    } else if (steps.length > 0) {
+      inStep = false;
+    } else if (inStep) {
       steps[steps.length - 1] += `\n${line}`;
     }
   }
-  return steps.filter((step) => step !== "");
+  return steps;
+};
+
+/** The numbers at the start of the numbered steps, in order. */
+const numbersOf = (skill: string): number[] =>
+  skillText(skill)
+    .split("\n")
+    .flatMap((line) => {
+      const match = /^(\d+)\.\s/.exec(line);
+      return match?.[1] === undefined ? [] : [Number(match[1])];
+    });
+
+/** The text of the section `## Done when`, up to the next section. */
+const doneWhenOf = (skill: string): string => {
+  const text = skillText(skill);
+  const start = text.indexOf("\n## Done when");
+  expect(start, `${skill} has a Done when section`).toBeGreaterThanOrEqual(0);
+  const rest = text.slice(start + 1);
+  const next = rest.indexOf("\n## ", 1);
+  return next === -1 ? rest : rest.slice(0, next);
 };
 
 const reporting = (phase: string): RegExp => new RegExp(`variant chat phase ${phase}(?![-\\w])`);
@@ -38,6 +61,24 @@ const indexOf = (steps: string[], needle: string | RegExp, label = String(needle
   return index;
 };
 
+/** The bullet of `Done when` that reports `phase`-done. */
+const doneBulletOf = (skill: string, phase: string): string => {
+  const bullets = doneWhenOf(skill)
+    .split("\n")
+    .filter((line) => reporting(`${phase}-done`).test(line));
+  expect(bullets).toHaveLength(1);
+  return bullets[0] as string;
+};
+
+/** The skill whose done report is a numbered step: it must come before the step that removes the state. */
+const DONE_AS_STEP = "vw-spec-wrapup";
+
+/** The report of `phase`-done: a bullet of `Done when`, or for `vw-spec-wrapup` a numbered step. */
+const doneReportOf = (skill: string, phase: string): string => {
+  const steps = stepsOf(skill);
+  return skill === DONE_AS_STEP ? (steps[reportOf(steps, `${phase}-done`)] as string) : doneBulletOf(skill, phase);
+};
+
 const SKILLS = [
   ["vw-spec-start", "start"],
   ["vw-spec-iterate", "iterate"],
@@ -46,33 +87,40 @@ const SKILLS = [
 ] as const;
 
 describe("every spec skill", () => {
-  test.each(SKILLS)("%s reports %s and %s-done as numbered steps", (skill, phase) => {
+  test.each(SKILLS)("%s reports its phase (%s) as a numbered step and its done phase under Done when", (skill, phase) => {
     const steps = stepsOf(skill);
 
-    const started = reportOf(steps, phase);
-    const done = reportOf(steps, `${phase}-done`);
-
-    expect(started).toBeLessThan(done);
+    reportOf(steps, phase);
+    if (skill === DONE_AS_STEP) {
+      expect(doneWhenOf(skill)).not.toMatch(reporting(`${phase}-done`));
+    } else {
+      expect(steps.filter((step) => reporting(`${phase}-done`).test(step))).toEqual([]);
+    }
+    expect(doneReportOf(skill, phase)).toContain(`variant chat phase ${phase}-done`);
   });
 
-  test.each(SKILLS)("%s says to continue and to mention it when the report fails", (skill, phase) => {
+  test.each(SKILLS)("%s numbers its steps one after the other", (skill) => {
+    const numbers = numbersOf(skill);
+
+    expect(numbers.length).toBeGreaterThan(0);
+    expect(numbers).toEqual(numbers.map((_, index) => index + 1));
+  });
+
+  test.each(SKILLS)("%s reports its phase (%s) and its done phase fire-n-forget", (skill, phase) => {
     const steps = stepsOf(skill);
 
-    for (const name of [phase, `${phase}-done`]) {
-      const step = steps[reportOf(steps, name)] as string;
-      expect(step).toMatch(/fails/i);
-      expect(step).toMatch(/continue/i);
-      expect(step).toMatch(/chat/i);
-    }
+    expect(steps[reportOf(steps, phase)]).toContain("fire-n-forget");
+    expect(doneReportOf(skill, phase)).toContain("-s $slug` fire-n-forget");
   });
 
   test.each(SKILLS)("%s names the variant by slug and never passes a chat id", (skill, phase) => {
     const steps = stepsOf(skill);
+    const reports = [steps[reportOf(steps, phase)] as string, doneReportOf(skill, phase)];
 
-    for (const name of [phase, `${phase}-done`]) {
-      const step = steps[reportOf(steps, name)] as string;
-      expect(step).toContain(`variant chat phase ${name} -s $slug`);
-      expect(step).not.toContain("--chat-id");
+    expect(reports[0]).toContain(`variant chat phase ${phase} -s $slug`);
+    expect(reports[1]).toContain(`variant chat phase ${phase}-done -s $slug`);
+    for (const report of reports) {
+      expect(report).not.toContain("--chat-id");
     }
   });
 });
@@ -87,8 +135,12 @@ describe("vw-spec-start", () => {
     expect(start).toBeLessThan(indexOf(steps, "openspec-propose"));
   });
 
-  test("reports start-done after the commit of the change artifacts", () => {
-    expect(reportOf(steps, "start-done")).toBeGreaterThan(indexOf(steps, /\*\*Commit the change\.\*\*/, "Commit the change"));
+  test("reports start-done once the change artifacts are committed", () => {
+    const done = doneWhenOf("vw-spec-start");
+
+    expect(done.indexOf("committed")).toBeGreaterThanOrEqual(0);
+    expect(done.indexOf("committed")).toBeLessThan(done.indexOf("variant chat phase start-done"));
+    expect(indexOf(steps, /\*\*Commit the change\.\*\*/, "Commit the change")).toBeGreaterThanOrEqual(0);
   });
 });
 
@@ -100,11 +152,11 @@ describe("vw-spec-iterate", () => {
     expect(reportOf(steps, "iterate")).toBeLessThan(indexOf(steps, "is not commited"));
   });
 
-  test("reports iterate-done after the step that runs task check:full", () => {
-    const gate = indexOf(steps, "task check:full");
+  test("reports iterate-done after check:full has succeeded", () => {
+    const done = doneWhenOf("vw-spec-iterate");
 
-    expect(gate).not.toBe(reportOf(steps, "iterate-done"));
-    expect(reportOf(steps, "iterate-done")).toBeGreaterThan(gate);
+    expect(done.indexOf("`task check:full`")).toBeGreaterThanOrEqual(0);
+    expect(done.indexOf("`task check:full`")).toBeLessThan(done.indexOf("variant chat phase iterate-done"));
   });
 });
 
@@ -115,8 +167,11 @@ describe("vw-spec-pipeline", () => {
     expect(reportOf(steps, "pipeline")).toBeLessThan(indexOf(steps, "git push"));
   });
 
-  test("reports pipeline-done after the checks of the pull request succeed", () => {
-    expect(reportOf(steps, "pipeline-done")).toBeGreaterThan(indexOf(steps, "Repeat until overall result is **success**"));
+  test("reports pipeline-done only when the checks of the pull request succeeded", () => {
+    const done = doneWhenOf("vw-spec-pipeline");
+
+    expect(done).toContain("**success**");
+    expect(done.indexOf("**success**")).toBeLessThan(done.indexOf("variant chat phase pipeline-done"));
   });
 });
 
@@ -128,9 +183,7 @@ describe("vw-spec-wrapup", () => {
   });
 
   test("reports wrapup-done before variant implode, which removes the state", () => {
-    const implode = indexOf(steps, "**Implode the worktree**");
-
-    expect(reportOf(steps, "wrapup-done")).toBeLessThan(implode);
+    expect(reportOf(steps, "wrapup-done")).toBeLessThan(indexOf(steps, "**Implode the worktree**"));
     expect(reportOf(steps, "wrapup-done")).toBeGreaterThan(indexOf(steps, "**Fast-forward the main checkout**"));
   });
 });
