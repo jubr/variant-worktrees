@@ -1240,6 +1240,104 @@ describe("trigger", () => {
       expect(listCalls).toBe(1);
     });
 
+    describe("the existing-chats callback", () => {
+      type Window = { notBeforeMs: number; startedAtMs: number; days: number; trigger: string };
+      let calls: Array<{ chats: Array<{ sessionId: string; title?: string }>; window: Window }>;
+
+      const startWith = async (onExistingChats: (chats: never, window: never) => Promise<void> | void) => {
+        const ctx = context("variant.variant-vscode");
+        await registerChatRenamer(ctx, {
+          ...names,
+          log,
+          now: () => STARTED,
+          readFirstPrompt: async (sessionId) => prompts[sessionId],
+          existingChatsDelayMs: 0,
+          onExistingChats: onExistingChats as never,
+        }).ready;
+        await settle();
+      };
+      const record = (chats: never, window: never) => {
+        calls.push({ chats, window } as never);
+      };
+
+      beforeEach(() => {
+        calls = [];
+      });
+
+      it("gets the listed chats and the window at startup", async () => {
+        configure({ renameExistingDays: 3 });
+        catalog = [
+          { sessionId: "a", title: "one" },
+          { sessionId: "b", title: "two" },
+        ];
+
+        await startWith(record);
+
+        expect(calls).toEqual([
+          {
+            chats: [
+              { sessionId: "a", title: "one" },
+              { sessionId: "b", title: "two" },
+            ],
+            window: { notBeforeMs: STARTED - 3 * DAY, startedAtMs: STARTED, days: 3, trigger: "startup" },
+          },
+        ]);
+      });
+
+      it("gets the chats titled as the run left them", async () => {
+        configure({ renameExistingDays: 30 });
+        catalog = [{ sessionId: "c1", title: "AI 1" }];
+        prompts = { c1: aged("/vw-spec-start abc", DAY) };
+        vscodeMock.cursor.projectAgentHostSessionTitle = async (sessionId, title) => {
+          renamed.push({ sessionId, title });
+          catalog = catalog.map((chat) => (chat.sessionId === sessionId ? { ...chat, title } : chat));
+        };
+
+        await startWith(record);
+
+        expect(renamed).toEqual([{ sessionId: "c1", title: "abc" }]);
+        expect(calls[0]?.chats).toEqual([{ sessionId: "c1", title: "abc" }]);
+      });
+
+      it("is called again with the new window when the setting changes", async () => {
+        configure({ renameExistingDays: 3 });
+        await startWith(record);
+
+        configure({ renameExistingDays: 7 });
+        for (const listener of configListeners) {
+          listener({ affectsConfiguration: (section) => section === names.configSection });
+        }
+        await settle();
+
+        expect(calls.map((call) => [call.window.days, call.window.trigger])).toEqual([
+          [3, "startup"],
+          [7, "setting changed"],
+        ]);
+        expect(calls[1]?.window.notBeforeMs).toBe(STARTED - 7 * DAY);
+      });
+
+      it("is not called when the setting is 0", async () => {
+        configure({ renameExistingDays: 0 });
+
+        await startWith(record);
+
+        expect(calls).toEqual([]);
+      });
+
+      it("logs a failing callback once and keeps the outcome of the run", async () => {
+        configure({ renameExistingDays: 30 });
+        catalog = [{ sessionId: "c1", title: "AI 1" }];
+        prompts = { c1: aged("/vw-spec-start abc", DAY) };
+
+        await startWith(() => {
+          throw new Error("harvest broke");
+        });
+
+        expect(renamed).toEqual([{ sessionId: "c1", title: "abc" }]);
+        expect(captured.entries.filter((entry) => entry.level === "error")).toHaveLength(1);
+      });
+    });
+
     it("reconfigures without a reload when the setting changes", async () => {
       configure({ renameExistingDays: 0 });
       oldChats();

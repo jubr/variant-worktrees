@@ -8,7 +8,7 @@ import {
 import type * as vscode from "vscode";
 
 import { registerRenameChatCommands } from "./commands";
-import { createExistingChatsRunner } from "./existing-chats";
+import { createExistingChatsRunner, type OnExistingChats } from "./existing-chats";
 import { createExtensionLog } from "./log";
 import type { HostSettings } from "./settings";
 import { startChatRenameTrigger, type TriggerHost } from "./trigger";
@@ -42,6 +42,11 @@ export type RegisterChatRenamerOptions = ChatRenamerNamesInput & {
    */
   onTitleEvent?: TriggerHost["onTitleEvent"];
   /**
+   * Called after every existing-chats run that is not off (startup, a change of `renameExistingDays`, the command)
+   * with the chats Cursor lists then and the window the run obeyed. A failure is logged only.
+   */
+  onExistingChats?: OnExistingChats;
+  /**
    * Option values from the host, such as the `chatRenamer` section of `variants.yaml`. An editor setting the user set
    * explicitly wins over them; they win over the defaults.
    */
@@ -73,6 +78,7 @@ export const registerChatRenamer = (
     parentPid,
     caffeinateAvailable,
     onTitleEvent,
+    onExistingChats,
     ...nameInput
   }: RegisterChatRenamerOptions = {},
 ): { names: ChatRenamerNames; ready: Promise<void> } => {
@@ -88,6 +94,7 @@ export const registerChatRenamer = (
     startedAtMs: (now ?? Date.now)(),
     readFirstPrompt,
     fileConfig,
+    onExistingChats,
   });
   context.subscriptions.push(...registerRenameChatCommands(context, logger, options, names, existing, readFirstPrompt));
   const ready = startChatRenameTrigger(context, logger, options, names, {
