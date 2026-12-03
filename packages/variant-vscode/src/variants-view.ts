@@ -468,9 +468,20 @@ export const registerVariantsView = (context: vscode.ExtensionContext, deps: Vie
     ),
     register("variant.stopUiServer", () => attempt("stop ui server", () => actions.stopUiServer())),
     register("variant.openPanel", () => attempt("open panel", () => panel.open())),
+    register("variant.openVariantsPanel", () => attempt("open panel", () => panel.open())),
     register("variant.openInBrowser", () =>
       attempt("open in browser", () =>
         openInBrowser({ records: store.records, readToken: deps.readToken ?? (() => readServerToken(deps.root)) }),
+      ),
+    ),
+    register("variant.openVariantsExternal", () =>
+      attempt("open in browser", () =>
+        openInBrowser({ records: store.records, readToken: deps.readToken ?? (() => readServerToken(deps.root)) }),
+      ),
+    ),
+    register("variant.openSettings", () =>
+      attempt("open settings", () =>
+        vscode.commands.executeCommand("workbench.action.openSettings", "@ext:jubr.variant-worktrees"),
       ),
     ),
     ...Object.entries(SORT_COMMANDS).map(([id, value]) =>
