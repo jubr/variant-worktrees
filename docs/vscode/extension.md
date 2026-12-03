@@ -29,7 +29,9 @@ When `variants.yaml` uses names of an earlier version, the extension rewrites it
 ## Variants view
 
 A **Variant Worktrees** section in the Explorer lists every variant of the first workspace folder.
-The same rows are an activity-bar tree titled **Variant Worktrees**. The activity-bar container is titled **Variant**, so the command palette shows **Variant: Focus on Variant Worktrees View**. The section starts collapsed.
+The same rows are an activity-bar tree titled **Variant Worktrees**.
+The activity-bar container is titled **Variant**, so the command palette shows **Variant: Focus on Variant Worktrees View**.
+The section starts collapsed.
 When the workspace already uses variants or looks ready for them, and `variant.autoExpand` is not `false`, it expands and the editor keeps focus.
 A focused file inside the main checkout or a variant worktree highlights its row, without taking editor focus.
 The view follows changes made by the CLI, an agent over MCP or another window within seconds.
@@ -57,8 +59,14 @@ When the window run finishes, a debug line `[harvest] done` gives the counts (`e
 The variants are listed once for that run.
 `variant list` is not logged, from the CLI, from MCP, or from the extension.
 
-The title bar has one launch control, **Open in external browser**, immediately right of Sort. A click opens the UI server in the external browser. While Option (Alt) is held, the second tooltip line is **Open Variants panel** and the click opens the Variants panel. The gear at the right, **Variant Worktrees settings**, opens Settings filtered to this extension. When no UI server is running, opening the page starts one in the editor.
-**Variant: Open Variants Panel** and **Variant: Open Variants in Browser** stay in the command palette and on the row context menu. The panel shows the same list, in the same order, in an editor panel. The browser command opens the same page, and starts the server in the editor when none is running.
+The title bar has one launch control, **Open in external browser**, immediately right of Sort.
+A click opens the UI server in the external browser.
+While Option (Alt) is held, the second tooltip line is **Open Variants panel** and the click opens the Variants panel.
+The gear at the right, **Variant Worktrees settings**, opens Settings filtered to this extension.
+When no UI server is running, opening the page starts one in the editor.
+**Variant: Open Variants Panel** and **Variant: Open Variants in Browser** stay in the command palette and on the row context menu.
+The panel shows the same list, in the same order, in an editor panel.
+The browser command opens the same page, and starts the server in the editor when none is running.
 
 ### Rows
 
