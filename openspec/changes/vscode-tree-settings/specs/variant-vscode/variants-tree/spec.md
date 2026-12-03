@@ -2,7 +2,7 @@
 
 ### Requirement: Title launch
 
-The Explorer **Variant Worktrees** section and the activity-bar **Variant Worktrees** tree SHALL each show one title launch control, immediately to the right of Sort, and SHALL NOT show separate title buttons for the panel and for the external browser. The control's icon SHALL be the external-link icon and its title SHALL be `Open in external browser`. The control SHALL have an alternate titled `Open Variants panel`. With Alt not held, the tooltip SHALL be two lines. The first line SHALL be `Open in external browser`. The second line SHALL be the host's Alt modifier label in brackets, then a space, then `Open Variants panel`. On macOS that second line SHALL be `[⌥] Open Variants panel`. Activating the control without Alt SHALL open the URL of the running UI server of the project, with its token, in the external browser, and SHALL NOT open the Variants panel and SHALL NOT open an editor tab. It SHALL NOT start a server. When no UI server runs, activating the control without Alt SHALL open no browser and SHALL show a message that names `variant ui --detach` and offers a button that copies that command. While Alt is held, the tooltip SHALL be `Open Variants panel`, the icon SHALL be the panel icon, and activating the control SHALL open the Variants panel and SHALL NOT open the external browser. That panel opening SHALL NOT depend on a UI server.
+The Explorer **Variant Worktrees** section and the activity-bar **Variant Worktrees** tree SHALL each show one title launch control, immediately to the right of Sort, and SHALL NOT show separate title buttons for the panel and for the external browser. The control's icon SHALL be the external-link icon and its title SHALL be `Open in external browser`. The control SHALL have an alternate titled `Open Variants panel`. With Alt not held, the tooltip SHALL be two lines. The first line SHALL be `Open in external browser`. The second line SHALL be the host's Alt modifier label in brackets, then a space, then `Open Variants panel`. On macOS that second line SHALL be `[⌥] Open Variants panel`. Activating the control without Alt SHALL open the URL of the UI server of the project, with its token, in the external browser, and SHALL NOT open the Variants panel and SHALL NOT open an editor tab. When no UI server runs, activating the control without Alt SHALL start that server in the extension host, without running the `variant` command, and SHALL then open the new server's URL with its token. Stopping a server this extension started SHALL close it and SHALL NOT signal the extension host. `variant ui --stop`, while the extension hosts the server, SHALL NOT signal the extension host. While Alt is held, the tooltip SHALL be `Open Variants panel`, the icon SHALL be the panel icon, and activating the control SHALL open the Variants panel and SHALL NOT open the external browser. That panel opening SHALL NOT depend on a UI server.
 
 #### Scenario: One launch control
 
@@ -28,7 +28,17 @@ The Explorer **Variant Worktrees** section and the activity-bar **Variant Worktr
 #### Scenario: No server
 
 - **WHEN** no UI server runs and a person activates the launch control without Alt
-- **THEN** no browser opens and a message names `variant ui --detach` with a button that copies that command
+- **THEN** the extension starts the UI server in the extension host without running the `variant` command, and the external browser opens the new server's URL with its token
+
+#### Scenario: Stop does not signal the extension host
+
+- **WHEN** this extension started the UI server and a person stops that server from the tree
+- **THEN** the server closes and the extension host process is not signaled
+
+#### Scenario: CLI stop leaves the extension host alone
+
+- **WHEN** this extension hosts the UI server and `variant ui --stop` runs
+- **THEN** the extension host process is not signaled
 
 ### Requirement: Settings gear
 
@@ -329,3 +339,56 @@ The view title SHALL show a Sort menu immediately to the left of Open in externa
 
 - **WHEN** the Sort menu is opened and `variant.sort` is `name-asc`
 - **THEN** `Name (A→Z)` has a check before it and the other five labels do not
+
+### Requirement: Variants tree on the activity bar
+
+The extension SHALL contribute a view container titled `Variant` to the activity bar. Its icon SHALL be `vw-mini-icon.svg`, and the packaged extension SHALL contain that file. That container SHALL hold one tree view, titled `Variant Worktrees`. The host SHALL categorize that view's focus command with the container title, so the command palette shows `Variant: Focus on Variant Worktrees View` and SHALL NOT show `Variant Worktrees: Focus on Variant Worktrees View`. The view SHALL be available whenever a workspace folder is open, including while the Explorer section shows the onboarding dialog, and SHALL NOT be shown when no workspace folder is open. It SHALL list the same rows, in the same order, with the same icons, descriptions, and tooltips as the Explorer **Variant Worktrees** tree. It SHALL show the same welcome content, the same title actions, and the same item actions. A change to the list or to a row SHALL appear in both views. An action started from either view SHALL run once and update both. Pressing `Onboard` in the activity-bar view SHALL open the initialization dialog in the Explorer section and SHALL NOT replace the activity-bar view with that dialog. Startup SHALL NOT focus this activity-bar container, including when it expands the Explorer section. The extension SHALL NOT contribute a Variant Worktrees container to the panel area that holds the terminal. The webview opened by **Variant: Open Variants Panel** SHALL remain a separate surface.
+
+#### Scenario: Activity bar container beside the Explorer
+
+- **WHEN** a workspace folder is open
+- **THEN** the activity bar has a view container titled `Variant` whose icon is `vw-mini-icon.svg` and whose tree is titled `Variant Worktrees`
+- **AND** the Explorer still has its Variant Worktrees section
+
+#### Scenario: Focus command prefix
+
+- **WHEN** the command palette lists the activity-bar view's focus command
+- **THEN** the command is `Variant: Focus on Variant Worktrees View`
+
+#### Scenario: Same rows
+
+- **WHEN** the project lists `main` and `demo`
+- **THEN** the activity-bar view lists `main` then `demo`, the same order as the Explorer section
+
+#### Scenario: Action from the activity bar view
+
+- **WHEN** a person presses play on `demo` in the activity-bar view while `demo` is `down`
+- **THEN** one detached watch of `demo` starts
+- **AND** both the activity-bar view and the Explorer section show `demo` as `watching`
+
+#### Scenario: Same welcome
+
+- **WHEN** no `variants.yaml` or `variants.yml` is found for the workspace folder
+- **THEN** the activity-bar view shows the same introduction and `Onboard` button as the Explorer section, and no variant rows
+
+#### Scenario: Onboard from the activity bar view
+
+- **WHEN** a person presses `Onboard` in the activity-bar view
+- **THEN** the initialization dialog shows in the Explorer section
+- **AND** the activity-bar view does not show that dialog
+
+#### Scenario: Onboarding leaves the activity bar view
+
+- **WHEN** the Explorer section is showing the onboarding dialog
+- **THEN** the activity-bar view still shows the variants tree or its introduction
+
+#### Scenario: Startup does not select the activity bar container
+
+- **WHEN** startup expands the Explorer section because adoption is `active` and `variant.autoExpand` is not `false`
+- **THEN** the editor keeps focus
+- **AND** the activity-bar container is not focused
+
+#### Scenario: No folder
+
+- **WHEN** no workspace folder is open
+- **THEN** the activity-bar view is not shown
