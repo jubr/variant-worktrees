@@ -34,6 +34,10 @@ export type SpecPhaseEmojiTable = Readonly<Record<SpecPhase, string>>;
 export const specPhaseEmoji = (phase: SpecPhase, table: SpecPhaseEmojiTable = SPEC_PHASE_EMOJI): string => table[phase];
 
 /** The default table with the phases of `overrides` replaced: always all eight phases. */
+/** The phase whose emoji in `table` is `emoji`, or none when no phase uses it. */
+export const specPhaseOfEmoji = (emoji: string, table: SpecPhaseEmojiTable = SPEC_PHASE_EMOJI): SpecPhase | undefined =>
+  SPEC_PHASES.find((phase) => table[phase] === emoji);
+
 export const resolveSpecPhaseEmoji = (
   overrides: Readonly<Partial<Record<SpecPhase, string>>> | undefined,
 ): SpecPhaseEmojiTable => ({ ...SPEC_PHASE_EMOJI, ...overrides });

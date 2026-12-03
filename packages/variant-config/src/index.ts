@@ -689,6 +689,7 @@ export {
   type SpecPhase,
   type SpecPhaseEmojiTable,
   specPhaseEmoji,
+  specPhaseOfEmoji,
   specPhaseRank,
 } from "./spec-phase.js";
 export { formatLocalStamp, parseLocalStamp } from "./stamp.js";

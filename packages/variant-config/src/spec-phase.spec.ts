@@ -6,6 +6,7 @@ import {
   SPEC_PHASE_EMOJI,
   SPEC_PHASES,
   specPhaseEmoji,
+  specPhaseOfEmoji,
   specPhaseRank,
 } from "./spec-phase.js";
 
@@ -74,5 +75,24 @@ describe("spec phases", () => {
     expect(highestPhase(undefined, "start")).toBe("start");
     expect(highestPhase("start", undefined)).toBe("start");
     expect(highestPhase(undefined, undefined)).toBeUndefined();
+  });
+});
+
+describe("specPhaseOfEmoji", () => {
+  it("finds the phase an emoji belongs to in the default table", () => {
+    expect(specPhaseOfEmoji(SPEC_PHASE_EMOJI.iterate)).toBe("iterate");
+    expect(specPhaseOfEmoji(SPEC_PHASE_EMOJI["wrapup-done"])).toBe("wrapup-done");
+  });
+
+  it("reads the table it is given", () => {
+    const table = resolveSpecPhaseEmoji({ iterate: "🛠️" });
+
+    expect(specPhaseOfEmoji("🛠️", table)).toBe("iterate");
+    expect(specPhaseOfEmoji(SPEC_PHASE_EMOJI.iterate, table)).toBeUndefined();
+  });
+
+  it("is undefined for an emoji no phase uses", () => {
+    expect(specPhaseOfEmoji("🎉")).toBeUndefined();
+    expect(specPhaseOfEmoji("")).toBeUndefined();
   });
 });
