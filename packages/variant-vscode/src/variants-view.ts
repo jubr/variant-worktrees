@@ -209,8 +209,13 @@ export const registerVariantsView = (context: vscode.ExtensionContext, deps: Vie
     void vscode.window.showWarningMessage(message);
   });
   const log = deps.log;
+  const extensionPath = context.extensionUri?.fsPath;
   const uiHost =
-    deps.uiHost ?? extensionUiHost({ cwd: deps.root, staticDir: extensionStaticDir(context.extensionUri.fsPath) });
+    deps.uiHost ??
+    extensionUiHost({
+      cwd: deps.root,
+      staticDir: extensionPath === undefined ? "" : extensionStaticDir(extensionPath),
+    });
   const actions = createActions({
     loadClient,
     records: store.records,
