@@ -25,11 +25,15 @@ const custom = createVariantClient({ miseBinPath: "/opt/tools/mise" });
 
 ## Bootstrap
 
+`bootstrap` is [`variant bootstrap`](/guide/commands#variant-bootstrap): it takes the options of `init` and returns what each step did, with the `init` result inside it.
 `init` is [`variant init`](/guide/commands#variant-init).
 
 ```ts
 const result = await client.init({ prefix: "wt-", mise: false });
 console.log(result.file, result.gitignore.status, result.detected?.type);
+
+const layout = await client.bootstrap({ url: "https://github.com/acme/shop-api.git", miseTrust: "yes" });
+console.log(layout.main, layout.symlinks.map((link) => `${link.name} ${link.status}`));
 ```
 
 ## Lifecycle

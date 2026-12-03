@@ -1,7 +1,9 @@
 import { describe, expect, it } from "bun:test";
+import type { BootstrapProgress, InitResult } from "variant-api";
 import { parse as parseYaml } from "yaml";
 import { formatDuration } from "./duration.js";
 import { renderOutput, stdoutColor } from "./output.js";
+import { renderBootstrapProgress } from "./text.js";
 
 const text = (command: string, result: unknown): string =>
   renderOutput(command, result, { format: "text", variantRoot: "/work" });
@@ -88,6 +90,127 @@ describe("text output of each command", () => {
       );
 
       expect(out).toMatch(/bun:\s+bun 1\.4\.2 on PATH is the version Mise pins/);
+    });
+  });
+
+  describe("bootstrap progress", () => {
+    const dir = "/work";
+    const lines = (event: BootstrapProgress): string[] => renderBootstrapProgress(event, dir);
+    const initResult = {
+      directory: "/work/sa/shop-api",
+      prefix: "_v-",
+      file: "/work/sa/shop-api/variants.yaml",
+      gitignore: {
+        status: "created",
+        changed: true,
+        file: "/work/sa/shop-api/.gitignore",
+        message: "created .gitignore",
+      },
+      mise: { status: "skipped", changed: false, file: null, message: "skipped" },
+      bun: { status: "unchecked", message: "no bun to compare", hint: [] },
+      detected: null,
+    } as unknown as InitResult;
+
+    it("starts with the full root, then the abbreviation, the git source and the checkout relative to the directory", () => {
+      expect(
+        lines({
+          step: "start",
+          directory: dir,
+          root: "/work/bs",
+          abbr: "bs",
+          url: "https://example.test/o/bun.git",
+          main: "/work/bs/bun-slim",
+          branch: "master",
+        }),
+      ).toEqual([
+        "Bootstrap /work/bs",
+        "abbr:          bs",
+        "git source:    https://example.test/o/bun.git",
+        "git checkout:  bs/bun-slim at master",
+      ]);
+    });
+
+    it("names the default branch when it is not known", () => {
+      expect(
+        lines({ step: "start", directory: dir, root: "/work/r", abbr: "sa", url: "u", main: "/work/r/m" }).at(-1),
+      ).toBe("git checkout:  r/m at the default branch");
+    });
+
+    it("keeps a path outside the directory as it is", () => {
+      expect(
+        lines({
+          step: "start",
+          directory: dir,
+          root: "/elsewhere/r",
+          abbr: "sa",
+          url: "u",
+          main: "/elsewhere/r/m",
+          branch: "x",
+        }).at(-1),
+      ).toBe("git checkout:  /elsewhere/r/m at x");
+    });
+
+    it("hides the credentials of a URL", () => {
+      const start = (url: string) =>
+        lines({ step: "start", directory: dir, root: "/work/r", abbr: "sa", url, main: "/work/r/m" })[2];
+      expect(start("https://user:secret@example.test/o/a.git")).toBe("git source:    https://***@example.test/o/a.git");
+      expect(start("https://token@example.test/o/a.git")).toBe("git source:    https://***@example.test/o/a.git");
+      expect(start("ssh://git@example.test/o/a.git")).toBe("git source:    ssh://git@example.test/o/a.git");
+      expect(start("git@example.test:o/a.git")).toBe("git source:    git@example.test:o/a.git");
+    });
+
+    it("says each step in the present tense, with paths relative to the directory", () => {
+      expect(lines({ step: "clone", url: "https://example.test/o/a.git", main: "/work/r/m" })).toEqual([
+        "Cloning https://example.test/o/a.git into r/m",
+      ]);
+      expect(
+        lines({
+          step: "symlink",
+          name: "AGENTS.md",
+          status: "created",
+          path: "/work/r/AGENTS.md",
+          target: "m/AGENTS.md",
+        }),
+      ).toEqual(["Linking r/AGENTS.md to m/AGENTS.md"]);
+      expect(
+        lines({ step: "symlink", name: ".agents", status: "missing", path: "/work/r/.agents", target: "m/.agents" }),
+      ).toEqual(["Skipping .agents: not in the checkout"]);
+      expect(
+        lines({
+          step: "symlink",
+          name: "CLAUDE.md",
+          status: "exists",
+          path: "/work/r/CLAUDE.md",
+          target: "m/CLAUDE.md",
+        }),
+      ).toEqual(["Skipping CLAUDE.md: r/CLAUDE.md exists"]);
+      expect(lines({ step: "mise-local", status: "created", file: "/work/r/mise.local.toml" })).toEqual([
+        "Writing r/mise.local.toml with placeholders to replace",
+      ]);
+      expect(lines({ step: "mise-local", status: "exists", file: "/work/r/mise.local.toml" })).toEqual([
+        "Keeping r/mise.local.toml: it exists",
+      ]);
+      expect(lines({ step: "mise-trust-file", file: "/work/r/mise.local.toml" })).toEqual([
+        "Trusting r/mise.local.toml",
+      ]);
+      expect(lines({ step: "mise-trust-clone", status: "trusted", main: "/work/r/m" })).toEqual([
+        "Trusting the Mise configuration of r/m",
+      ]);
+      expect(lines({ step: "mise-trust-clone", status: "skipped", main: "/work/r/m" })).toEqual([
+        "Not trusting the Mise configuration of r/m (--mise-trust=no)",
+      ]);
+    });
+
+    it("prints the full path of the checkout when it initializes it", () => {
+      expect(lines({ step: "init", main: "/work/r/m" })).toEqual(["Initializing /work/r/m"]);
+    });
+
+    it("ends with what each init step did, relative again, without a second heading", () => {
+      const out = lines({ step: "init-result", result: initResult });
+
+      expect(out[0]).toMatch(/^variants\.yaml:\s+written to sa\/shop-api\/variants\.yaml$/);
+      expect(out).toContainEqual(expect.stringMatching(/^\.gitignore:\s+created \.gitignore$/));
+      expect(out.join("\n")).not.toContain("Initialized");
     });
   });
 

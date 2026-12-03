@@ -124,6 +124,13 @@ describe("renderInitConfig", () => {
     expect(text).not.toContain("database:");
   });
 
+  it("writes an explicit abbreviation in place of the one of the directory", () => {
+    const { text, detected } = renderInitConfig(directory, { environment: () => ({}), abbr: "shop" });
+
+    expect(parsed(text).variant.abbr).toBe("shop");
+    expect(detected.abbr).toBe("shop");
+  });
+
   it("writes the prefix given and the abbreviation of the project directory", () => {
     const { text } = render({}, {}, "wt-");
 

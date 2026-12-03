@@ -173,8 +173,10 @@ describe.each(SHELLS)("%s completion script", (shell) => {
   });
 
   it("offers --verbose on every lifecycle subcommand", () => {
-    // `init` bootstraps a project and has no verbose output.
-    for (const command of commands.filter((definition) => definition.name !== "init")) {
+    // `init` and `bootstrap` set up a project and have no verbose output.
+    for (const command of commands.filter(
+      (definition) => definition.name !== "init" && definition.name !== "bootstrap",
+    )) {
       expect(section(shell, script, String(command.name))).toContain(longFlag(shell, "verbose"));
     }
   });
@@ -242,7 +244,9 @@ describe.each(SHELLS)("%s completion script slug wiring", (shell) => {
   });
 
   it("offers --verbose without a short -v, which is the global log-level flag", () => {
-    for (const command of commands.filter((definition) => definition.name !== "init")) {
+    for (const command of commands.filter(
+      (definition) => definition.name !== "init" && definition.name !== "bootstrap",
+    )) {
       const verbose = describeCli()
         .find((model) => model.name === String(command.name))
         ?.flags.find((flag) => flag.long === "verbose");
