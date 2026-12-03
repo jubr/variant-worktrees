@@ -56,10 +56,10 @@ describe("variants view manifest", () => {
       expect(build).toContain('target: "node22"');
     });
 
-    it("embeds the library and the app, not the server", () => {
+    it("embeds the library, the app, and the UI server", () => {
       expect(manifest.dependencies["variant-api"]).toBe("workspace:*");
       expect(manifest.dependencies["variant-ui"]).toBe("workspace:*");
-      expect(manifest.dependencies["variant-server"]).toBeUndefined();
+      expect(manifest.dependencies["variant-server"]).toBe("workspace:*");
     });
   });
 });

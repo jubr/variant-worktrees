@@ -14,7 +14,8 @@
     "variant-ipc": "workspace:*",
     "variant-log": "workspace:*",
     "variant-mcp": "workspace:*",
-    "variant-ui": "workspace:*"
+    "variant-ui": "workspace:*",
+    "variant-server": "workspace:*"
   },
   "devDependencies": {
     "@types/bun": "latest",

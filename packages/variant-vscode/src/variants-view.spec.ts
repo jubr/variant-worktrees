@@ -1172,6 +1172,40 @@ describe("UI server item", () => {
     expect(kills).toEqual([[4242, "SIGTERM"]]);
   });
 
+  it("closes a server this process hosts without signaling it", async () => {
+    const hosted = record("main", {
+      watches: { "variant-ui": { alive: true, pid: process.pid, url: "http://ui.vw.localhost:64000" } },
+    });
+    let stopped = 0;
+    const { command, kills } = await open([hosted], {
+      uiHost: {
+        start: () => Promise.reject(new Error("already running")),
+        stopOwned: (pid) => {
+          stopped = pid;
+          return Promise.resolve(pid === process.pid);
+        },
+      },
+    });
+
+    await command("variant.stopUiServer")();
+
+    expect(stopped).toBe(process.pid);
+    expect(kills).toEqual([]);
+  });
+
+  it("starts the hosted server when the title opens a browser and none is running", async () => {
+    const { command } = await open([record("main")], {
+      uiHost: {
+        start: () => Promise.resolve({ url: "http://ui.vw.localhost:64000", token: "fresh" }),
+        stopOwned: () => Promise.resolve(false),
+      },
+    });
+
+    await command("variant.openVariantsExternal")();
+
+    expect(String(openExternal.mock.calls[0]?.[0])).toBe("http://ui.vw.localhost:64000/?token=fresh");
+  });
+
   it("reports that no server runs when there is none", async () => {
     const { command, kills } = await open([record("main")]);
 

@@ -18,6 +18,11 @@ export interface ActionDeps {
   records: () => readonly VariantRecord[];
   /** Ends a process; `process.kill` by default. */
   kill?: (pid: number, signal: NodeJS.Signals) => void;
+  /**
+   * Closes a UI server this process is hosting. Returns true when it closed that server, so the caller does not
+   * signal the pid.
+   */
+  stopOwned?: (pid: number) => Promise<boolean>;
   /** Receives the lines an action reports. */
   log?: ActivityLog;
 }
@@ -55,6 +60,9 @@ export const createActions = (deps: ActionDeps): VariantActions => {
     const pid = find("main")?.watches?.[UI_WATCH_KEY]?.pid;
     if (pid === undefined) {
       throw new Error("No UI server is running");
+    }
+    if (await deps.stopOwned?.(pid)) {
+      return;
     }
     (deps.kill ?? process.kill)(pid, "SIGTERM");
   };

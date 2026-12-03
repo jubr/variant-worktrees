@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, spyOn } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
   existsSync,
@@ -360,5 +360,40 @@ describe("variant ui --stop", () => {
   it("exits 0 when no server runs", () =>
     withProject(async (project) => {
       expect(await project.run({ stop: true })).toBe(0);
+    }));
+
+  it("does not signal a server the extension is hosting", () =>
+    withProject(async (project) => {
+      project.put(
+        "variants.local.yaml",
+        `runtime:\n  watches:\n    variant-ui: { port: 62100, pid: ${process.pid}, url: 'http://ui.vw.localhost:62100' }\n`,
+      );
+      const owner = tokenPath(project.directory).replace(/variant-ui\.token$/, "variant-ui.owner");
+      mkdirSync(join(owner, ".."), { recursive: true });
+      writeFileSync(owner, "extension");
+      const signals: Array<NodeJS.Signals | number | undefined> = [];
+      let stopped = false;
+      const kill = spyOn(process, "kill").mockImplementation(((_pid: number, signal?: NodeJS.Signals | number) => {
+        if (signal === "SIGTERM" || signal === "SIGKILL") {
+          stopped = true;
+          signals.push(signal);
+          return true;
+        }
+        if (stopped) {
+          const error = new Error("dead") as NodeJS.ErrnoException;
+          error.code = "ESRCH";
+          throw error;
+        }
+        return true;
+      }) as typeof process.kill);
+      try {
+        expect(await project.run({ stop: true })).toBe(1);
+        expect(signals).toEqual([]);
+        expect(project.printed.join("\n")).toContain("editor");
+        expect(readEntry(project.directory)?.pid).toBe(process.pid);
+        expect(existsSync(owner)).toBe(true);
+      } finally {
+        kill.mockRestore();
+      }
     }));
 });

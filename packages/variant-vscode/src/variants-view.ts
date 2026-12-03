@@ -13,6 +13,7 @@ import { autoExpandEnabled, expandVariantsView } from "./variants-expand.ts";
 import { createPanelManager } from "./variants-panel.ts";
 import { createVariantsStore, type VariantsStore } from "./variants-store.ts";
 import { type VariantNode, VariantsTreeProvider } from "./variants-tree.ts";
+import { extensionStaticDir, extensionUiHost, type UiHost } from "./variants-ui-host.ts";
 
 export const VIEW_ID = "variant.variants";
 const WORKTREES_VIEW_ID = "variant.worktrees";
@@ -49,6 +50,8 @@ export interface ViewDeps {
   kill?: (pid: number, signal: NodeJS.Signals) => void;
   /** The token of the running UI server; read from its file by default. */
   readToken?: () => string | undefined;
+  /** Starts and stops the UI server in this process. The extension host by default. */
+  uiHost?: UiHost;
   readIndex?: (directory: string) => string;
   /** Rewrites a configuration that uses names of an earlier version and tells the user; see `createConfigMigration`. */
   migrate?: () => void;
@@ -206,9 +209,12 @@ export const registerVariantsView = (context: vscode.ExtensionContext, deps: Vie
     void vscode.window.showWarningMessage(message);
   });
   const log = deps.log;
+  const uiHost =
+    deps.uiHost ?? extensionUiHost({ cwd: deps.root, staticDir: extensionStaticDir(context.extensionUri.fsPath) });
   const actions = createActions({
     loadClient,
     records: store.records,
+    stopOwned: (pid) => uiHost.stopOwned(pid),
     ...(deps.kill ? { kill: deps.kill } : {}),
     ...(log ? { log } : {}),
   });
@@ -375,6 +381,13 @@ export const registerVariantsView = (context: vscode.ExtensionContext, deps: Vie
       return slug === undefined ? Promise.resolve() : attempt("open url", () => run(slug), { slug });
     };
 
+  const openBrowser = (): Promise<void> =>
+    openInBrowser({
+      records: store.records,
+      readToken: deps.readToken ?? (() => readServerToken(deps.root)),
+      startServer: () => uiHost.start(),
+    });
+
   const explorer = vscode.window.createTreeView(VIEW_ID, { treeDataProvider: provider });
   const worktrees = vscode.window.createTreeView(WORKTREES_VIEW_ID, { treeDataProvider: provider });
   context.subscriptions.push(
@@ -382,6 +395,11 @@ export const registerVariantsView = (context: vscode.ExtensionContext, deps: Vie
     worktrees,
     provider,
     { dispose: () => store.dispose() },
+    {
+      dispose: () => {
+        void uiHost.stopOwned(process.pid);
+      },
+    },
     register("variant.play", (node) => {
       const slug = slugOf(node);
       if (slug === undefined) {
@@ -469,16 +487,8 @@ export const registerVariantsView = (context: vscode.ExtensionContext, deps: Vie
     register("variant.stopUiServer", () => attempt("stop ui server", () => actions.stopUiServer())),
     register("variant.openPanel", () => attempt("open panel", () => panel.open())),
     register("variant.openVariantsPanel", () => attempt("open panel", () => panel.open())),
-    register("variant.openInBrowser", () =>
-      attempt("open in browser", () =>
-        openInBrowser({ records: store.records, readToken: deps.readToken ?? (() => readServerToken(deps.root)) }),
-      ),
-    ),
-    register("variant.openVariantsExternal", () =>
-      attempt("open in browser", () =>
-        openInBrowser({ records: store.records, readToken: deps.readToken ?? (() => readServerToken(deps.root)) }),
-      ),
-    ),
+    register("variant.openInBrowser", () => attempt("open in browser", () => openBrowser())),
+    register("variant.openVariantsExternal", () => attempt("open in browser", () => openBrowser())),
     register("variant.openSettings", () =>
       attempt("open settings", () =>
         vscode.commands.executeCommand("workbench.action.openSettings", "@ext:jubr.variant-worktrees"),
