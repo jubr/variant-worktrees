@@ -249,6 +249,60 @@ describe("extension", () => {
       expect(errors.filter((line) => line.includes("[phase] failed"))).toEqual([]);
     }, 20000);
 
+    it("hands the chats of the existing-chats window to the phase harvest at startup", async () => {
+      const directory = mkdtempSync(join("/tmp", "variant-vscode-window-"));
+      writeFileSync(join(directory, "variants.yaml"), "db:\n  type: sqlite\n");
+      const debugs: string[] = [];
+      const noop = () => {};
+      createOutputChannel.mockImplementation((() => ({
+        trace: noop,
+        debug: (message: string) => debugs.push(message),
+        info: noop,
+        warn: noop,
+        error: noop,
+        dispose: noop,
+      })) as unknown as typeof vscode.window.createOutputChannel);
+      const cursor = (
+        vscode as unknown as {
+          cursor: { listAgentHostSessionCatalog?: () => Promise<Array<{ sessionId: string; title?: string }>> };
+        }
+      ).cursor;
+      cursor.listAgentHostSessionCatalog = async () => [{ sessionId: "c1", title: "demo" }, { sessionId: "c2" }];
+      vscode.workspace.workspaceFolders = [
+        { uri: { fsPath: directory }, name: "p", index: 0 },
+      ] as unknown as vscode.WorkspaceFolder[];
+      vscode.env.appName = "Cursor";
+      const subscriptions: vscode.ExtensionContext["subscriptions"] = [];
+      try {
+        await activate({
+          subscriptions,
+          globalState: { get: () => undefined, update: async () => {} },
+          extension: { id: "jubr.variant-worktrees", packageJSON: { identifier: { value: "jubr.variant-worktrees" } } },
+          globalStorageUri: { fsPath: "/tmp/variant-worktrees-test" },
+        } as unknown as vscode.ExtensionContext);
+        // The renamer runs the existing chats a moment after the start.
+        for (
+          let waited = 0;
+          waited < 15000 && !debugs.some((line) => line.startsWith("[phase] window"));
+          waited += 50
+        ) {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+      } finally {
+        for (const item of subscriptions) {
+          item.dispose();
+        }
+        await deactivate();
+        cursor.listAgentHostSessionCatalog = undefined;
+        vscode.env.appName = undefined;
+        rmSync(directory, { recursive: true, force: true });
+      }
+
+      expect(debugs.find((line) => line.startsWith("[phase] window"))).toMatch(
+        /^\[phase\] window trigger="startup" days=\d+ notBefore="[^"]+" chats=2$/,
+      );
+    }, 20000);
+
     it("lists the long version after the activation line", () => {
       const infos: string[] = [];
       const noop = () => {};

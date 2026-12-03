@@ -69,10 +69,13 @@ const harness = (
     titleEmoji?: "update" | "ignore";
     failChatPhase?: boolean;
     emoji?: Record<string, string>;
+    /** When the first prompt of a chat was sent; a chat missing here is unreadable. */
+    firstPrompts?: Record<string, number>;
   } = {},
 ) => {
   const calls: Call[] = [];
   const reads: string[] = [];
+  const firstReads: string[] = [];
   const hooks: Array<{ chatId: string; emoji: string }> = [];
   const logs: Array<{ category: string; level: string; message: string; fields?: Record<string, unknown> }> = [];
   const client = {
@@ -114,6 +117,10 @@ const harness = (
       reads.push(sessionId);
       return options.prompts?.[sessionId] ?? [];
     },
+    firstPromptAt: async (sessionId) => {
+      firstReads.push(sessionId);
+      return options.firstPrompts?.[sessionId];
+    },
     setEmoji: async (chatId, emoji) => {
       hooks.push({ chatId, emoji });
       return {};
@@ -121,7 +128,16 @@ const harness = (
     log: { child: (category) => logger(category) as never },
   };
   const tracker = createChatPhaseTracker(host);
-  return { harvest: tracker.harvest, record: tracker.record, calls, reads, hooks, logs };
+  return {
+    harvest: tracker.harvest,
+    harvestWithin: tracker.harvestWithin,
+    record: tracker.record,
+    calls,
+    reads,
+    firstReads,
+    hooks,
+    logs,
+  };
 };
 
 describe("createChatPhaseHarvest", () => {
@@ -249,6 +265,7 @@ describe("createChatPhaseHarvest", () => {
           },
         }) as unknown as HarvestClient,
       readPrompts: async (id) => (id === "c1" ? ["/vw-spec-start"] : ["/vw-spec-iterate"]),
+      firstPromptAt: async () => undefined,
       setEmoji: async () => ({}),
       log: { child: () => ({ debug() {}, info() {}, warn() {}, error() {} }) as never },
     };
@@ -376,6 +393,120 @@ describe("createChatPhaseHarvest", () => {
       await record({ chatId: "c1", emoji: SPEC_PHASE_EMOJI.start, title: `${SPEC_PHASE_EMOJI.start} demo` });
 
       expect(logs.filter((entry) => entry.level === "error")).toHaveLength(1);
+    });
+  });
+
+  describe("harvestWithin", () => {
+    const DAY = 86_400_000;
+    const STARTED = Date.UTC(2026, 11, 3, 12);
+    const window = (days: number, trigger = "startup") => ({
+      notBeforeMs: STARTED - days * DAY,
+      startedAtMs: STARTED,
+      days,
+      trigger,
+    });
+
+    it("records a chat whose first prompt is inside the window", async () => {
+      const { harvestWithin, calls, hooks } = harness({
+        prompts: { c9: ["/vw-spec-start demo", "talk", "/vw-spec-iterate"] },
+        firstPrompts: { c9: STARTED - 2 * DAY },
+      });
+
+      await harvestWithin([{ sessionId: "c9", title: "demo" }], window(3));
+
+      expect(calls).toHaveLength(1);
+      expect(calls[0]?.slug).toBe("demo");
+      expect(calls[0]?.options).toMatchObject({ phase: "iterate", chatId: "c9", title: "demo", backfill: true });
+      const setEmoji = calls[0]?.options.setEmoji as (chatId: string, emoji: string) => Promise<unknown>;
+      await setEmoji("c9", "🔨");
+      expect(hooks).toEqual([{ chatId: "c9", emoji: "🔨" }]);
+    });
+
+    it("skips a chat older than the window without reading its prompts, and finds it for a wider window", async () => {
+      const { harvestWithin, calls, reads } = harness({
+        prompts: { c9: ["/vw-spec-start demo"] },
+        firstPrompts: { c9: STARTED - 5 * DAY },
+      });
+
+      await harvestWithin([{ sessionId: "c9", title: "demo" }], window(3));
+      expect(reads).toEqual([]);
+      expect(calls).toEqual([]);
+
+      await harvestWithin([{ sessionId: "c9", title: "demo" }], window(7, "setting changed"));
+      expect(reads).toEqual(["c9"]);
+      expect(calls).toHaveLength(1);
+    });
+
+    it("skips a chat whose first prompt is unreadable", async () => {
+      const { harvestWithin, calls, reads } = harness({ prompts: { c9: ["/vw-spec-start demo"] } });
+
+      await harvestWithin([{ sessionId: "c9", title: "demo" }], window(3));
+
+      expect(reads).toEqual([]);
+      expect(calls).toEqual([]);
+    });
+
+    it("checks the cheap filters before the first prompt: emoji, no variant, titleEmoji ignore", async () => {
+      const chats = [{ sessionId: "a", title: "🧪 demo" }, { sessionId: "b", title: "notes" }, { sessionId: "c" }];
+      const first = harness({ firstPrompts: { a: STARTED, b: STARTED, c: STARTED } });
+      await first.harvestWithin(chats, window(3));
+      expect(first.firstReads).toEqual([]);
+
+      const ignoring = harness({ titleEmoji: "ignore", firstPrompts: { d: STARTED } });
+      await ignoring.harvestWithin([{ sessionId: "d", title: "demo" }], window(3));
+      expect(ignoring.firstReads).toEqual([]);
+    });
+
+    it("reads a chat once per session, whether a title event or an earlier window got it first", async () => {
+      const { harvest, harvestWithin, calls, reads } = harness({
+        prompts: { c1: ["/vw-spec-start"], c2: ["/vw-spec-start"] },
+        firstPrompts: { c1: STARTED, c2: STARTED },
+      });
+
+      await harvest({ sessionId: "c1", title: "demo" });
+      await harvestWithin(
+        [
+          { sessionId: "c1", title: "demo" },
+          { sessionId: "c2", title: "demo" },
+        ],
+        window(3),
+      );
+      await harvestWithin([{ sessionId: "c2", title: "demo" }], window(7, "setting changed"));
+
+      expect(reads).toEqual(["c1", "c2"]);
+      expect(calls).toHaveLength(2);
+    });
+
+    it("logs the window at debug under phase", async () => {
+      const { harvestWithin, logs } = harness();
+
+      await harvestWithin([{ sessionId: "a" }, { sessionId: "b" }], window(3));
+
+      const line = logs.find((entry) => entry.message === "window");
+      expect(line).toMatchObject({
+        category: "phase",
+        level: "debug",
+        fields: { trigger: "startup", days: 3, notBefore: new Date(STARTED - 3 * DAY).toISOString(), chats: 2 },
+      });
+    });
+
+    it("logs a failure and goes on with the next chat", async () => {
+      const { harvestWithin, calls, logs } = harness({
+        failChatPhase: true,
+        prompts: { c1: ["/vw-spec-start"], c2: ["/vw-spec-start"] },
+        firstPrompts: { c1: STARTED, c2: STARTED },
+      });
+
+      await harvestWithin(
+        [
+          { sessionId: "c1", title: "demo" },
+          { sessionId: "c2", title: "demo" },
+        ],
+        window(3),
+      );
+
+      expect(calls).toHaveLength(2);
+      expect(logs.filter((entry) => entry.level === "error")).toHaveLength(2);
     });
   });
 });

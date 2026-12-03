@@ -11,6 +11,8 @@ export type HarvestHost = {
   client: () => Promise<HarvestClient>;
   /** What the user said in a chat, oldest first. */
   readPrompts: (sessionId: string) => Promise<string[]>;
+  /** When the first prompt of a chat was sent (ms since the epoch), or none when it cannot be read. */
+  firstPromptAt: (sessionId: string) => Promise<number | undefined>;
   /** Puts an emoji in front of a chat title; may answer the title it wrote. */
   setEmoji: (chatId: string, emoji: string) => Promise<{ title?: string } | undefined>;
   /** The log of the extension; everything of this feature goes to its child `phase`. */
@@ -75,9 +77,16 @@ const activeVariantOf = async (client: HarvestClient, bareTitle: string): Promis
   )?.slug;
 };
 
-/** What the extension does with chat phases: `harvest` for chats that predate the recording, `record` after a `setChatEmoji`. */
+/** The window of an existing-chats run: the chats whose first prompt came at or after `notBeforeMs`. */
+export type HarvestWindow = { notBeforeMs: number; days: number; trigger: string };
+
+/**
+ * What the extension does with chat phases: `harvest` for a chat of a title event and `harvestWithin` for the chats of
+ * the existing-chats window, both for chats that predate the recording; `record` after a `setChatEmoji`.
+ */
 export type ChatPhaseTracker = {
   harvest: (change: CatalogTitleChange) => Promise<void>;
+  harvestWithin: (chats: readonly CatalogTitleChange[], window: HarvestWindow) => Promise<void>;
   record: (chat: { chatId: string; emoji: string; title: string }) => Promise<void>;
 };
 
@@ -88,7 +97,9 @@ export type ChatPhaseTracker = {
  * are read and the highest spec skill in them is recorded with `backfill`, which puts the emoji on the title, adds
  * the chat to the variant and raises its phase. `record` does the same for a chat that was just marked with an emoji:
  * the emoji gives the phase and the title is already written. A chat is harvested once per session, and all work is
- * done one chat at a time because each writes the same state file. A failure is logged and never reaches the caller.
+ * done one chat at a time because each writes the same state file. `harvestWithin` does the same for the chats of an
+ * existing-chats run, with the cutoff of that run after the variant is found: a chat whose first prompt is older, or
+ * unreadable, is left for a later window. A failure is logged and never reaches the caller.
  * Every log line is in the category `phase`.
  * Specification: openspec/specs/variant-vscode/chat-phase-harvest/spec.md
  */
@@ -133,21 +144,33 @@ export const createChatPhaseTracker = (host: HarvestHost): ChatPhaseTracker => {
     log.info(`${chat.slug} chat ${chat.chatId} recorded at ${chat.phase}`);
   };
 
-  const examine = async (change: CatalogTitleChange): Promise<void> => {
+  /** Resolves `"later"` when the chat is left for a later window: only then may it be examined again. */
+  const examine = async (change: CatalogTitleChange, window?: HarvestWindow): Promise<"later" | undefined> => {
     const { sessionId, title } = change;
     if (title === undefined || title.trim() === "" || withoutLeadingEmoji(title) !== title) {
       log.debug("skip: no title, or it has an emoji", { chatId: sessionId });
-      return;
+      return undefined;
     }
     const client = await host.client();
     if (client.config().variant.phase.titleEmoji === "ignore") {
       log.debug("skip: variant.phase.titleEmoji is ignore", { chatId: sessionId });
-      return;
+      return undefined;
     }
     const slug = await activeVariantOf(client, title);
     if (slug === undefined) {
       log.debug("skip: the title is no active variant", { chatId: sessionId, title });
-      return;
+      return undefined;
+    }
+    if (window !== undefined) {
+      const firstAt = await host.firstPromptAt(sessionId);
+      if (firstAt === undefined || firstAt < window.notBeforeMs) {
+        log.debug("skip: the first prompt is unreadable or before the window", {
+          chatId: sessionId,
+          title,
+          firstPrompt: firstAt === undefined ? "none" : new Date(firstAt).toISOString(),
+        });
+        return "later";
+      }
     }
     const { refs, highest } = skillsOfPrompts(await host.readPrompts(sessionId));
     log.debug("harvested", {
@@ -158,9 +181,10 @@ export const createChatPhaseTracker = (host: HarvestHost): ChatPhaseTracker => {
       phase: highest?.phase ?? "none",
     });
     if (highest === undefined) {
-      return;
+      return undefined;
     }
     await backfill(client, { slug, chatId: sessionId, title, phase: highest.phase, edit: true });
+    return undefined;
   };
 
   const record = async (chat: { chatId: string; emoji: string; title: string }): Promise<void> => {
@@ -178,13 +202,39 @@ export const createChatPhaseTracker = (host: HarvestHost): ChatPhaseTracker => {
     await backfill(client, { slug, chatId: chat.chatId, title: chat.title, phase, edit: false });
   };
 
+  /** One chat of a title event or a window, once: a chat is final unless it was left for a later window. */
+  const examineOnce = (change: CatalogTitleChange, window?: HarvestWindow): Promise<void> => {
+    if (seen.has(change.sessionId)) {
+      return Promise.resolve();
+    }
+    return enqueue(
+      async () => {
+        if (seen.has(change.sessionId)) {
+          return;
+        }
+        let later = false;
+        try {
+          later = (await examine(change, window)) === "later";
+        } finally {
+          if (!later) {
+            seen.add(change.sessionId);
+          }
+        }
+      },
+      { chatId: change.sessionId },
+    );
+  };
+
   return {
-    harvest: (change) => {
-      if (seen.has(change.sessionId)) {
-        return Promise.resolve();
-      }
-      seen.add(change.sessionId);
-      return enqueue(() => examine(change), { chatId: change.sessionId });
+    harvest: (change) => examineOnce(change),
+    harvestWithin: async (chats, window) => {
+      log.debug("window", {
+        trigger: window.trigger,
+        days: window.days,
+        notBefore: new Date(window.notBeforeMs).toISOString(),
+        chats: chats.length,
+      });
+      await Promise.all(chats.map((chat) => examineOnce(chat, window)));
     },
     record: (chat) => enqueue(() => record(chat), { chatId: chat.chatId }),
   };

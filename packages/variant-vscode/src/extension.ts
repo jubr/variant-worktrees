@@ -1,7 +1,13 @@
 import { readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createExtensionLog, cursorStateDbPath, readUserPrompts, registerChatRenamer } from "chat-renamer";
+import {
+  createExtensionLog,
+  cursorStateDbPath,
+  readFirstPrompt,
+  readUserPrompts,
+  registerChatRenamer,
+} from "chat-renamer";
 import { LogLevel, platformToken, renderVersion, repositoryUrl, resolveVersionFacts, setLogSink } from "variant-api";
 import * as vscode from "vscode";
 import { createChatPhaseTracker } from "./cursor/chat-phase-harvest.ts";
@@ -69,7 +75,8 @@ export const activate = (context: vscode.ExtensionContext): Promise<void> => {
   context.subscriptions.push(probe);
   // AIDEV-NOTE: command ids and settings use the `variant.` prefix. `variant.enable` false turns chat renaming off.
   const workspaceRoot = vscode.workspace?.workspaceFolders?.[0]?.uri.fsPath;
-  // Chats that predate the recording of phases get theirs from what they said, when Cursor reports their title; a chat
+  // Chats that predate the recording of phases get theirs from what they said, when Cursor reports their title or the
+  // chat is in the window of `variant.renameExistingDays`; a chat
   // that a `setChatEmoji` request marks is recorded with the phase of its emoji. Both log under `[phase]`.
   const phases =
     workspaceRoot === undefined
@@ -78,6 +85,9 @@ export const activate = (context: vscode.ExtensionContext): Promise<void> => {
           client: () => loadVariantClient(workspaceRoot, miseBinPathSetting)(),
           readPrompts: async (sessionId) =>
             (await readUserPrompts({ dbPath: cursorStateDbPath(context.globalStorageUri.fsPath), sessionId })).prompts,
+          firstPromptAt: async (sessionId) =>
+            (await readFirstPrompt({ dbPath: cursorStateDbPath(context.globalStorageUri.fsPath), sessionId }))
+              ?.submittedAtMs,
           setEmoji: async (chatId, emoji) => ({ title: await runSetChatEmoji(chatId, emoji) }),
           log,
         });
@@ -88,7 +98,14 @@ export const activate = (context: vscode.ExtensionContext): Promise<void> => {
     // explicitly in the editor still win.
     fileConfig: chatRenamerConfigFor(workspaceRoot),
     log,
-    ...(phases === undefined ? {} : { onTitleEvent: phases.harvest }),
+    ...(phases === undefined
+      ? {}
+      : {
+          onTitleEvent: phases.harvest,
+          // The chats of the window of `variant.renameExistingDays` get a phase too, at startup and when it changes.
+          onExistingChats: (chats, { notBeforeMs, days, trigger }) =>
+            phases.harvestWithin(chats, { notBeforeMs, days, trigger }),
+        }),
   });
   if (workspaceRoot !== undefined) {
     registerExtensionMcp(context, workspaceRoot);
