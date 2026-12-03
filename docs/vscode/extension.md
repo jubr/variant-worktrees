@@ -47,6 +47,9 @@ What the variant already recorded stays.
 The prompts come from Cursor's chat store, or from the agent transcripts when the store has nothing of the chat.
 [`variant.phase.titleEmoji`](/guide/configuration#variant-phase-titleemoji) set to `ignore` turns this off.
 
+Every log line of this and of the recording that follows a `setChatEmoji` request starts with `[phase]`.
+At the debug level of the **Variant Worktrees** log, `[phase] harvested` gives the `title`, the `chatId`, the number of spec skill prompts (`skillRefs`), the `highestSkill` and its `phase`, and `[phase] chatBackfill` gives the `phase`, the `titlePhase` that the emoji of the title already shows, and the `action`, `none` or `updateTitle` with the `setTitleEmoji` it sets.
+
 **Variant: Open Variants Panel** shows the same list, in the same order, in an editor panel.
 **Variant: Open Variants in Browser** opens the web page served by `variant ui`; without a running server it names `variant ui --detach`.
 
