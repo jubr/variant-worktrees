@@ -151,6 +151,7 @@
         "variant-ipc": "workspace:*",
         "variant-log": "workspace:*",
         "variant-mcp": "workspace:*",
+        "variant-server": "workspace:*",
         "variant-ui": "workspace:*",
       },
       "devDependencies": {
