@@ -5,7 +5,7 @@ A person runs several variants at once, each with one or more Cursor chats that 
 ## What Changes
 
 - A variant gains a **spec phase**: the highest phase of the spec skills that has run on it. The phases are ordered `start`, `start-done`, `iterate`, `iterate-done`, `pipeline`, `pipeline-done`, `wrapup`, `wrapup-done`. A lookup table gives each phase one emoji. The phase never goes down.
-- A new command `variant chat phase <phase>` records a phase. The skills call it as their first and last numbered step. The chat is found from `--chat-id`, else `CURSOR_CONVERSATION_ID`, else the chat that reported last on that variant. The command records the chat in `runtime.chats.cursor[]` (most recently used first, each `{id, title, phase}`) and the phase in `runtime.phase`.
+- A new command `variant chat phase <phase>` records a phase. The skills call it as an early numbered step for the phase and as a `Done when` bullet for the done phase. The chat is found from `--chat-id`, else `CURSOR_CONVERSATION_ID`, else the chat that reported last on that variant. The command records the chat in `runtime.chats.cursor[]` (most recently used first, each `{id, title, phase}`) and the phase in `runtime.phase`.
 - When a phase raises `runtime.phase`, the command asks the editor, over the extension socket, to put the phase's emoji in front of that chat's title.
 - The Variant Worktrees view and the variants app show the phase emoji and a space before each variant's name.
 - chat-renamer gains a command **Set chat emoji** (`chatId`, `emoji`) that replaces the leading emoji of a chat title, or puts one in front. `variant-vscode` embeds it like the other rename commands.
