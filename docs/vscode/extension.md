@@ -29,7 +29,7 @@ When `variants.yaml` uses names of an earlier version, the extension rewrites it
 ## Variants view
 
 A **Variant Worktrees** section in the Explorer lists every variant of the first workspace folder.
-The same rows are an activity-bar tree. The section starts collapsed.
+The same rows are an activity-bar tree titled **Variant Worktrees**. The activity-bar container is titled **Variant**, so the command palette shows **Variant: Focus on Variant Worktrees View**. The section starts collapsed.
 When the workspace already uses variants or looks ready for them, and `variant.autoExpand` is not `false`, it expands and the editor keeps focus.
 A focused file inside the main checkout or a variant worktree highlights its row, without taking editor focus.
 The view follows changes made by the CLI, an agent over MCP or another window within seconds.
@@ -57,8 +57,8 @@ When the window run finishes, a debug line `[harvest] done` gives the counts (`e
 The variants are listed once for that run.
 `variant list` is not logged, from the CLI, from MCP, or from the extension.
 
-**Variant: Open Variants Panel** shows the same list, in the same order, in an editor panel.
-**Variant: Open Variants in Browser** opens the web page served by `variant ui`; without a running server it names `variant ui --detach`.
+The title bar has one launch control, **Open in external browser**, immediately right of Sort. A click opens the UI server in the external browser. While Option (Alt) is held, the second tooltip line is **Open Variants panel** and the click opens the Variants panel. The gear at the right, **Variant Worktrees settings**, opens Settings filtered to this extension. When no UI server is running, opening the page starts one in the editor.
+**Variant: Open Variants Panel** and **Variant: Open Variants in Browser** stay in the command palette and on the row context menu. The panel shows the same list, in the same order, in an editor panel. The browser command opens the same page, and starts the server in the editor when none is running.
 
 ### Rows
 
@@ -72,7 +72,9 @@ A variant that exists only in the database has a small `d` after the slug.
 | Open url | opens the URL of the row in the external browser, or in a Cursor browser tab while Alt is held. The browser opens once, when the last watch answers 200 |
 | Explosion | `implode`, on every row except `main`, after a confirmation. It is muted when `implode` would fail: activating it writes the colored implode report to the extension output and asks whether to pass `--force` |
 | Create variant | sits left of Sort; creates a variant |
-| Sort | `Name (A→Z)`, `Name (Z→A)`, `Created (old→new)`, `Created (new→old)`, `Changed (old→new)` or `Changed (new→old)`; the setting is `variant.sort` |
+| Sort | `Name (A→Z)`, `Name (Z→A)`, `Created (old→new)`, `Created (new→old)`, `Changed (old→new)` or `Changed (new→old)`; the setting is `variant.sort`. Sits immediately left of **Open in external browser** |
+| Open in external browser | opens the UI server in the external browser, starting one in the editor when none is running. Option (Alt) opens the Variants panel |
+| Variant Worktrees settings | the gear at the right of the title bar; opens Settings filtered to this extension |
 
 A failed watch, down or implode shows that error in a notification and in the extension log.
 The context menu shows the watch output (`.cache/variant/watch.log`), opens the URL, the panel and the web page.
@@ -103,7 +105,7 @@ The row actions of the Variants view (play, stop, open url, show output, implode
 
 - **Variant: Initialize in this Repo** (needs a folder): Shows the [onboarding](#onboarding) dialog that runs [`variant init`](/guide/commands#variant-init).
 - **Variant: Open Variants Panel** (needs a folder): Shows the list of variants in an editor panel, in the same order as the view.
-- **Variant: Open Variants in Browser** (needs a folder): Opens the web page of `variant ui` in the browser, and names `variant ui --detach` when no server runs.
+- **Variant: Open Variants in Browser** (needs a folder): Opens the web page of the UI server in the browser, and starts that server in the editor when none is running.
 - **Variant: Rename active chat**: Renames the active Cursor chat from its first prompt.
 - **Variant: Rename Existing Chats**: Renames the chats of the last seven days again, ignoring which ones were examined before.
 - **Create variant** (needs a folder): Asks for a slug in an input box, then runs [`variant create`](/guide/commands#variant-create) for it and refreshes the view.
