@@ -308,14 +308,17 @@ describe("extension socket", () => {
   describe("setChatEmoji", () => {
     const request = (args: Record<string, unknown>) => JSON.stringify({ name: "setChatEmoji", args });
 
-    const bound = async (yaml?: string) => {
+    const bound = async (
+      yaml?: string,
+      onChatEmoji?: (chat: { chatId: string; emoji: string; title: string }) => Promise<void>,
+    ) => {
       const layout = singleRepoLayout();
       roots.push(layout.root);
       if (yaml !== undefined) {
         writeFile(join(layout.worktree, "variants.yaml"), yaml);
       }
       useFolders(layout.worktree);
-      await bindSockets();
+      await bindSockets(undefined, onChatEmoji === undefined ? undefined : { onChatEmoji });
       return layout.socketFile;
     };
 
@@ -414,6 +417,61 @@ describe("extension socket", () => {
       } finally {
         spy.mockRestore();
       }
+    });
+
+    it("records the chat with the emoji and the new title after the rename", async () => {
+      const recorded: unknown[] = [];
+      const spy = executing(() => "🔨 demo2");
+      try {
+        const socketFile = await bound(undefined, async (chat) => {
+          recorded.push(chat);
+        });
+
+        const line = await exchange(socketFile, request({ chatId: "c1", emoji: "🔨" }));
+
+        expect(JSON.parse(line)).toEqual({ title: "🔨 demo2" });
+        expect(recorded).toEqual([{ chatId: "c1", emoji: "🔨", title: "🔨 demo2" }]);
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it("answers the title when the recording fails", async () => {
+      const spy = executing(() => "🔨 demo2");
+      try {
+        const socketFile = await bound(undefined, async () => {
+          throw new Error("state file is read-only");
+        });
+
+        const line = await exchange(socketFile, request({ chatId: "c1", emoji: "🔨" }));
+
+        expect(JSON.parse(line)).toEqual({ title: "🔨 demo2" });
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it("records nothing when the rename fails or titles are ignored", async () => {
+      const recorded: unknown[] = [];
+      const record = async (chat: unknown) => {
+        recorded.push(chat);
+      };
+      const failing = executing(() => false);
+      try {
+        const socketFile = await bound(undefined, record);
+        await exchange(socketFile, request({ chatId: "c1", emoji: "🔨" }));
+      } finally {
+        failing.mockRestore();
+      }
+      const ignoring = executing(() => "🔨 demo");
+      try {
+        const socketFile = await bound("variant:\n  phase:\n    titleEmoji: ignore\n", record);
+        await exchange(socketFile, request({ chatId: "c1", emoji: "🔨" }));
+      } finally {
+        ignoring.mockRestore();
+      }
+
+      expect(recorded).toEqual([]);
     });
 
     it("answers the message of a failing command", async () => {

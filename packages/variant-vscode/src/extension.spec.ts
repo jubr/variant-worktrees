@@ -231,7 +231,7 @@ describe("extension", () => {
         for (const listener of listeners) {
           listener({ sessionId: "c1", title: "demo" });
         }
-        for (let waited = 0; waited < 15000 && !debugs.some((line) => line.startsWith("[harvest]")); waited += 50) {
+        for (let waited = 0; waited < 15000 && !debugs.some((line) => line.startsWith("[phase]")); waited += 50) {
           await new Promise((resolve) => setTimeout(resolve, 50));
         }
       } finally {
@@ -245,10 +245,8 @@ describe("extension", () => {
       }
 
       expect(listeners.length).toBeGreaterThan(0);
-      expect(debugs.some((line) => line.startsWith("[harvest] harvest skip: the title is no active variant"))).toBe(
-        true,
-      );
-      expect(errors.filter((line) => line.includes("harvest failed"))).toEqual([]);
+      expect(debugs.some((line) => line.startsWith("[phase] skip: the title is no active variant"))).toBe(true);
+      expect(errors.filter((line) => line.includes("[phase] failed"))).toEqual([]);
     }, 20000);
 
     it("lists the long version after the activation line", () => {

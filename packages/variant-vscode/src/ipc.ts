@@ -46,9 +46,13 @@ const titleEmojiIgnored = (directory: string): boolean => {
   }
 };
 
+/** Told after a `setChatEmoji` request wrote a title, so the chat can be recorded. A failure is not the client's. */
+export type ChatEmojiRecorder = (chat: { chatId: string; emoji: string; title: string }) => Promise<void>;
+
 const setChatEmoji = async (
   args: Record<string, unknown>,
   directories: readonly string[],
+  record: ChatEmojiRecorder | undefined,
 ): Promise<{ title: string }> => {
   const { chatId, emoji } = args;
   if (typeof chatId !== "string" || chatId.length === 0 || typeof emoji !== "string" || emoji.length === 0) {
@@ -57,7 +61,13 @@ const setChatEmoji = async (
   if (directories.some(titleEmojiIgnored)) {
     throw new Error("chat title emoji edits are ignored: variant.phase.titleEmoji is ignore");
   }
-  return { title: await runSetChatEmoji(chatId, emoji) };
+  const title = await runSetChatEmoji(chatId, emoji);
+  try {
+    await record?.({ chatId, emoji, title });
+  } catch {
+    // AIDEV-NOTE: the title is written; a recording that failed has logged itself and must not fail the request.
+  }
+  return { title };
 };
 
 const listeners = new Map<string, SocketListener>();
@@ -71,7 +81,10 @@ export const stopSockets = async (): Promise<void> => {
 /**
  * Specification: openspec/specs/variant-vscode/ipc-endpoint/spec.md
  */
-export const bindSockets = async (onLog?: (event: LogEvent) => void): Promise<void> => {
+export const bindSockets = async (
+  onLog?: (event: LogEvent) => void,
+  options: { onChatEmoji?: ChatEmojiRecorder } = {},
+): Promise<void> => {
   const folders = vscode.workspace?.workspaceFolders ?? [];
   const paths = new Set(folders.map((folder) => socketPath(folder.uri.fsPath)));
   for (const path of paths) {
@@ -83,7 +96,7 @@ export const bindSockets = async (onLog?: (event: LogEvent) => void): Promise<vo
     }
     const listener = createListener(path, (request) => {
       if (request.name === "setChatEmoji") {
-        return setChatEmoji(request.args, directories);
+        return setChatEmoji(request.args, directories, options.onChatEmoji);
       }
       if (request.name === "log") {
         const event = logEvent(request.args);
