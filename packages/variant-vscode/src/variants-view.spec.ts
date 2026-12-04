@@ -1,12 +1,33 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import * as vscode from "vscode";
 import { resetEditorFocus } from "./test/mock-vscode.ts";
+import { treeIconSvg } from "./tree-icon.ts";
 import { loadVariantClient } from "./variants-client.ts";
 import { fakeClient, record } from "./variants-test-support.ts";
 import type { VariantNode } from "./variants-tree.ts";
+
+const markSvg = readFileSync(fileURLToPath(new URL("../media/vw-mini-icon.svg", import.meta.url)), "utf8");
+const runningMark = treeIconSvg({ state: "watching", theme: "dark", mark: markSvg });
+
+/** `loading~spin` stays a theme icon. A down row is the packaged mark. A running row is that mark plus the dot. */
+const iconKind = (iconPath: vscode.TreeItem["iconPath"]): string => {
+  if (iconPath !== undefined && "id" in iconPath) {
+    return iconPath.id;
+  }
+  if (iconPath === undefined || !("fsPath" in iconPath)) {
+    return "";
+  }
+  if (iconPath.fsPath.endsWith("vw-mini-icon.svg")) {
+    return "mark";
+  }
+  return readFileSync(iconPath.fsPath, "utf8") === runningMark ? "mark-dot" : "other";
+};
+
 import { type ActivityLog, registerVariantsView, type ViewDeps } from "./variants-view.ts";
 
 const registerCommand = spyOn(vscode.commands, "registerCommand");
@@ -21,7 +42,11 @@ const createWebviewPanel = spyOn(vscode.window, "createWebviewPanel");
 const createInputBox = spyOn(vscode.window, "createInputBox");
 
 const context = (): vscode.ExtensionContext =>
-  ({ subscriptions: [], extensionUri: vscode.Uri.file("/ext") }) as unknown as vscode.ExtensionContext;
+  ({
+    subscriptions: [],
+    extensionUri: vscode.Uri.file(fileURLToPath(new URL("..", import.meta.url))),
+    globalStorageUri: vscode.Uri.file(mkdtempSync(join(tmpdir(), "vw-tree-icons-"))),
+  }) as unknown as vscode.ExtensionContext;
 
 const down = record("demo");
 const watching = record("demo", { mode: "watch", watches: { fe: { alive: true } } });
@@ -290,7 +315,7 @@ describe("inline actions", () => {
         if (!found) {
           throw new Error(`no ${slug}`);
         }
-        return (tree.treeDataProvider.getTreeItem(found).iconPath as vscode.ThemeIcon).id;
+        return iconKind(tree.treeDataProvider.getTreeItem(found).iconPath);
       };
 
       await command("variant.play")(node("demo"));
@@ -308,7 +333,7 @@ describe("inline actions", () => {
         await Promise.resolve();
       }
 
-      expect(icon("demo")).toBe("circle-filled");
+      expect(icon("demo")).toBe("mark-dot");
       expect(openExternal).toHaveBeenCalledTimes(1);
       expect(String(openExternal.mock.calls[0]?.[0])).toBe(url);
     } finally {
@@ -394,7 +419,7 @@ describe("inline actions", () => {
         if (!found) {
           throw new Error("no demo");
         }
-        return (tree.treeDataProvider.getTreeItem(found).iconPath as vscode.ThemeIcon).id;
+        return iconKind(tree.treeDataProvider.getTreeItem(found).iconPath);
       };
 
       await command("variant.play")(node("demo"));
@@ -425,7 +450,7 @@ describe("inline actions", () => {
         await Promise.resolve();
       }
 
-      expect(icon()).toBe("circle-filled");
+      expect(icon()).toBe("mark-dot");
       expect(openExternal).toHaveBeenCalledTimes(1);
       expect(String(openExternal.mock.calls[0]?.[0])).toBe(rowUrl);
     } finally {
@@ -498,7 +523,7 @@ describe("inline actions", () => {
         if (!found) {
           throw new Error("no demo");
         }
-        return (tree.treeDataProvider.getTreeItem(found).iconPath as vscode.ThemeIcon).id;
+        return iconKind(tree.treeDataProvider.getTreeItem(found).iconPath);
       };
 
       await command("variant.play")(node("demo"));
@@ -518,7 +543,7 @@ describe("inline actions", () => {
         }),
       ]);
 
-      expect(icon()).toBe("circle-filled");
+      expect(icon()).toBe("mark-dot");
       expect(openExternal).not.toHaveBeenCalled();
     } finally {
       fetchSpy.mockRestore();
@@ -589,7 +614,7 @@ describe("inline actions", () => {
         }),
       ]);
 
-      expect((row().iconPath as vscode.ThemeIcon).id).toBe("circle-outline");
+      expect(iconKind(row().iconPath)).toBe("mark");
       expect(String(row().tooltip)).toContain("stale");
       expect(openExternal).not.toHaveBeenCalled();
     } finally {
@@ -642,7 +667,7 @@ describe("inline actions", () => {
         throw new Error("no demo");
       }
 
-      expect((tree.treeDataProvider.getTreeItem(found).iconPath as vscode.ThemeIcon).id).toBe("circle-filled");
+      expect(iconKind(tree.treeDataProvider.getTreeItem(found).iconPath)).toBe("mark-dot");
       expect(openExternal).not.toHaveBeenCalled();
       expect(fetched).toEqual([]);
     } finally {
@@ -700,7 +725,7 @@ describe("inline actions", () => {
         throw new Error("no demo");
       }
 
-      expect((tree.treeDataProvider.getTreeItem(found).iconPath as vscode.ThemeIcon).id).toBe("circle-filled");
+      expect(iconKind(tree.treeDataProvider.getTreeItem(found).iconPath)).toBe("mark-dot");
       expect(fetched).toEqual([]);
       expect(openExternal).not.toHaveBeenCalled();
     } finally {
@@ -760,7 +785,7 @@ describe("inline actions", () => {
         throw new Error("no demo");
       }
 
-      expect((tree.treeDataProvider.getTreeItem(found).iconPath as vscode.ThemeIcon).id).toBe("circle-filled");
+      expect(iconKind(tree.treeDataProvider.getTreeItem(found).iconPath)).toBe("mark-dot");
       expect(fetched).toEqual([]);
       expect(openExternal).not.toHaveBeenCalled();
     } finally {
@@ -818,7 +843,7 @@ describe("inline actions", () => {
         if (!found) {
           throw new Error("no demo");
         }
-        return (tree.treeDataProvider.getTreeItem(found).iconPath as vscode.ThemeIcon).id;
+        return iconKind(tree.treeDataProvider.getTreeItem(found).iconPath);
       };
 
       await command("variant.play")(node("demo"));
@@ -836,7 +861,7 @@ describe("inline actions", () => {
       }
 
       expect(fetched.length).toBeGreaterThanOrEqual(2);
-      expect(icon()).toBe("circle-filled");
+      expect(icon()).toBe("mark-dot");
       expect(openExternal).toHaveBeenCalledTimes(1);
       expect(String(openExternal.mock.calls[0]?.[0])).toBe(url);
     } finally {

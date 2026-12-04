@@ -4116,6 +4116,13 @@ export class EventEmitter<T> {
   }
 }
 
+export enum ColorThemeKind {
+  Light = 1,
+  Dark = 2,
+  HighContrast = 3,
+  HighContrastLight = 4,
+}
+
 export class ThemeColor {
   constructor(readonly id: string) {}
 }
@@ -4293,16 +4300,20 @@ export const createWebviewViewStub = (viewType: string) => {
 const activeEditorListeners = new Set<(editor: unknown) => void>();
 const windowStateListeners = new Set<(state: { focused: boolean }) => void>();
 const textEditorSelectionListeners = new Set<() => void>();
+const colorThemeListeners = new Set<(theme: { kind: ColorThemeKind }) => void>();
 let activeTextEditor: unknown;
 let treesStartVisible = false;
+let activeColorThemeKind = ColorThemeKind.Dark;
 
 /** Drops editor-focus listeners and the active editor. Tests call this between cases. */
 export const resetEditorFocus = (): void => {
   activeTextEditor = undefined;
   treesStartVisible = false;
+  activeColorThemeKind = ColorThemeKind.Dark;
   activeEditorListeners.clear();
   windowStateListeners.clear();
   textEditorSelectionListeners.clear();
+  colorThemeListeners.clear();
 };
 
 export const window = {
@@ -4396,6 +4407,21 @@ export const window = {
       },
     };
     return box;
+  },
+  get activeColorTheme(): { kind: ColorThemeKind } {
+    return { kind: activeColorThemeKind };
+  },
+  onDidChangeActiveColorTheme: (listener: (theme: { kind: ColorThemeKind }) => void): Disposable => {
+    colorThemeListeners.add(listener);
+    return { dispose: () => colorThemeListeners.delete(listener) };
+  },
+  /** Sets the color theme and tells listeners. Tests use this. */
+  changeActiveColorTheme: (kind: ColorThemeKind): void => {
+    activeColorThemeKind = kind;
+    const theme = { kind: activeColorThemeKind };
+    for (const listener of [...colorThemeListeners]) {
+      listener(theme);
+    }
   },
   showInformationMessage: async (..._args: unknown[]): Promise<unknown> => undefined,
   showQuickPick: async <T>(_items: readonly T[] | Promise<readonly T[]>, _options?: unknown): Promise<T | undefined> =>

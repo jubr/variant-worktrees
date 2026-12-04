@@ -1,14 +1,19 @@
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import type { VariantRecord } from "variant-api";
-import {
-  formatUptime,
-  sortVariants,
-  stateOf,
-  UI_WATCH_KEY,
-  type VariantSort,
-  type VariantState,
-} from "variant-ui/state";
+import { formatUptime, sortVariants, stateOf, UI_WATCH_KEY, type VariantSort } from "variant-ui/state";
 import * as vscode from "vscode";
+import { type TreeIconTheme, treeIconSvg } from "./tree-icon.ts";
 import type { VariantsStore } from "./variants-store.ts";
+
+/** Where a row icon is read and written. The view supplies the extension paths and the active theme. */
+export type TreeIconSources = {
+  storagePath: string;
+  markPath: string;
+  theme: () => TreeIconTheme;
+  onDidChangeTheme?: (listener: () => void) => vscode.Disposable;
+};
 
 export type VariantNode =
   | { kind: "variant"; record: VariantRecord }
@@ -26,12 +31,6 @@ const SUPERSCRIPT_2 = "\u00b2";
 export const dbOnlySuffix = (hasGlyph: (char: string) => boolean = () => true): string =>
   ` ${hasGlyph(SUPERSCRIPT_D) ? SUPERSCRIPT_D : SUPERSCRIPT_2}`;
 
-const ICONS: Record<VariantState, string> = {
-  watching: "circle-filled",
-  up: "arrow-up",
-  down: "circle-outline",
-};
-
 /** The live UI server entry that `main` records, if there is one. */
 export const uiServerOf = (records: readonly VariantRecord[]): { url?: string; pid?: number } | undefined => {
   const watch = records.find((entry) => entry.slug === "main")?.watches?.[UI_WATCH_KEY];
@@ -44,11 +43,25 @@ export const uiServerOf = (records: readonly VariantRecord[]): { url?: string; p
   };
 };
 
-const variantItem = (record: VariantRecord, busy: boolean, confirming: boolean): vscode.TreeItem => {
+const cachedIcon = (icons: TreeIconSources, key: string, svg: string): vscode.Uri => {
+  const directory = join(icons.storagePath, "tree-icons");
+  const path = join(directory, `${createHash("sha256").update(key).digest("hex").slice(0, 20)}.svg`);
+  if (!existsSync(path)) {
+    mkdirSync(directory, { recursive: true });
+    writeFileSync(path, svg);
+  }
+  return vscode.Uri.file(path);
+};
+
+const variantItem = (
+  record: VariantRecord,
+  busy: boolean,
+  confirming: boolean,
+  icons?: TreeIconSources,
+): vscode.TreeItem => {
   const { state, stale } = stateOf(record);
-  // AIDEV-NOTE: the phase emoji only decorates the label; ids, sorting and the main-first rule use the slug.
-  const name = record.dbOnly ? `${record.slug}${dbOnlySuffix()}` : record.slug;
-  const label = record.phaseEmoji ? `${record.phaseEmoji} ${name}` : name;
+  // AIDEV-NOTE: the label is the slug; the phase emoji is the icon. ids, sorting and main-first use the slug.
+  const label = record.dbOnly ? `${record.slug}${dbOnlySuffix()}` : record.slug;
   const item = new vscode.TreeItem(label, vscode.TreeItemCollapsibleState.None);
   item.id = `variant:${record.slug}`;
   if (record.uptimeSeconds !== undefined) {
@@ -71,10 +84,23 @@ const variantItem = (record: VariantRecord, busy: boolean, confirming: boolean):
   }
   if (confirming) {
     item.iconPath = new vscode.ThemeIcon("loading~spin");
-  } else if (state === "watching") {
-    item.iconPath = new vscode.ThemeIcon(ICONS.watching, new vscode.ThemeColor("charts.green"));
-  } else {
-    item.iconPath = new vscode.ThemeIcon(ICONS[state]);
+  } else if (icons && !record.phaseEmoji && state === "down") {
+    item.iconPath = vscode.Uri.file(icons.markPath);
+  } else if (icons && !record.phaseEmoji) {
+    const theme = icons.theme();
+    item.iconPath = cachedIcon(
+      icons,
+      `mark|run|${theme}`,
+      treeIconSvg({ state, theme, mark: readFileSync(icons.markPath, "utf8") }),
+    );
+  } else if (icons && record.phaseEmoji) {
+    const theme = icons.theme();
+    const running = state === "watching" || state === "up";
+    item.iconPath = cachedIcon(
+      icons,
+      `${record.phaseEmoji}|${running ? "run" : "down"}|${theme}`,
+      treeIconSvg({ emoji: record.phaseEmoji, state, theme }),
+    );
   }
   item.contextValue = [
     "variant",
@@ -96,12 +122,15 @@ export class VariantsTreeProvider implements vscode.TreeDataProvider<VariantNode
   /** Bumped so a selected row's `TreeItem.id` changes and the host drops that selection. */
   private readonly generation = new Map<string, number>();
   private readonly stopListening: () => void;
+  private readonly themeSubscription: vscode.Disposable | undefined;
 
   constructor(
     private readonly store: VariantsStore,
     private readonly sort: () => VariantSort = () => "name-asc",
+    private readonly icons?: TreeIconSources,
   ) {
     this.stopListening = store.onDidChange(() => this.changed.fire(undefined));
+    this.themeSubscription = icons?.onDidChangeTheme?.(() => this.changed.fire(undefined));
   }
 
   /** Asks the view to read the records again, for example after `variant.sort` changes. */
@@ -179,6 +208,7 @@ export class VariantsTreeProvider implements vscode.TreeDataProvider<VariantNode
         node.record,
         this.store.pending().has(node.record.slug),
         this.confirming.has(node.record.slug),
+        this.icons,
       );
       const generation = this.generation.get(node.record.slug) ?? 0;
       if (generation > 0) {
@@ -214,6 +244,7 @@ export class VariantsTreeProvider implements vscode.TreeDataProvider<VariantNode
 
   dispose(): void {
     this.stopListening();
+    this.themeSubscription?.dispose();
     this.changed.dispose();
   }
 }
