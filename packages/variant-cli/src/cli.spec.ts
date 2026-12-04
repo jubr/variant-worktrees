@@ -44,11 +44,14 @@ const expectVersionOutput = (stdout: string, token: string, version: string): vo
 };
 
 describe("variant CLI", () => {
-  it("logs a lifecycle command and the arguments typed after it at info", async () => {
-    const result = await runCli(["list", "--verbose", "--log-level=info"]);
+  it("does not log list, with or without the flags typed after it", async () => {
+    const plain = await runCli(["list", "--log-level=info"]);
+    const verbose = await runCli(["list", "--verbose", "--log-level=info"]);
 
-    expect(result.exitCode).toBe(0);
-    expect(result.stderr).toContain("[info] list --verbose\n");
+    expect(plain.exitCode).toBe(0);
+    expect(verbose.exitCode).toBe(0);
+    expect(plain.stderr).not.toContain("[info] list");
+    expect(verbose.stderr).not.toContain("[info] list");
   });
 
   it("does not log config", async () => {
