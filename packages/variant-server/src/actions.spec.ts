@@ -1,10 +1,52 @@
 import { describe, expect, it } from "bun:test";
+import { createListener, socketPath } from "variant-ipc";
 import { record, withServer } from "./test-support.js";
 
 const JSON_HEADERS = { "content-type": "application/json" };
 const records = [record("main"), record("demo")];
 
 describe("action routes", () => {
+  it("sends watch, a reported line, and watch finished to the editor socket as ui", () =>
+    withServer(
+      async ({ call, client, directory }) => {
+        const requests: unknown[] = [];
+        const listener = createListener(socketPath(directory), (request) => {
+          requests.push(request);
+          return {};
+        });
+        await listener.start();
+        try {
+          const watch = client.watch.bind(client);
+          client.watch = async (slug, options) => {
+            options?.log?.("nothing was started");
+            return watch(slug, options);
+          };
+          const response = await call("POST", "/api/variants/demo/watch", { headers: JSON_HEADERS, body: "{}" });
+
+          expect(response.status).toBe(200);
+          expect(requests).toEqual([
+            { name: "log", args: { level: "info", message: "watch", origin: "ui", slug: "demo" } },
+            { name: "log", args: { level: "info", message: "nothing was started", origin: "ui", slug: "demo" } },
+            { name: "log", args: { level: "info", message: "watch finished", origin: "ui", slug: "demo" } },
+          ]);
+        } finally {
+          await listener.stop();
+        }
+      },
+      { records },
+    ));
+
+  it("starts the watch when no editor socket is listening", () =>
+    withServer(
+      async ({ call, client }) => {
+        const response = await call("POST", "/api/variants/demo/watch", { headers: JSON_HEADERS, body: "{}" });
+
+        expect(response.status).toBe(200);
+        expect(client.calls).toEqual(["watch demo"]);
+      },
+      { records },
+    ));
+
   it("starts a detached watch and answers 200", () =>
     withServer(
       async ({ call, client }) => {

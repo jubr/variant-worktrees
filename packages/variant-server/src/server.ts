@@ -4,6 +4,7 @@ import type { AddressInfo, Socket } from "node:net";
 import type { VariantClient } from "variant-api";
 import { followFile, linesFrom, readTail } from "./log-tail.js";
 import { type StaticApp, serveApp } from "./static.js";
+import { sendUiLog } from "./ui-log.js";
 
 /** What the server needs of the library: the records, their changes and the three actions. */
 export type UiClient = Pick<VariantClient, "list" | "subscribe" | "watch" | "down" | "implode">;
@@ -20,6 +21,8 @@ export interface UiServerOptions {
   token?: string;
   /** How often an idle event stream gets a comment line; 15 seconds by default. */
   keepAliveMs?: number;
+  /** Project directory whose editor socket receives action lines. Absent in a host that does not log. */
+  directory?: string;
 }
 
 export interface UiServer {
@@ -206,16 +209,29 @@ export const startUiServer = async (options: UiServerOptions): Promise<UiServer>
     if (name === "implode" && (slug === "main" || (body as { confirm?: unknown } | null)?.confirm !== true)) {
       return empty(response, 400);
     }
+    let chain = Promise.resolve();
+    const note = (message: string): void => {
+      const directory = options.directory;
+      if (directory === undefined) {
+        return;
+      }
+      chain = chain.then(() => sendUiLog(directory, message, slug));
+    };
+    note(name);
     try {
-      const quiet = { log: () => {} };
+      const report = { log: note };
       const result =
         name === "watch"
-          ? await options.client.watch(slug, { ...quiet, detach: true })
+          ? await options.client.watch(slug, { ...report, detach: true })
           : name === "down"
-            ? await options.client.down(slug, quiet)
-            : await options.client.implode(slug, quiet);
+            ? await options.client.down(slug, report)
+            : await options.client.implode(slug, report);
+      note(`${name} finished`);
+      await chain;
       sendJson(response, 200, result);
     } catch (error) {
+      note(`${name} failed`);
+      await chain;
       sendJson(response, 500, { error: error instanceof Error ? error.message : String(error) });
     }
   };

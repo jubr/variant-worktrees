@@ -208,6 +208,7 @@ export const withServer = async (
     abbr: options.abbr ?? "vw",
     staticDir: options.app?.(directory) ?? staticDir,
     ...(options.keepAliveMs === undefined ? {} : { keepAliveMs: options.keepAliveMs }),
+    directory,
   });
   const origin = `http://127.0.0.1:${server.port}`;
   const call: TestServer["call"] = (method, path, callOptions = {}) =>
