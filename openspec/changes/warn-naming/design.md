@@ -10,13 +10,13 @@ Cursor's `registerMCPServer` sets the server name to `extension-${sanitizedName}
 
 - One reader for operational files that drops the bad part, records a warning, and returns the rest.
 - Those warnings land on `config.warnings` and are printed, including warnings discovered while the command runs.
-- The socket sink keeps its timeout and its single attempt, without the three lines.
+- The socket sink keeps its write timeout, without the three debug lines. A connect that has not succeeded does not block the command. Connect failure is one trace line.
 
 **Non-Goals:**
 
 - A mode flag on `parseConfig` that softens `variants.yaml`. Structural errors there stay throws.
 - Persisting a cleaned file on read. The in-memory drop is what the command uses; a later write saves whatever that command writes.
-- Any change under `packages/variant-vscode` for the MCP row.
+- Renaming the extension id, or the VS Code provider id and label, which stay `variant`.
 
 ## Decisions
 
@@ -32,13 +32,17 @@ Alternative: loosen the Zod objects to `strip` and ignore bad values. That would
 
 Alternative: a process-global warning list beside the config. Rejected. The spec puts them on the resolved configuration, which `variant config` and the MCP config tool already return.
 
-### 3. Delete the three `logD` calls and leave the control flow
+### 3. Queue the editor log, and do not await a connect that has not succeeded
 
-Remove the `connected`, `write failed`, and `end` emissions. Keep one connection attempt, the one-second write limit, dropping the socket, and waiting for queued sends before exit. `connect failed` stays a debug line. The timeout starts when the connection succeeds, not when a `connected` line is logged.
+Remove the `connected`, `write failed`, and `end` emissions. Emit connect failure with `logT`, step `ipc`, once: `[trace] ipc connect failed: <reason>`. Step `ipc` is already excluded from the socket, so the trace line is not sent.
 
-### 4. Do not rename the MCP server
+The sink pushes socket-eligible events onto an in-process queue and returns. Connect starts in the background on the first such event. The command never awaits it. When the connect resolves as success while the process is alive, flush the queue in order on that connection. When it fails, schedule one later connect, also not awaited, and do not emit a second failure line. `finishCliLog` does not wait for a connect that is still pending or that failed. It may wait for writes that already started on a live connection, bounded by the existing one-second write limit. A pending connect is abandoned on exit so it cannot hold the process. Unsent events are dropped. A write timeout still drops the socket for the rest of that process and does not schedule the later connect.
 
-No registration field selects the identifier. Renaming `variant` only changes the tail (`user-jubr.variant-worktrees-extension-<name>`). An `mcp.json` key `jubr.variant-worktrees` would display as `user-jubr.variant-worktrees`, and would also write a config file the current registration requirement forbids. Leave `mcp-registration.ts` and the extension id alone.
+Alternative: keep awaiting connect in `finishCliLog` and only lower the log level. That still stalls `implode` on a socket that accepts slowly. Rejected.
+
+### 4. Register the Cursor server as `mcp`
+
+`registerServer` / `unregisterServer` use the name `mcp`. Cursor's identifier becomes `user-jubr.variant-worktrees-extension-mcp`. The VS Code provider id and the definition label stay `variant`, because that host is not the row in the screenshot and its contribution id is a separate string. No `mcp.json`. The extension id stays `jubr.variant-worktrees`.
 
 ## Risks / Trade-offs
 
@@ -46,6 +50,8 @@ No registration field selects the identifier. Renaming `variant` only changes th
 - [A later `up` or `watch` rewrites state from the recovered object and drops keys this reader does not know] → That is the same loss as today's strict reader refusing the file. Known `phase` and `chats` stay in the schema, so they are not dropped.
 - [`printWarnings` before and after `execute` could look like a double print] → The helper records what it already printed.
 - [An already shipped `0.0.13` binary still throws] → Only a binary that contains this reader is tolerant. No file-format change to appease the old binary.
+- [A short command exits before the later connect runs, so the editor misses those lines] → Delivery is best-effort. A live connection still flushes before exit, up to the one-second write limit. A connect that has not succeeded does not delay exit.
+- [Cursor still shows `-extension-`] → The only lever is the registered name. `mcp` replaces the `-variant` tail.
 
 ## Migration Plan
 
