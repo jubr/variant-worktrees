@@ -129,14 +129,23 @@ describe("the setChatEmoji command", () => {
     expect(String(warnings[0]?.[0])).toContain("chat-renamer.enable=false");
   });
 
-  it("logs one info line with its arguments and its result", async () => {
+  it("logs one trace line with its arguments and its result", async () => {
     const { entries } = await start();
 
     await commands["chat-renamer.setChatEmoji"]?.("c1", "🧪");
 
     const lines = entries.filter((entry) => entry.message.startsWith("setChatEmoji"));
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toEqual({ level: "info", message: 'setChatEmoji("c1", "🧪") -> "🧪 demo"' });
+    expect(lines[0]).toEqual({ level: "trace", message: 'setChatEmoji("c1", "🧪") -> "🧪 demo"' });
+  });
+
+  it("logs one debug line when the CLI calls it, and the line does not name the caller", async () => {
+    const { entries } = await start();
+
+    await commands["chat-renamer.setChatEmoji"]?.("c1", "🧪", "cli");
+
+    const lines = entries.filter((entry) => entry.message.startsWith("setChatEmoji"));
+    expect(lines).toEqual([{ level: "debug", message: 'setChatEmoji("c1", "🧪") -> "🧪 demo"' }]);
   });
 
   it("rejects naming the chat and logs one error line when the chat is not listed", async () => {

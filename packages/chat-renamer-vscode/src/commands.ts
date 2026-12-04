@@ -168,14 +168,21 @@ export const registerRenameChatCommands = (
         return true;
       }),
     ),
-    vscode.commands.registerCommand(
-      names.setChatEmoji,
-      logged(log, "setChatEmoji", async (id: string, emoji: string) => {
+    vscode.commands.registerCommand(names.setChatEmoji, async (id: string, emoji: string, source?: string) => {
+      const shown = `${JSON.stringify(id)}, ${JSON.stringify(emoji)}`;
+      const write = source === "cli" ? log.debug.bind(log) : log.trace.bind(log);
+      try {
         if (disabled()) {
+          write(`setChatEmoji(${shown}) -> false`);
           return false;
         }
-        return setChatEmoji(resolveChatRenameDeps(context), id, emoji);
-      }),
-    ),
+        const result = await setChatEmoji(resolveChatRenameDeps(context), id, emoji);
+        write(`setChatEmoji(${shown}) -> ${JSON.stringify(result ?? null)}`);
+        return result;
+      } catch (error) {
+        log.error(`setChatEmoji(${shown}) failed`, error);
+        throw error;
+      }
+    }),
   ];
 };
