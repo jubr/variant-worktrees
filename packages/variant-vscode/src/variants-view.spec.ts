@@ -12,9 +12,10 @@ import { fakeClient, record } from "./variants-test-support.ts";
 import type { VariantNode } from "./variants-tree.ts";
 
 const markSvg = readFileSync(fileURLToPath(new URL("../media/vw-mini-icon.svg", import.meta.url)), "utf8");
+const downMark = treeIconSvg({ state: "down", theme: "dark", mark: markSvg });
 const runningMark = treeIconSvg({ state: "watching", theme: "dark", mark: markSvg });
 
-/** `loading~spin` stays a theme icon. A down row is the packaged mark. A running row is that mark plus the dot. */
+/** `loading~spin` stays a theme icon. A down row is the framed mark. A running row is that mark plus the dot. */
 const iconKind = (iconPath: vscode.TreeItem["iconPath"]): string => {
   if (iconPath !== undefined && "id" in iconPath) {
     return iconPath.id;
@@ -22,10 +23,11 @@ const iconKind = (iconPath: vscode.TreeItem["iconPath"]): string => {
   if (iconPath === undefined || !("fsPath" in iconPath)) {
     return "";
   }
-  if (iconPath.fsPath.endsWith("vw-mini-icon.svg")) {
+  const text = readFileSync(iconPath.fsPath, "utf8");
+  if (text === downMark) {
     return "mark";
   }
-  return readFileSync(iconPath.fsPath, "utf8") === runningMark ? "mark-dot" : "other";
+  return text === runningMark ? "mark-dot" : "other";
 };
 
 import { type ActivityLog, registerVariantsView, type ViewDeps } from "./variants-view.ts";

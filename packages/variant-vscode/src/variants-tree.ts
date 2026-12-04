@@ -43,9 +43,9 @@ export const uiServerOf = (records: readonly VariantRecord[]): { url?: string; p
   };
 };
 
-const cachedIcon = (icons: TreeIconSources, key: string, svg: string): vscode.Uri => {
+const cachedIcon = (icons: TreeIconSources, svg: string): vscode.Uri => {
   const directory = join(icons.storagePath, "tree-icons");
-  const path = join(directory, `${createHash("sha256").update(key).digest("hex").slice(0, 20)}.svg`);
+  const path = join(directory, `${createHash("sha256").update(svg).digest("hex").slice(0, 20)}.svg`);
   if (!existsSync(path)) {
     mkdirSync(directory, { recursive: true });
     writeFileSync(path, svg);
@@ -84,23 +84,12 @@ const variantItem = (
   }
   if (confirming) {
     item.iconPath = new vscode.ThemeIcon("loading~spin");
-  } else if (icons && !record.phaseEmoji && state === "down") {
-    item.iconPath = vscode.Uri.file(icons.markPath);
   } else if (icons && !record.phaseEmoji) {
     const theme = icons.theme();
-    item.iconPath = cachedIcon(
-      icons,
-      `mark|run|${theme}`,
-      treeIconSvg({ state, theme, mark: readFileSync(icons.markPath, "utf8") }),
-    );
+    item.iconPath = cachedIcon(icons, treeIconSvg({ state, theme, mark: readFileSync(icons.markPath, "utf8") }));
   } else if (icons && record.phaseEmoji) {
     const theme = icons.theme();
-    const running = state === "watching" || state === "up";
-    item.iconPath = cachedIcon(
-      icons,
-      `${record.phaseEmoji}|${running ? "run" : "down"}|${theme}`,
-      treeIconSvg({ emoji: record.phaseEmoji, state, theme }),
-    );
+    item.iconPath = cachedIcon(icons, treeIconSvg({ emoji: record.phaseEmoji, state, theme }));
   }
   item.contextValue = [
     "variant",

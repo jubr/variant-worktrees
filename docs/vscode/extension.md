@@ -36,7 +36,7 @@ When the workspace already uses variants or looks ready for them, and `variant.a
 A focused file inside the main checkout or a variant worktree highlights its row, without taking editor focus.
 The view follows changes made by the CLI, an agent over MCP or another window within seconds.
 `main` stays pinned first, under the UI server item.
-A variant whose spec skills reported a phase uses that emoji as its row icon, drawn at 50% saturation, and the tooltip names the phase.
+A variant whose spec skills reported a phase uses that emoji as its row icon, drawn at 25% saturation, and the tooltip names the phase.
 The label is the slug. The variants app still shows the emoji before the slug.
 The emoji comes from [`variant chat`](/guide/cli#variant-chat); sorting still uses the slug.
 [`variant.phase.treeEmoji`](/guide/configuration#variant-phase-treeemoji) set to `hide` takes the emoji out of the view, and the row then uses the monochrome mark `vw-mini-icon.svg`.
@@ -71,7 +71,8 @@ The browser command opens the same page, and starts the server in the editor whe
 
 ### Rows
 
-Each row's icon is the phase emoji at 50% saturation, or `vw-mini-icon.svg` when the variant has none, with a filled green dot in the upper right only while the variant is running (`watching` or `up`).
+Each row's icon is the phase emoji at 25% saturation, or `vw-mini-icon.svg` when the variant has none, drawn a little smaller inside a hairline box in the text color.
+A filled green dot sits snug in the top-right corner only while the variant is running (`watching` or `up`).
 A down row, including a stale one, has no dot.
 The label is the slug, the description is the uptime, and the tooltip names the state, mode, URL, worktree and whether `implode` would succeed.
 A variant that exists only in the database has a small `d` after the slug.

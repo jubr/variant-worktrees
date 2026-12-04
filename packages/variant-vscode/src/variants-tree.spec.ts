@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -83,7 +83,7 @@ describe("variants tree", () => {
   describe("the phase emoji", () => {
     const labels = (provider: VariantsTreeProvider): unknown[] => items(provider).map(({ item }) => item.label);
 
-    it("uses the half-saturated emoji as the icon of a down row", async () => {
+    it("uses the quarter-saturated emoji as the icon of a down row", async () => {
       const { provider } = await started([record("demo", { phase: "iterate", phaseEmoji: "🔨" })]);
       const item = items(provider).find(
         (entry) => entry.node.kind === "variant" && entry.node.record.slug === "demo",
@@ -126,11 +126,13 @@ describe("variants tree", () => {
       expect(labels(provider)).toEqual(["main", "demo"]);
     });
 
-    it("points a down row with no emoji at the packaged mark", async () => {
+    it("draws a down row with no emoji as the framed mark", async () => {
+      const mark = readFileSync(iconSources.markPath, "utf8");
       const { provider } = await started([record("demo")]);
-      const iconPath = items(provider).find((entry) => entry.item.label === "demo")?.item.iconPath;
 
-      expect(iconPath && "fsPath" in iconPath ? iconPath.fsPath : "").toBe(iconSources.markPath);
+      expect(iconSvg(items(provider).find((entry) => entry.item.label === "demo")?.item.iconPath)).toBe(
+        treeIconSvg({ state: "down", theme: "dark", mark }),
+      );
     });
 
     it("draws a running row with no emoji as the mark plus the dot", async () => {
@@ -237,8 +239,7 @@ describe("variants tree", () => {
 
     expect(iconSvg(row("a-watching")?.iconPath)).toBe(treeIconSvg({ state: "watching", theme: "dark", mark }));
     expect(iconSvg(row("b-up")?.iconPath)).toBe(treeIconSvg({ state: "up", theme: "dark", mark }));
-    const downIcon = row("c-down")?.iconPath;
-    expect(downIcon && "fsPath" in downIcon ? downIcon.fsPath : "").toBe(iconSources.markPath);
+    expect(iconSvg(row("c-down")?.iconPath)).toBe(treeIconSvg({ state: "down", theme: "dark", mark }));
   });
 
   it("names the state in words in the tooltip, with mode, URL and worktree", async () => {
@@ -396,7 +397,10 @@ describe("variants tree", () => {
 
     provider.hold("demo");
     expect((icon() as vscode.ThemeIcon).id).toBe("loading~spin");
-    expect(existsSync(join(storagePath, "tree-icons"))).toBe(false);
+    const duringHold = readdirSync(join(storagePath, "tree-icons")).map((name) =>
+      readFileSync(join(storagePath, "tree-icons", name), "utf8"),
+    );
+    expect(duringHold.some((svg) => svg.includes("🔨"))).toBe(false);
 
     provider.release("demo");
     expect(iconSvg(icon())).toContain("🔨");
