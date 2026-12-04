@@ -1,5 +1,5 @@
 import type { VariantRecord } from "variant-api";
-import { UI_WATCH_KEY } from "variant-ui/state";
+import { shownUrl, UI_WATCH_KEY } from "variant-ui/state";
 import * as vscode from "vscode";
 import { outputModeForExtensions } from "./output-mode.ts";
 import type { LoadClient } from "./variants-client.ts";
@@ -67,7 +67,8 @@ export const createActions = (deps: ActionDeps): VariantActions => {
     (deps.kill ?? process.kill)(pid, "SIGTERM");
   };
   const requireUrl = (slug: string): string => {
-    const url = find(slug)?.url;
+    const record = find(slug);
+    const url = record === undefined ? undefined : shownUrl(record);
     if (url === undefined) {
       throw new Error(`${slug} has no URL`);
     }

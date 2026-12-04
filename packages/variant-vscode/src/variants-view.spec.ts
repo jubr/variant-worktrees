@@ -1196,7 +1196,28 @@ describe("inline actions", () => {
   });
 
   it("open URL opens the record's URL in the external browser", async () => {
-    const { command, node } = await open([record("demo", { url: "http://demo.vw.localhost:62100" })]);
+    const { command, node } = await open([
+      record("demo", {
+        watches: { fe: { alive: true, url: "http://demo.vw.localhost:62100" } },
+      }),
+    ]);
+
+    await command("variant.openUrl")(node("demo"));
+
+    expect(String(openExternal.mock.calls[0]?.[0])).toBe("http://demo.vw.localhost:62100");
+  });
+
+  it("opens the alive watch url and not a dead one", async () => {
+    const { command, node } = await open([
+      record("demo", {
+        mode: "watch",
+        url: "http://dead.example",
+        watches: {
+          be: { alive: false, url: "http://dead.example" },
+          fe: { alive: true, url: "http://demo.vw.localhost:62100" },
+        },
+      }),
+    ]);
 
     await command("variant.openUrl")(node("demo"));
 
@@ -1204,7 +1225,11 @@ describe("inline actions", () => {
   });
 
   it("opens the row URL in the external browser and does not open a Cursor browser tab", async () => {
-    const { command, node } = await open([record("demo", { url: "http://demo.vw.localhost:62100" })]);
+    const { command, node } = await open([
+      record("demo", {
+        watches: { fe: { alive: true, url: "http://demo.vw.localhost:62100" } },
+      }),
+    ]);
 
     await command("variant.openUrlExternal")(node("demo"));
 
@@ -1213,7 +1238,11 @@ describe("inline actions", () => {
   });
 
   it("opens the row URL in a Cursor browser tab and does not open the external browser", async () => {
-    const { command, node } = await open([record("demo", { url: "http://demo.vw.localhost:62100" })]);
+    const { command, node } = await open([
+      record("demo", {
+        watches: { fe: { alive: true, url: "http://demo.vw.localhost:62100" } },
+      }),
+    ]);
 
     await command("variant.openUrlCursor")(node("demo"));
 

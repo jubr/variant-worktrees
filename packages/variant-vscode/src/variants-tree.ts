@@ -2,7 +2,14 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { VariantRecord } from "variant-api";
-import { formatUptime, sortVariants, stateOf, UI_WATCH_KEY, type VariantSort } from "variant-ui/state";
+import {
+  formatUptime,
+  shownUrl,
+  sortVariants,
+  stateOf,
+  UI_WATCH_KEY,
+  type VariantSort,
+} from "variant-ui/state";
 import * as vscode from "vscode";
 import { directoryHasWatches } from "./configured-watches.ts";
 import { type TreeIconTheme, treeIconSvg } from "./tree-icon.ts";
@@ -70,6 +77,7 @@ const variantItem = (
   hasWatch = false,
 ): vscode.TreeItem => {
   const { state, stale } = stateOf(record);
+  const url = shownUrl(record);
   // AIDEV-NOTE: the label is the slug; the phase emoji is the icon. ids, sorting and main-first use the slug.
   const label = record.dbOnly ? `${record.slug}${dbOnlySuffix()}` : record.slug;
   const item = new vscode.TreeItem(label, vscode.TreeItemCollapsibleState.None);
@@ -82,7 +90,7 @@ const variantItem = (
     `State: ${state}${stale ? " (stale record: its processes are gone)" : ""}`,
     ...(record.phase ? [`Phase: ${record.phase}`] : []),
     `Mode: ${record.mode ?? "none"}`,
-    `URL: ${record.url ?? "none"}`,
+    `URL: ${url ?? "none"}`,
     `Worktree: ${record.worktree ?? "none"}`,
     ...(record.dbOnly ? ["Database only: the worktree is gone"] : []),
     `Implode would ${record.implodeClean === false ? "fail" : "succeed"}`,
@@ -110,7 +118,7 @@ const variantItem = (
     record.implodeClean === false ? "dirty" : "clean",
     ...(hasWatch ? ["has-watch"] : []),
     ...(record.log === undefined ? [] : ["has-log"]),
-    ...(record.url === undefined ? [] : ["has-url"]),
+    ...(url === undefined ? [] : ["has-url"]),
   ].join(" ");
   return item;
 };

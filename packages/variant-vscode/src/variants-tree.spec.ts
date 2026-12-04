@@ -281,7 +281,12 @@ describe("variants tree", () => {
 
   it("names the state in words in the tooltip, with mode, URL and worktree", async () => {
     const { provider } = await started([
-      record("a-watching", { ...watching, url: "http://a.vw.localhost:62100", worktree: "/work/_v-a-watching" }),
+      record("a-watching", {
+        ...watching,
+        url: "http://dead.example",
+        worktree: "/work/_v-a-watching",
+        watches: { fe: { alive: true, url: "http://a.vw.localhost:62100" } },
+      }),
       record("b-up", up),
       record("c-down"),
       record("d-dirty", { implodeClean: false }),
@@ -475,7 +480,12 @@ describe("variants tree", () => {
   it("sets context values the menus select on", async () => {
     const { provider } = await started([
       record("main"),
-      record("demo", { ...up, log: "/work/_v-demo/variants.watch.log", url: "http://demo" }),
+      record("demo", {
+        ...up,
+        log: "/work/_v-demo/variants.watch.log",
+        url: "http://dead.example",
+        watches: { fe: { alive: true, url: "http://demo" } },
+      }),
     ]);
 
     const rows = items(provider);
@@ -506,6 +516,32 @@ describe("variants tree", () => {
       rmSync(withWatch, { recursive: true, force: true });
       rmSync(without, { recursive: true, force: true });
     }
+  });
+
+  it("hides a url whose watch is not running", async () => {
+    const dead = "http://demo.vw.localhost:62100";
+    const alive = "http://demo.vw.localhost:62060";
+    const { provider } = await started([
+      record("dead", { url: dead, watches: { fe: { alive: false, url: dead } } }),
+      record("demo", {
+        mode: "watch",
+        url: dead,
+        watches: {
+          be: { alive: false, url: dead },
+          fe: { alive: true, url: alive },
+        },
+      }),
+    ]);
+    const row = (label: string): vscode.TreeItem | undefined =>
+      items(provider).find((entry) => entry.item.label === label)?.item;
+
+    expect(row("dead")?.contextValue).not.toContain("has-url");
+    expect(String(row("dead")?.tooltip)).toContain("URL: none");
+    expect(String(row("dead")?.tooltip)).not.toContain(dead);
+    expect(row("demo")?.contextValue).toContain("watching");
+    expect(row("demo")?.contextValue).toContain("has-url");
+    expect(String(row("demo")?.tooltip)).toContain(`URL: ${alive}`);
+    expect(String(row("demo")?.tooltip)).not.toContain(dead);
   });
 
   it("lists Database unreachable first and drops it when contact returns", async () => {
