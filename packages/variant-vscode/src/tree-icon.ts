@@ -12,34 +12,30 @@ const CHARTS_GREEN: Record<TreeIconTheme, string> = {
   "high-contrast-light": "#374e06",
 };
 
-/** The tree draws every row icon in this slot. The glyph sits inside it, a little smaller. */
+/** The tree draws every row icon in this slot. The glyph sits inside it, shifted left of center. */
 const SIZE = 16;
 const GLYPH = 14;
-const GLYPH_AT = (SIZE - GLYPH) / 2;
+const GLYPH_X = 0;
+const GLYPH_Y = 1;
 
 const escapeXml = (value: string): string =>
   value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
-/** Hairline box in the text foreground. The stroke stays inside the slot. */
-const frame = (): string => {
+/** Hairline box at half opacity. Running rows use charts.green; the rest use the text foreground. */
+const frame = (running: boolean, theme: TreeIconTheme): string => {
   const stroke = 0.5;
   const inset = stroke / 2;
   const side = SIZE - stroke;
-  return `<rect x="${inset}" y="${inset}" width="${side}" height="${side}" fill="none" stroke="currentColor" stroke-width="${stroke}"/>`;
-};
-
-/** Three times the old eighth-of-the-slot dot, flush with the top and right edges. */
-const runningDot = (theme: TreeIconTheme): string => {
-  const radius = (SIZE / 8) * 3;
-  return `<circle cx="${SIZE - radius}" cy="${radius}" r="${radius}" fill="${CHARTS_GREEN[theme]}"/>`;
+  const color = running ? CHARTS_GREEN[theme] : "currentColor";
+  return `<rect x="${inset}" y="${inset}" width="${side}" height="${side}" fill="none" stroke="${color}" stroke-opacity="0.5" stroke-width="${stroke}"/>`;
 };
 
 const embedMark = (mark: string): string => {
   const inner = mark.replace(/^\s*<svg\b[^>]*>/, "").replace(/<\/svg>\s*$/, "");
-  return `<svg x="${GLYPH_AT}" y="${GLYPH_AT}" width="${GLYPH}" height="${GLYPH}" viewBox="0 0 24 24">${inner}</svg>`;
+  return `<svg x="${GLYPH_X}" y="${GLYPH_Y}" width="${GLYPH}" height="${GLYPH}" viewBox="0 0 24 24">${inner}</svg>`;
 };
 
-/** Phase emoji at 25% saturation, or the packaged mark, inside a hairline text-color box. */
+/** Phase emoji at 25% saturation, or the packaged mark, inside a half-transparent hairline box. */
 export const treeIconSvg = (input: {
   emoji?: string;
   state: TreeIconState;
@@ -47,18 +43,17 @@ export const treeIconSvg = (input: {
   mark?: string;
 }): string => {
   const running = input.state === "watching" || input.state === "up";
-  const dot = running ? runningDot(input.theme) : "";
   const open = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SIZE} ${SIZE}" width="${SIZE}" height="${SIZE}">`;
+  const box = frame(running, input.theme);
   if ((input.emoji === undefined || input.emoji === "") && input.mark !== undefined) {
-    return [open, embedMark(input.mark), frame(), dot, `</svg>`].join("");
+    return [open, embedMark(input.mark), box, `</svg>`].join("");
   }
   const emoji = input.emoji ?? "";
   return [
     open,
     `<defs><filter id="phase"><feColorMatrix type="saturate" values="0.25"/></filter></defs>`,
-    `<text filter="url(#phase)" x="2" y="13" font-size="12">${escapeXml(emoji)}</text>`,
-    frame(),
-    dot,
+    `<text filter="url(#phase)" x="1" y="13" font-size="12">${escapeXml(emoji)}</text>`,
+    box,
     `</svg>`,
   ].join("");
 };

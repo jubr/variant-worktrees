@@ -71,9 +71,10 @@ The browser command opens the same page, and starts the server in the editor whe
 
 ### Rows
 
-Each row's icon is the phase emoji at 25% saturation, or `vw-mini-icon.svg` when the variant has none, drawn a little smaller inside a hairline box in the text color.
-A filled green dot sits snug in the top-right corner only while the variant is running (`watching` or `up`).
-A down row, including a stale one, has no dot.
+Each row's icon is the phase emoji at 25% saturation, or `vw-mini-icon.svg` when the variant has none, drawn a little smaller and shifted left inside a hairline box.
+The box is half transparent, in the text color.
+Its outline is green only while the variant is running (`watching` or `up`).
+A down row, including a stale one, keeps the text-color outline.
 The label is the slug, the description is the uptime, and the tooltip names the state, mode, URL, worktree and whether `implode` would succeed.
 A variant that exists only in the database has a small `d` after the slug.
 

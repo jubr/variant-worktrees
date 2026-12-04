@@ -15,7 +15,7 @@ const markSvg = readFileSync(fileURLToPath(new URL("../media/vw-mini-icon.svg", 
 const downMark = treeIconSvg({ state: "down", theme: "dark", mark: markSvg });
 const runningMark = treeIconSvg({ state: "watching", theme: "dark", mark: markSvg });
 
-/** `loading~spin` stays a theme icon. A down row is the framed mark. A running row is that mark plus the dot. */
+/** `loading~spin` stays a theme icon. A down row is the framed mark. A running row is that mark inside a green outline. */
 const iconKind = (iconPath: vscode.TreeItem["iconPath"]): string => {
   if (iconPath !== undefined && "id" in iconPath) {
     return iconPath.id;

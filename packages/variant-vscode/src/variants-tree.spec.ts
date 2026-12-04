@@ -414,7 +414,7 @@ describe("variants tree", () => {
     await running;
   });
 
-  it("rewrites a running dot when the theme kind changes", async () => {
+  it("rewrites a running outline when the theme kind changes", async () => {
     let theme: TreeIconTheme = "dark";
     const listeners = new Set<() => void>();
     const { provider } = await started([record("demo", { phase: "iterate", phaseEmoji: "🔨", ...watching })], true, {
@@ -430,16 +430,16 @@ describe("variants tree", () => {
     provider.onDidChangeTreeData(() => {
       fired += 1;
     });
-    const fill = (): string => iconSvg(items(provider).find((entry) => entry.item.label === "demo")?.item.iconPath);
+    const stroke = (): string => iconSvg(items(provider).find((entry) => entry.item.label === "demo")?.item.iconPath);
 
-    expect(fill()).toContain('fill="#89D185"');
+    expect(stroke()).toContain('stroke="#89D185"');
     theme = "high-contrast-light";
     for (const listener of listeners) {
       listener();
     }
 
     expect(fired).toBe(1);
-    expect(fill()).toContain('fill="#374e06"');
+    expect(stroke()).toContain('stroke="#374e06"');
   });
 
   it("sets context values the menus select on", async () => {
