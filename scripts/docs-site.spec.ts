@@ -1514,3 +1514,28 @@ describe("README links into the documentation site", () => {
     expect(dead).toEqual([]);
   });
 });
+
+describe("the variants page layout", () => {
+  const prose = (html: string): string => decodeEntities(html.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ");
+
+  test("the Extension page names the panel panes, the live URL, the output channel and @ui", () => {
+    const text = prose(bodyOf(page("vscode/extension.html")));
+
+    expect(text).toContain("variants list");
+    expect(text).toContain("content frame");
+    expect(text).toContain("watch log");
+    expect(text).toContain("shown only while that watch is running");
+    expect(text).toContain("Variant Worktrees - <slug>");
+    expect(text).toContain("removed when that variant is imploded");
+    expect(text).toContain("ends with @ui");
+  });
+
+  test("the variant ui section names the favicon and the panes", () => {
+    const text = prose(sectionOf(page("guide/cli.html"), "variant-ui"));
+
+    expect(text).toContain("favicon");
+    expect(text).toContain("variants list");
+    expect(text).toContain("content frame");
+    expect(text).toContain("watch log");
+  });
+});
