@@ -37,8 +37,7 @@ A focused file inside the main checkout or a variant worktree highlights its row
 The view follows changes made by the CLI, an agent over MCP or another window within seconds.
 `main` stays pinned first, under the UI server item.
 A variant whose spec skills reported a phase uses that emoji as its row icon, drawn at 50% saturation, and the tooltip names the phase.
-The label is the slug.
-The variants app still shows the emoji before the slug.
+The label is the slug. The variants app still shows the emoji before the slug.
 The emoji comes from [`variant chat`](/guide/cli#variant-chat); sorting still uses the slug.
 [`variant.phase.treeEmoji`](/guide/configuration#variant-phase-treeemoji) set to `hide` takes the emoji out of the view, and the row then uses the monochrome mark `vw-mini-icon.svg`.
 

@@ -153,7 +153,9 @@ variant:
 ### `variant.phase.treeEmoji`
 
 `show` (default) or `hide`.
-`hide` takes the phase emoji out of the Variant Worktrees view and the app. The view then uses the monochrome mark `vw-mini-icon.svg`. The phase is still recorded and shown as text.
+`hide` takes the phase emoji out of the Variant Worktrees view and the app.
+The view then uses the monochrome mark `vw-mini-icon.svg`.
+The phase is still recorded and shown as text.
 
 ```yaml
 variant:
