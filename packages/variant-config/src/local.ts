@@ -380,7 +380,7 @@ export interface RuntimeReadError {
 /**
  * The local runtime states of a workspace: exactly `<root>/<prefix>*\/.cache/variant/state.yaml` and
  * `<main>/.cache/variant/state.yaml`, falling back to `variants.local.yaml` when `state.yaml` is absent. A file
- * without a slug is left out. A recoverable problem is a warning and does not fail the search. `VARIANT_*` overrides
+ * that yields no runtime is left out. A recoverable problem is a warning and does not fail the search. `VARIANT_*` overrides
  * are not applied: they describe only the variant that is being run.
  * Specification: openspec/specs/variant-config/cfg-runtime/spec.md
  */
@@ -402,7 +402,7 @@ export const readRuntimes = (
     try {
       const { runtime, warnings: found } = readLocal(dir, env);
       warnings.push(...found);
-      if (runtime?.slug) {
+      if (runtime) {
         states.push({ dir, runtime });
       }
     } catch (error) {

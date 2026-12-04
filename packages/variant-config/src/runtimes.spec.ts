@@ -83,6 +83,26 @@ describe("readRuntimes", () => {
       });
     }));
 
+  it("returns a state.yaml that records watches and has no slug", () =>
+    withRoot((root, put) => {
+      const main = join(root, "variant-worktrees");
+      put(
+        "variant-worktrees/.cache/variant/state.yaml",
+        "watches:\n  variant-ui:\n    port: 62100\n    pid: 4242\n    url: http://ui.vw.localhost:62100\n",
+      );
+
+      const { states, errors, warnings } = readRuntimes({ root, prefix: "_v-", main });
+
+      expect(states).toEqual([
+        {
+          dir: main,
+          runtime: { watches: { "variant-ui": { port: 62100, pid: 4242, url: "http://ui.vw.localhost:62100" } } },
+        },
+      ]);
+      expect(errors).toEqual([]);
+      expect(warnings).toEqual([]);
+    }));
+
   it("returns a state.yaml that has an unknown key, without that key, and warns", () =>
     withRoot((root, put) => {
       put("_v-demo/.cache/variant/state.yaml", "slug: demo\ncolour: blue\n");
