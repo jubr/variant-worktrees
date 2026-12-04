@@ -4,6 +4,9 @@ import * as vscode from "vscode";
 import { outputModeForExtensions } from "./output-mode.ts";
 import type { LoadClient } from "./variants-client.ts";
 
+/** A lifecycle line recorded from the variants UI. The channel text ends with this, never ` [ui]`. */
+export const withUiOrigin = (message: string): string => `${message} @ui`;
+
 /** The extension log an action writes to. */
 export interface ActivityLog {
   info(message: string, fields?: Record<string, unknown>): void;
@@ -49,7 +52,7 @@ export interface VariantActions {
 }
 
 export const createActions = (deps: ActionDeps): VariantActions => {
-  const report = { log: (line: string) => deps.log?.info(line) };
+  const report = { log: (line: string) => deps.log?.info(withUiOrigin(line)) };
   const find = (slug: string): VariantRecord | undefined => deps.records().find((entry) => entry.slug === slug);
   /** The item directory: its worktree, which for `main` is the main checkout. Absent in a fixture that never set one. */
   const directoryOf = (slug: string): string | undefined => {

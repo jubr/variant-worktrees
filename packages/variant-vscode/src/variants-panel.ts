@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { type ActionRequest, attachWebviewHost, type WebviewHost } from "variant-ui/protocol";
 import { variantSort } from "variant-ui/state";
 import * as vscode from "vscode";
-import type { ActivityLog, VariantActions } from "./variants-actions.ts";
+import { type ActivityLog, type VariantActions, withUiOrigin } from "./variants-actions.ts";
 import { type LoadClient, messageOf, recordSource } from "./variants-client.ts";
 import type { VariantsStore } from "./variants-store.ts";
 import type { WatchLogChannels } from "./watch-log-channel.ts";
@@ -97,12 +97,12 @@ export const createPanelManager = (deps: PanelDeps): PanelManager => {
 
   const run = async (request: ActionRequest): Promise<void> => {
     const fields = { slug: request.slug };
-    deps.log?.info(request.action, fields);
+    deps.log?.info(withUiOrigin(request.action), fields);
     try {
       await perform(request);
-      deps.log?.info(`${request.action} finished`, fields);
+      deps.log?.info(withUiOrigin(`${request.action} finished`), fields);
     } catch (error) {
-      deps.log?.error(`${request.action} failed`, error, fields);
+      deps.log?.error(withUiOrigin(`${request.action} failed`), error, fields);
       throw error;
     }
   };

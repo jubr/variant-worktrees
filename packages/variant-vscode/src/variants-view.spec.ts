@@ -957,7 +957,7 @@ describe("inline actions", () => {
     await command("variant.implode")(node("demo"));
 
     expect(fake.calls).toEqual([]);
-    expect(entries).toEqual(['implode cancelled {"slug":"demo"}']);
+    expect(entries).toEqual(['implode cancelled @ui {"slug":"demo"}']);
   });
 
   it("shows a non-modal force warning and does not implode before a choice", async () => {
@@ -1044,7 +1044,7 @@ describe("inline actions", () => {
     ]);
     expect(fake.calls).toEqual([]);
     expect(view.store.records().map((entry) => entry.slug)).toContain("demo");
-    expect(entries).toEqual(['implode cancelled {"slug":"demo"}']);
+    expect(entries).toEqual(['implode cancelled @ui {"slug":"demo"}']);
   });
 
   it("leaves the variant and logs implode cancelled when the force warning is dismissed", async () => {
@@ -1064,7 +1064,7 @@ describe("inline actions", () => {
     ]);
     expect(fake.calls).toEqual([]);
     expect(view.store.records().map((entry) => entry.slug)).toContain("demo");
-    expect(entries).toEqual(['implode cancelled {"slug":"demo"}']);
+    expect(entries).toEqual(['implode cancelled @ui {"slug":"demo"}']);
   });
 
   it("implodes with force and skips the clean modal when Force is chosen", async () => {
@@ -1092,7 +1092,12 @@ describe("inline actions", () => {
     const reported = fake.calls[0]?.options as { log?: (line: string) => void } | undefined;
     reported?.log?.("nothing was started");
 
-    expect(entries).toEqual(['watch {"slug":"demo"}', 'watch finished {"slug":"demo"}', "nothing was started {}"]);
+    expect(entries).toEqual([
+      'watch @ui {"slug":"demo"}',
+      'watch finished @ui {"slug":"demo"}',
+      "nothing was started @ui {}",
+    ]);
+    expect(entries.join("")).not.toContain(" [ui]");
   });
 
   it("shows the message of a failing action as an error notification", async () => {
@@ -1110,7 +1115,7 @@ describe("inline actions", () => {
     await command("variant.implode")(node("demo"));
 
     expect(showErrorMessage).toHaveBeenCalledWith("Variant demo is not merged into main");
-    expect(entries).toEqual(['implode failed Variant demo is not merged into main {"slug":"demo"}']);
+    expect(entries).toEqual(['implode failed @ui Variant demo is not merged into main {"slug":"demo"}']);
   });
 
   it("shows a non-modal error when watch fails and logs that failure", async () => {
@@ -1127,7 +1132,7 @@ describe("inline actions", () => {
     await command("variant.play")(node("demo"));
 
     expect(showErrorMessage).toHaveBeenCalledWith("mise failed");
-    expect(entries).toEqual(['watch failed mise failed {"slug":"demo"}']);
+    expect(entries).toEqual(['watch failed @ui mise failed {"slug":"demo"}']);
   });
 
   it("shows a non-modal error when down fails and logs that failure", async () => {
@@ -1144,7 +1149,7 @@ describe("inline actions", () => {
     await command("variant.stop")(node("demo"));
 
     expect(showErrorMessage).toHaveBeenCalledWith("no such variant");
-    expect(entries).toEqual(['stop failed no such variant {"slug":"demo"}']);
+    expect(entries).toEqual(['stop failed @ui no such variant {"slug":"demo"}']);
   });
 
   it("shows a non-modal error when a forced implode fails and logs that failure", async () => {
@@ -1163,7 +1168,7 @@ describe("inline actions", () => {
     await command("variant.implodeDirty")(node("demo"));
 
     expect(showErrorMessage).toHaveBeenCalledWith("worktree is locked");
-    expect(entries).toEqual(['implode failed worktree is locked {"slug":"demo"}']);
+    expect(entries).toEqual(['implode failed @ui worktree is locked {"slug":"demo"}']);
   });
 
   it("shows a progress icon and no actions on the item while the action runs", async () => {

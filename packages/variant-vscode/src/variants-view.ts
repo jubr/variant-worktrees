@@ -7,7 +7,7 @@ import * as vscode from "vscode";
 import { activeVariant } from "./active-variant.ts";
 import { createConfigMigration } from "./config-migration.ts";
 import type { TreeIconTheme } from "./tree-icon.ts";
-import { type ActivityLog, createActions, type VariantActions } from "./variants-actions.ts";
+import { type ActivityLog, createActions, type VariantActions, withUiOrigin } from "./variants-actions.ts";
 import { openInBrowser, readServerToken } from "./variants-browser.ts";
 import { type LoadClient, loadVariantClient, messageOf } from "./variants-client.ts";
 import { autoExpandEnabled, expandVariantsView } from "./variants-expand.ts";
@@ -389,12 +389,12 @@ export const registerVariantsView = (context: vscode.ExtensionContext, deps: Vie
    * Cancelling before this is called leaves no finished entry.
    */
   const record = async (name: string, task: () => Promise<void>, fields?: Record<string, unknown>): Promise<void> => {
-    log?.info(name, fields);
+    log?.info(withUiOrigin(name), fields);
     try {
       await task();
-      log?.info(`${name} finished`, fields);
+      log?.info(withUiOrigin(`${name} finished`), fields);
     } catch (error) {
-      log?.error(`${name} failed`, error, fields);
+      log?.error(withUiOrigin(`${name} failed`), error, fields);
       throw error;
     }
   };
@@ -414,7 +414,7 @@ export const registerVariantsView = (context: vscode.ExtensionContext, deps: Vie
       return;
     }
     if (slug !== "main" && !(await confirmImplode(slug))) {
-      log?.info("implode cancelled", { slug });
+      log?.info(withUiOrigin("implode cancelled"), { slug });
       return;
     }
     return attempt("implode", () => store.run(slug, () => actions.implode(slug)), { slug });
@@ -498,7 +498,7 @@ export const registerVariantsView = (context: vscode.ExtensionContext, deps: Vie
       if (worktree !== undefined) {
         const report = await implodeReport(slug, loadClient, store.records());
         if (report.length > 0) {
-          log?.info(report);
+          log?.info(withUiOrigin(report));
         }
       }
       const choice = await vscode.window.showWarningMessage(
@@ -507,7 +507,7 @@ export const registerVariantsView = (context: vscode.ExtensionContext, deps: Vie
         "Force",
       );
       if (choice !== "Force") {
-        log?.info("implode cancelled", { slug });
+        log?.info(withUiOrigin("implode cancelled"), { slug });
         return;
       }
       return attempt("implode", () => store.run(slug, () => actions.implode(slug, { force: true })), { slug });

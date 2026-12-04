@@ -343,6 +343,41 @@ describe("variants panel", () => {
     }
   });
 
+  it("records play with @ui on the start line, a reported line, and the finish line", async () => {
+    const entries: string[] = [];
+    const fake = fakeClient([record("demo")]);
+    const store = createVariantsStore({ loadClient: async () => fake.client, hasConfig: () => true });
+    await store.start();
+    const log = {
+      info: (message: string, fields?: Record<string, unknown>) =>
+        entries.push(`${message} ${JSON.stringify(fields ?? {})}`),
+      error: () => entries.push("error"),
+    };
+    const page = fakePanel();
+    createWebviewPanel.mockImplementation((() => page.panel) as never);
+    const manager = createPanelManager({
+      extensionUri: vscode.Uri.file("/ext"),
+      loadClient: async () => fake.client,
+      actions: createActions({ loadClient: async () => fake.client, records: store.records, log }),
+      store,
+      log,
+      nonce: () => "n0nce",
+      readIndex: () => INDEX,
+    });
+    await manager.open();
+
+    await page.send({ type: "action", id: 7, action: "watch", slug: "demo" });
+    const reported = fake.calls[0]?.options as { log?: (line: string) => void } | undefined;
+    reported?.log?.("nothing was started");
+
+    expect(entries).toEqual([
+      'watch @ui {"slug":"demo"}',
+      'watch finished @ui {"slug":"demo"}',
+      "nothing was started @ui {}",
+    ]);
+    expect(entries.join("")).not.toContain(" [ui]");
+  });
+
   it("runs play of the page as a detached watch and shows the result", async () => {
     const { manager, page, fake } = await setup();
     await manager.open();

@@ -234,7 +234,7 @@ export const writeLibraryEvent = (
   if (isListCommandLog(event.message)) {
     return;
   }
-  const line = event.origin === undefined ? formatVariantLog(event) : `${formatVariantLog(event)} @${event.origin}`;
+  const line = formatVariantLog(event);
   writeMain(event.level, line);
   channels.note(event.slug, line);
 };
