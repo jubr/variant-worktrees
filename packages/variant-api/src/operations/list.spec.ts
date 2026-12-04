@@ -125,12 +125,24 @@ describe("list with runtime facts", () => {
       expect(record?.url).toBeUndefined();
     }));
 
-  it("still lists the other variants when one runtime file is invalid", () =>
-    withProject(async (_directory, put, list) => {
+  it("lists a variant whose runtime file has an unknown key and warns", () =>
+    withProject(async (directory, put) => {
       put("_v-bad/variants.local.yaml", "runtime:\n  nope: 1\n");
       put("_v-demo/variants.local.yaml", "runtime:\n  slug: demo\n");
+      const config = loadConfig({ cwd: directory, env: {} });
+      const slugs = (
+        await createVariantClient({
+          config,
+          cwd: directory,
+          stateDir: join(directory, ".cache", "variants"),
+          worktree: false,
+        }).list()
+      ).map((variant) => variant.slug);
 
-      expect((await list()).map((variant) => variant.slug)).toEqual(["demo"]);
+      expect(slugs).toEqual(["bad", "demo"]);
+      expect(config.warnings).toEqual([
+        `${join(directory, "_v-bad", "variants.local.yaml")}: unknown key runtime.nope`,
+      ]);
     }));
 
   it("reads createdMs from runtime.createdAt and changedMs from the later modification time", () =>
