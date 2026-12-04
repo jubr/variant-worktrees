@@ -56,10 +56,10 @@ describe("variants view manifest", () => {
       expect(build).toContain('target: "node22"');
     });
 
-    it("embeds the library and the app, not the server", () => {
+    it("embeds the library, the app, and the UI server", () => {
       expect(manifest.dependencies["variant-api"]).toBe("workspace:*");
       expect(manifest.dependencies["variant-ui"]).toBe("workspace:*");
-      expect(manifest.dependencies["variant-server"]).toBeUndefined();
+      expect(manifest.dependencies["variant-server"]).toBe("workspace:*");
     });
   });
 });
@@ -133,11 +133,11 @@ const onEitherView = (rest: string): string => (rest === "" ? eitherView : `${ei
 const menu = (name: "view/title" | "view/item/context"): MenuEntry[] => manifest.contributes.menus?.[name] ?? [];
 
 describe("activity bar manifest", () => {
-  it("contributes one Variant Worktrees activity-bar container and no panel container", () => {
+  it("contributes one Variant activity-bar container and no panel container", () => {
     expect(manifest.contributes.viewsContainers?.activitybar).toEqual([
       {
         id: "variantWorktrees",
-        title: "Variant Worktrees",
+        title: "Variant",
         icon: "media/vw-mini-icon.svg",
       },
     ]);

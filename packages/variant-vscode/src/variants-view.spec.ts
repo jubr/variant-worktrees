@@ -17,6 +17,7 @@ const showErrorMessage = spyOn(vscode.window, "showErrorMessage");
 const showTextDocument = spyOn(vscode.window, "showTextDocument");
 const openTextDocument = spyOn(vscode.workspace, "openTextDocument");
 const openExternal = spyOn(vscode.env, "openExternal");
+const createWebviewPanel = spyOn(vscode.window, "createWebviewPanel");
 const createInputBox = spyOn(vscode.window, "createInputBox");
 
 const context = (): vscode.ExtensionContext =>
@@ -1171,6 +1172,40 @@ describe("UI server item", () => {
     expect(kills).toEqual([[4242, "SIGTERM"]]);
   });
 
+  it("closes a server this process hosts without signaling it", async () => {
+    const hosted = record("main", {
+      watches: { "variant-ui": { alive: true, pid: process.pid, url: "http://ui.vw.localhost:64000" } },
+    });
+    let stopped = 0;
+    const { command, kills } = await open([hosted], {
+      uiHost: {
+        start: () => Promise.reject(new Error("already running")),
+        stopOwned: (pid) => {
+          stopped = pid;
+          return Promise.resolve(pid === process.pid);
+        },
+      },
+    });
+
+    await command("variant.stopUiServer")();
+
+    expect(stopped).toBe(process.pid);
+    expect(kills).toEqual([]);
+  });
+
+  it("starts the hosted server when the title opens a browser and none is running", async () => {
+    const { command } = await open([record("main")], {
+      uiHost: {
+        start: () => Promise.resolve({ url: "http://ui.vw.localhost:64000", token: "fresh" }),
+        stopOwned: () => Promise.resolve(false),
+      },
+    });
+
+    await command("variant.openVariantsExternal")();
+
+    expect(String(openExternal.mock.calls[0]?.[0])).toBe("http://ui.vw.localhost:64000/?token=fresh");
+  });
+
   it("reports that no server runs when there is none", async () => {
     const { command, kills } = await open([record("main")]);
 
@@ -1182,8 +1217,6 @@ describe("UI server item", () => {
 });
 
 describe("panel and web page commands", () => {
-  const createWebviewPanel = spyOn(vscode.window, "createWebviewPanel");
-
   it("opens the panel", async () => {
     createWebviewPanel.mockClear();
     const { command } = await open([down], { readIndex: () => "<html><head></head><body></body></html>" });
@@ -1278,7 +1311,7 @@ describe("manifest contributions", () => {
     expect(play?.icon).toBe("$(play)");
   });
 
-  it("puts Sort in the view title immediately left of Open Variants Panel", () => {
+  it("puts Sort in the view title immediately left of Open in external browser", () => {
     const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
       contributes: {
         menus: { "view/title": Array<{ command?: string; submenu?: string; group?: string }> };
@@ -1294,8 +1327,8 @@ describe("manifest contributions", () => {
       "variant.sort.created-desc",
       "variant.sort.changed-asc",
       "variant.sort.changed-desc",
-      "variant.openPanel",
-      "variant.openInBrowser",
+      "variant.openVariantsExternal",
+      "variant.openSettings",
     ]);
   });
 
@@ -1355,6 +1388,9 @@ describe("manifest contributions", () => {
       "variant.openUrlCursor",
       "variant.openPanel",
       "variant.openInBrowser",
+      "variant.openVariantsExternal",
+      "variant.openVariantsPanel",
+      "variant.openSettings",
       "variant.stopUiServer",
       "variant.create",
     ]) {
@@ -1427,7 +1463,72 @@ describe("manifest contributions", () => {
     expect(commands.find((entry) => entry.command === "variant.openInBrowser")?.title).toBe(
       "Variant: Open Variants in Browser",
     );
-    expect(menus["view/title"]?.find((entry) => entry.command === "variant.openInBrowser")?.group).toBe("navigation@3");
+  });
+
+  it("opens the external browser from the title and the panel with Alt", async () => {
+    const external = commands.find((entry) => entry.command === "variant.openVariantsExternal");
+    const panel = commands.find((entry) => entry.command === "variant.openVariantsPanel");
+    const title = menus["view/title"]?.find((entry) => entry.command === "variant.openVariantsExternal");
+    const hidden = menus.commandPalette?.filter((entry) => entry.when === "false").map((entry) => entry.command);
+
+    expect(external?.title).toBe("Open in external browser");
+    expect(external?.icon).toBe("$(link-external)");
+    expect(panel?.title).toBe("Open Variants panel");
+    expect(panel?.icon).toBe("$(layout-panel)");
+    expect(title?.alt).toBe("variant.openVariantsPanel");
+    expect(title?.group).toBe("navigation@2");
+    expect(title?.when).toBe("(view == variant.variants || view == variant.worktrees)");
+    expect(menus["view/title"]?.some((entry) => entry.command === "variant.openPanel")).toBe(false);
+    expect(menus["view/title"]?.some((entry) => entry.command === "variant.openInBrowser")).toBe(false);
+    expect(commands.find((entry) => entry.command === "variant.openPanel")?.title).toBe("Variant: Open Variants Panel");
+    expect(hidden).toEqual(
+      expect.arrayContaining(["variant.openVariantsExternal", "variant.openVariantsPanel", "variant.openSettings"]),
+    );
+
+    const server = record("main", {
+      watches: { "variant-ui": { alive: true, pid: 1, url: "http://ui.vw.localhost:62100" } },
+    });
+    registerCommand.mockClear();
+    const running = await open([server], { readToken: () => "t0ken" });
+    openExternal.mockClear();
+    createWebviewPanel.mockClear();
+
+    await running.command("variant.openVariantsExternal")();
+
+    expect(String(openExternal.mock.calls[0]?.[0])).toBe("http://ui.vw.localhost:62100/?token=t0ken");
+    expect(createWebviewPanel).not.toHaveBeenCalled();
+
+    registerCommand.mockClear();
+    const { command } = await open([down], {
+      readIndex: () => "<html><head></head><body></body></html>",
+    });
+    openExternal.mockClear();
+    createWebviewPanel.mockClear();
+
+    await command("variant.openVariantsPanel")();
+
+    expect(createWebviewPanel.mock.calls.map((call) => call[0])).toEqual(["variant.panel"]);
+    expect(openExternal).not.toHaveBeenCalled();
+  });
+
+  it("opens Variant Worktrees settings from the title gear", async () => {
+    const settings = commands.find((entry) => entry.command === "variant.openSettings");
+    const title = menus["view/title"]?.find((entry) => entry.command === "variant.openSettings");
+
+    expect(settings?.title).toBe("Variant Worktrees settings");
+    expect(settings?.icon).toBe("$(gear)");
+    expect(title?.group).toBe("navigation@3");
+    expect(title?.when).toBe("(view == variant.variants || view == variant.worktrees)");
+
+    registerCommand.mockClear();
+    const { command } = await open();
+    executeCommand.mockClear();
+    openExternal.mockClear();
+
+    await command("variant.openSettings")();
+
+    expect(executeCommand).toHaveBeenCalledWith("workbench.action.openSettings", "@ext:jubr.variant-worktrees");
+    expect(openExternal).not.toHaveBeenCalled();
   });
 
   it("adds the panel and the web page to the context menu of a variant", () => {

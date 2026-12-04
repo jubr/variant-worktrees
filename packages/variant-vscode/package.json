@@ -14,7 +14,8 @@
     "variant-ipc": "workspace:*",
     "variant-log": "workspace:*",
     "variant-mcp": "workspace:*",
-    "variant-ui": "workspace:*"
+    "variant-ui": "workspace:*",
+    "variant-server": "workspace:*"
   },
   "devDependencies": {
     "@types/bun": "latest",
@@ -123,6 +124,21 @@
         "command": "variant.openInBrowser",
         "title": "Variant: Open Variants in Browser",
         "icon": "$(link-external)"
+      },
+      {
+        "command": "variant.openVariantsExternal",
+        "title": "Open in external browser",
+        "icon": "$(link-external)"
+      },
+      {
+        "command": "variant.openVariantsPanel",
+        "title": "Open Variants panel",
+        "icon": "$(layout-panel)"
+      },
+      {
+        "command": "variant.openSettings",
+        "title": "Variant Worktrees settings",
+        "icon": "$(gear)"
       },
       {
         "command": "variant.stopUiServer",
@@ -349,7 +365,7 @@
       "activitybar": [
         {
           "id": "variantWorktrees",
-          "title": "Variant Worktrees",
+          "title": "Variant",
           "icon": "media/vw-mini-icon.svg"
         }
       ]
@@ -448,6 +464,18 @@
           "when": "workspaceFolderCount > 0"
         },
         {
+          "command": "variant.openVariantsExternal",
+          "when": "false"
+        },
+        {
+          "command": "variant.openVariantsPanel",
+          "when": "false"
+        },
+        {
+          "command": "variant.openSettings",
+          "when": "false"
+        },
+        {
           "command": "variant.onboardingInit",
           "when": "workspaceFolderCount > 0"
         },
@@ -517,12 +545,13 @@
           "group": "navigation@1"
         },
         {
-          "command": "variant.openPanel",
+          "command": "variant.openVariantsExternal",
+          "alt": "variant.openVariantsPanel",
           "when": "(view == variant.variants || view == variant.worktrees)",
           "group": "navigation@2"
         },
         {
-          "command": "variant.openInBrowser",
+          "command": "variant.openSettings",
           "when": "(view == variant.variants || view == variant.worktrees)",
           "group": "navigation@3"
         }

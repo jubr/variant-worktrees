@@ -76,7 +76,7 @@ The extension SHALL contribute a view titled `Variant Worktrees` to the Explorer
 
 ### Requirement: Inline actions
 
-Each variant row's run control SHALL be an inline action of the native tree, and so SHALL its implode control when the row is not `main`. The host shows an inline action while the pointer is over the row or the row is selected. The run control SHALL be the play icon with tooltip `variant watch` when the state is `down`, and SHALL start a detached watch. The extension log SHALL name that activity `watch`. The run control SHALL be a square stop icon when the state is `watching` or `up`, and SHALL bring the variant down. Exactly one of those two controls SHALL be shown. When the record has a URL, the row SHALL show an Open url control immediately left of that run control, with the same external-link icon as the section header's Open Variants in Browser. A row with no URL SHALL show no Open url control. Activating Open url without Alt SHALL open that URL in the external browser and SHALL NOT open an editor tab. The tooltip SHALL be `Open url in external browser`. While Alt is held, the tooltip SHALL be `Open url in Cursor browser`, and activating Open url SHALL open that URL in a Cursor browser tab and SHALL NOT open the external browser. The button tooltip SHALL NOT depend on which row is under the pointer. The row tooltip SHALL still name the URL. Play, stop, and implode SHALL run with the row's slug and with the row's directory as the working directory: the variant's worktree, or the main checkout when the row is `main`. The panel's watch, down, and implode SHALL use that same slug and directory. When the workspace folder is the variant root, these actions SHALL NOT use that folder as the working directory. The implode control SHALL be an explosion icon and SHALL be the rightmost of these inline controls. The `main` row SHALL show no implode control. Every other row SHALL show the explosion. It SHALL be enabled when `implodeClean` is not false. When `implodeClean` is false, the control SHALL be a muted explosion whose tooltip is its title, because a disabled inline command is omitted. The enabled tooltip SHALL say implode would succeed. The muted tooltip SHALL say implode would fail. An enabled implode SHALL first ask for confirmation in a modal dialog that names the variant and SHALL call `implode` only when the person accepts. A muted implode SHALL NOT open that dialog. Activating it SHALL write the implode report for that slug, the same text `variant implode` prints including its ANSI color, to the extension output, which shows those colors, and SHALL then show a non-modal notification whose text is ``Clean implode failed, do you want to `--force`?`` and whose buttons are `Cancel` and `Force`. Producing that report SHALL NOT remove the worktree and SHALL NOT call `implode`. Choosing `Cancel` or dismissing the notification SHALL NOT call `implode`. Choosing `Force` SHALL call `implode` with force and SHALL NOT open the clean-implode modal. The context menu SHALL add show output (opens the record's `log` file in an editor, enabled when it has one), open URL (when the record has one), open the panel, and open the web page. A failing action SHALL show its error message as a non-modal error notification and record that failure, with the message, in the extension log. A failure of watch, down, or implode, including an implode started with force, SHALL show that error message in that notification. Every action SHALL be recorded in that log when it starts and when it finishes, with the slug it applies to, and the lines the action itself reports SHALL be recorded there too. A cancelled implode, including `Cancel` or a dismissal of the force notification, SHALL be recorded as cancelled and SHALL NOT be recorded as finished. While an action runs, the row SHALL show a progress indicator and SHALL offer no inline action. After a watch this view started has returned, and until that watch is confirmed up, the row SHALL show a loading icon (`loading~spin`) instead of the watching icon. Confirmation SHALL be asynchronous and SHALL NOT block the tree. The watch is up when every watch that has both a URL and a `ready` path has a live pid and an HTTP GET of that URL joined with that watch's `ready` path has returned status 200. The extension SHALL check each such URL once a second until that last 200 arrives or a pid that check needs is gone. `ready` starts with `/` and the join keeps one slash, so `http://host:port` and `/index.html` become `http://host:port/index.html`. On the first check of a watch the extension log SHALL record a debug line `[watch] {name} URL try {url}`, where `{name}` is the watch key and `{url}` is the joined URL. On the first status 200 of that watch the extension log SHALL record a debug line `[watch] {name} URL 200 {url}`. A later check SHALL NOT record another try line or another 200 line for that watch. The first time the last of those watches returns 200 after this view started the watch, the extension SHALL open the row URL in the external browser once, and SHALL NOT open it again until the watch has been down and this view has started it again. A variant that already returns 200 for every such watch when the view loads SHALL NOT be opened. When a pid that check needs is gone before its GET returns 200, the row SHALL leave the loading icon and show the down or stale state it already shows for a dead process. A variant with no watch that has both a URL and a `ready` path SHALL keep the existing pid-alive state, SHALL NOT be fetched, and SHALL NOT be opened by this check. The extension SHALL NOT invent `/health`. When this extension starts a watch, the default output mode SHALL be `tty` if any enabled extension has a description containing both `log` and `ansi`, ignoring case, and `no-tty` otherwise. A watch that sets `output.mode` SHALL keep that mode.
+Each variant row's run control SHALL be an inline action of the native tree, and so SHALL its implode control when the row is not `main`. The host shows an inline action while the pointer is over the row or the row is selected. The run control SHALL be the play icon with tooltip `variant watch` when the state is `down`, and SHALL start a detached watch. The extension log SHALL name that activity `watch`. The run control SHALL be a square stop icon when the state is `watching` or `up`, and SHALL bring the variant down. Exactly one of those two controls SHALL be shown. When the record has a URL, the row SHALL show an Open url control immediately left of that run control, with the same external-link icon as the section header's Open in external browser. A row with no URL SHALL show no Open url control. Activating Open url without Alt SHALL open that URL in the external browser and SHALL NOT open an editor tab. The tooltip SHALL be `Open url in external browser`. While Alt is held, the tooltip SHALL be `Open url in Cursor browser`, and activating Open url SHALL open that URL in a Cursor browser tab and SHALL NOT open the external browser. The button tooltip SHALL NOT depend on which row is under the pointer. The row tooltip SHALL still name the URL. Play, stop, and implode SHALL run with the row's slug and with the row's directory as the working directory: the variant's worktree, or the main checkout when the row is `main`. The panel's watch, down, and implode SHALL use that same slug and directory. When the workspace folder is the variant root, these actions SHALL NOT use that folder as the working directory. The implode control SHALL be an explosion icon and SHALL be the rightmost of these inline controls. The `main` row SHALL show no implode control. Every other row SHALL show the explosion. It SHALL be enabled when `implodeClean` is not false. When `implodeClean` is false, the control SHALL be a muted explosion whose tooltip is its title, because a disabled inline command is omitted. The enabled tooltip SHALL say implode would succeed. The muted tooltip SHALL say implode would fail. An enabled implode SHALL first ask for confirmation in a modal dialog that names the variant and SHALL call `implode` only when the person accepts. A muted implode SHALL NOT open that dialog. Activating it SHALL write the implode report for that slug, the same text `variant implode` prints including its ANSI color, to the extension output, which shows those colors, and SHALL then show a non-modal notification whose text is ``Clean implode failed, do you want to `--force`?`` and whose buttons are `Cancel` and `Force`. Producing that report SHALL NOT remove the worktree and SHALL NOT call `implode`. Choosing `Cancel` or dismissing the notification SHALL NOT call `implode`. Choosing `Force` SHALL call `implode` with force and SHALL NOT open the clean-implode modal. The context menu SHALL add show output (opens the record's `log` file in an editor, enabled when it has one), open URL (when the record has one), open the panel, and open the web page. A failing action SHALL show its error message as a non-modal error notification and record that failure, with the message, in the extension log. A failure of watch, down, or implode, including an implode started with force, SHALL show that error message in that notification. Every action SHALL be recorded in that log when it starts and when it finishes, with the slug it applies to, and the lines the action itself reports SHALL be recorded there too. A cancelled implode, including `Cancel` or a dismissal of the force notification, SHALL be recorded as cancelled and SHALL NOT be recorded as finished. While an action runs, the row SHALL show a progress indicator and SHALL offer no inline action. After a watch this view started has returned, and until that watch is confirmed up, the row SHALL show a loading icon (`loading~spin`) instead of the watching icon. Confirmation SHALL be asynchronous and SHALL NOT block the tree. The watch is up when every watch that has both a URL and a `ready` path has a live pid and an HTTP GET of that URL joined with that watch's `ready` path has returned status 200. The extension SHALL check each such URL once a second until that last 200 arrives or a pid that check needs is gone. `ready` starts with `/` and the join keeps one slash, so `http://host:port` and `/index.html` become `http://host:port/index.html`. On the first check of a watch the extension log SHALL record a debug line `[watch] {name} URL try {url}`, where `{name}` is the watch key and `{url}` is the joined URL. On the first status 200 of that watch the extension log SHALL record a debug line `[watch] {name} URL 200 {url}`. A later check SHALL NOT record another try line or another 200 line for that watch. The first time the last of those watches returns 200 after this view started the watch, the extension SHALL open the row URL in the external browser once, and SHALL NOT open it again until the watch has been down and this view has started it again. A variant that already returns 200 for every such watch when the view loads SHALL NOT be opened. When a pid that check needs is gone before its GET returns 200, the row SHALL leave the loading icon and show the down or stale state it already shows for a dead process. A variant with no watch that has both a URL and a `ready` path SHALL keep the existing pid-alive state, SHALL NOT be fetched, and SHALL NOT be opened by this check. The extension SHALL NOT invent `/health`. When this extension starts a watch, the default output mode SHALL be `tty` if any enabled extension has a description containing both `log` and `ansi`, ignoring case, and `no-tty` otherwise. A watch that sets `output.mode` SHALL keep that mode.
 
 #### Scenario: Play
 
@@ -320,7 +320,7 @@ Each variant row's run control SHALL be an inline action of the native tree, and
 
 ### Requirement: Sort order
 
-The view title SHALL show a Sort menu immediately to the left of Open Variants Panel. The menu SHALL offer `name-asc`, `name-desc`, `created-asc`, `created-desc`, `changed-asc`, and `changed-desc`, labelled `Name (A→Z)`, `Name (Z→A)`, `Created (old→new)`, `Created (new→old)`, `Changed (old→new)`, and `Changed (new→old)`. The Sort control's tooltip SHALL name the selected label, for example `Sort: Created (new→old)`. The menu SHALL show a check on the selected item and on no other item. Choosing one SHALL store it in the setting `variant.sort`, which defaults to `name-asc`, and the same setting changed from the Settings editor SHALL reorder the view. `name` orders by slug. `created` orders by `createdMs` and `changed` by `changedMs`. A missing time SHALL sort as older than every known time. Ascending SHALL be smaller first. An equal key SHALL break the tie by slug ascending. This order SHALL apply to every variant except `main`, which stays first. The UI server item SHALL stay above the variants.
+The view title SHALL show a Sort menu immediately to the left of Open in external browser. The menu SHALL offer `name-asc`, `name-desc`, `created-asc`, `created-desc`, `changed-asc`, and `changed-desc`, labelled `Name (A→Z)`, `Name (Z→A)`, `Created (old→new)`, `Created (new→old)`, `Changed (old→new)`, and `Changed (new→old)`. The Sort control's tooltip SHALL name the selected label, for example `Sort: Created (new→old)`. The menu SHALL show a check on the selected item and on no other item. Choosing one SHALL store it in the setting `variant.sort`, which defaults to `name-asc`, and the same setting changed from the Settings editor SHALL reorder the view. `name` orders by slug. `created` orders by `createdMs` and `changed` by `changedMs`. A missing time SHALL sort as older than every known time. Ascending SHALL be smaller first. An equal key SHALL break the tie by slug ascending. This order SHALL apply to every variant except `main`, which stays first. The UI server item SHALL stay above the variants.
 
 #### Scenario: Default order
 
@@ -330,7 +330,7 @@ The view title SHALL show a Sort menu immediately to the left of Open Variants P
 #### Scenario: Menu placement
 
 - **WHEN** the view title menu is read
-- **THEN** the Sort menu is in the navigation group ahead of Open Variants Panel
+- **THEN** the Sort menu is in the navigation group ahead of Open in external browser
 
 #### Scenario: Changed descending
 
@@ -351,6 +351,65 @@ The view title SHALL show a Sort menu immediately to the left of Open Variants P
 
 - **WHEN** the Sort menu is opened and `variant.sort` is `name-asc`
 - **THEN** `Name (A→Z)` has a check before it and the other five labels do not
+
+### Requirement: Title launch
+
+The Explorer **Variant Worktrees** section and the activity-bar **Variant Worktrees** tree SHALL each show one title launch control, immediately to the right of Sort, and SHALL NOT show separate title buttons for the panel and for the external browser. The control's icon SHALL be the external-link icon and its title SHALL be `Open in external browser`. The control SHALL have an alternate titled `Open Variants panel`. With Alt not held, the tooltip SHALL be two lines. The first line SHALL be `Open in external browser`. The second line SHALL be the host's Alt modifier label in brackets, then a space, then `Open Variants panel`. On macOS that second line SHALL be `[⌥] Open Variants panel`. Activating the control without Alt SHALL open the URL of the UI server of the project, with its token, in the external browser, and SHALL NOT open the Variants panel and SHALL NOT open an editor tab. When no UI server runs, activating the control without Alt SHALL start that server in the extension host, without running the `variant` command, and SHALL then open the new server's URL with its token. Stopping a server this extension started SHALL close it and SHALL NOT signal the extension host. `variant ui --stop`, while the extension hosts the server, SHALL NOT signal the extension host. While Alt is held, the tooltip SHALL be `Open Variants panel`, the icon SHALL be the panel icon, and activating the control SHALL open the Variants panel and SHALL NOT open the external browser. That panel opening SHALL NOT depend on a UI server.
+
+#### Scenario: One launch control
+
+- **WHEN** the title actions of either Variant Worktrees tree are read
+- **THEN** one launch control is present and there is no separate title button for the panel and no separate title button for the external browser
+
+#### Scenario: External browser
+
+- **WHEN** a person activates the launch control without Alt and the UI server is running
+- **THEN** the external browser opens the server URL with its token and the Variants panel does not open
+
+#### Scenario: Resting tooltip
+
+- **WHEN** a person points at the launch control without holding Alt
+- **THEN** the tooltip's first line is `Open in external browser` and its second line is the host's bracketed Alt modifier label followed by `Open Variants panel`
+- **AND** on macOS that second line is `[⌥] Open Variants panel`
+
+#### Scenario: Panel while Alt is held
+
+- **WHEN** a person holds Alt and activates the launch control, whether or not a UI server is running
+- **THEN** the tooltip is `Open Variants panel`, the icon is the panel icon, the Variants panel opens, and the external browser does not open
+
+#### Scenario: No server
+
+- **WHEN** no UI server runs and a person activates the launch control without Alt
+- **THEN** the extension starts the UI server in the extension host without running the `variant` command, and the external browser opens the new server's URL with its token
+
+#### Scenario: Stop does not signal the extension host
+
+- **WHEN** this extension started the UI server and a person stops that server from the tree
+- **THEN** the server closes and the extension host process is not signaled
+
+#### Scenario: CLI stop leaves the extension host alone
+
+- **WHEN** this extension hosts the UI server and `variant ui --stop` runs
+- **THEN** the extension host process is not signaled
+
+### Requirement: Settings gear
+
+The same two view titles SHALL show a gear icon as the rightmost title action, immediately to the right of the launch control. Activating it SHALL open the editor Settings with the search query `@ext:jubr.variant-worktrees`, listing the settings of the Variant Worktrees extension. It SHALL NOT open a browser and SHALL NOT require a UI server.
+
+#### Scenario: Rightmost gear
+
+- **WHEN** the title actions of either Variant Worktrees tree are read
+- **THEN** the gear is the last title action and the launch control is the action immediately before it
+
+#### Scenario: Filtered settings
+
+- **WHEN** a person activates the gear
+- **THEN** the editor Settings opens with the search query `@ext:jubr.variant-worktrees`
+
+#### Scenario: No server needed
+
+- **WHEN** no UI server runs and a person activates the gear
+- **THEN** the editor Settings still opens with that query and no browser opens
 
 ### Requirement: UI server item
 
@@ -410,13 +469,18 @@ The view title SHALL show a command titled `Create variant`, with the add icon, 
 
 ### Requirement: Variants tree on the activity bar
 
-The extension SHALL contribute a view container titled `Variant Worktrees` to the activity bar. Its icon SHALL be `vw-mini-icon.svg`, and the packaged extension SHALL contain that file. That container SHALL hold one tree view, also titled `Variant Worktrees`. The view SHALL be available whenever a workspace folder is open, including while the Explorer section shows the onboarding dialog, and SHALL NOT be shown when no workspace folder is open. It SHALL list the same rows, in the same order, with the same icons, descriptions, and tooltips as the Explorer **Variant Worktrees** tree. It SHALL show the same welcome content, the same title actions, and the same item actions. A change to the list or to a row SHALL appear in both views. An action started from either view SHALL run once and update both. Pressing `Onboard` in the activity-bar view SHALL open the initialization dialog in the Explorer section and SHALL NOT replace the activity-bar view with that dialog. Startup SHALL NOT focus this activity-bar container, including when it expands the Explorer section. The extension SHALL NOT contribute a Variant Worktrees container to the panel area that holds the terminal. The webview opened by **Variant: Open Variants Panel** SHALL remain a separate surface.
+The extension SHALL contribute a view container titled `Variant` to the activity bar. Its icon SHALL be `vw-mini-icon.svg`, and the packaged extension SHALL contain that file. That container SHALL hold one tree view, titled `Variant Worktrees`. The host SHALL categorize that view's focus command with the container title, so the command palette shows `Variant: Focus on Variant Worktrees View` and SHALL NOT show `Variant Worktrees: Focus on Variant Worktrees View`. The view SHALL be available whenever a workspace folder is open, including while the Explorer section shows the onboarding dialog, and SHALL NOT be shown when no workspace folder is open. It SHALL list the same rows, in the same order, with the same icons, descriptions, and tooltips as the Explorer **Variant Worktrees** tree. It SHALL show the same welcome content, the same title actions, and the same item actions. A change to the list or to a row SHALL appear in both views. An action started from either view SHALL run once and update both. Pressing `Onboard` in the activity-bar view SHALL open the initialization dialog in the Explorer section and SHALL NOT replace the activity-bar view with that dialog. Startup SHALL NOT focus this activity-bar container, including when it expands the Explorer section. The extension SHALL NOT contribute a Variant Worktrees container to the panel area that holds the terminal. The webview opened by **Variant: Open Variants Panel** SHALL remain a separate surface.
 
 #### Scenario: Activity bar container beside the Explorer
 
 - **WHEN** a workspace folder is open
-- **THEN** the activity bar has a view container titled `Variant Worktrees` whose icon is `vw-mini-icon.svg` and whose tree is titled `Variant Worktrees`
+- **THEN** the activity bar has a view container titled `Variant` whose icon is `vw-mini-icon.svg` and whose tree is titled `Variant Worktrees`
 - **AND** the Explorer still has its Variant Worktrees section
+
+#### Scenario: Focus command prefix
+
+- **WHEN** the command palette lists the activity-bar view's focus command
+- **THEN** the command is `Variant: Focus on Variant Worktrees View`
 
 #### Scenario: Same rows
 

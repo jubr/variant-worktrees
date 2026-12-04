@@ -5,9 +5,6 @@ import { resolveMainVscodeDir } from "variant-config";
 import * as vscode from "vscode";
 import { uiServerOf } from "./variants-tree.ts";
 
-/** The command that starts the UI server in the background. */
-export const START_COMMAND = "variant ui --detach";
-
 /** The name of the file, next to the project's editor socket, that holds the token of the running server. */
 const TOKEN_FILE = "variant-ui.token";
 
@@ -20,29 +17,29 @@ export const readServerToken = (root: string): string | undefined => {
   }
 };
 
+/** A UI server this extension can open: its page and the token that page expects. */
+export interface StartedUi {
+  url: string;
+  token: string;
+}
+
 export interface BrowserDeps {
   records: () => readonly VariantRecord[];
   readToken: () => string | undefined;
+  /** Starts the UI server in this process when none is running. Does not run the `variant` command. */
+  startServer: () => Promise<StartedUi>;
 }
 
 /**
- * Opens the web page of the running UI server in the external browser. Starts no server: without one it says how to.
+ * Opens the web page of the UI server in the external browser. When none is running, starts one through `startServer`
+ * and opens that.
  *
- * Specification: openspec/changes/vscode-view/specs/variant-vscode/variants-panel/spec.md
+ * Specification: openspec/changes/vscode-tree-settings/specs/variant-vscode/variants-panel/spec.md
  */
 export const openInBrowser = async (deps: BrowserDeps): Promise<void> => {
-  const url = uiServerOf(deps.records())?.url;
+  const current = uiServerOf(deps.records());
   const token = deps.readToken();
-  if (url === undefined || token === undefined) {
-    const copy = "Copy command";
-    const choice = await vscode.window.showInformationMessage(
-      `No UI server is running. Start one with \`${START_COMMAND}\`.`,
-      copy,
-    );
-    if (choice === copy) {
-      await vscode.env.clipboard.writeText(START_COMMAND);
-    }
-    return;
-  }
-  await vscode.env.openExternal(vscode.Uri.parse(`${url}/?token=${token}`));
+  const server =
+    current?.url !== undefined && token !== undefined ? { url: current.url, token } : await deps.startServer();
+  await vscode.env.openExternal(vscode.Uri.parse(`${server.url}/?token=${server.token}`));
 };

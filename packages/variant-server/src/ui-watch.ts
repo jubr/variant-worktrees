@@ -14,6 +14,12 @@ import {
 
 export const TOKEN_FILE_NAME = "variant-ui.token";
 
+/** Next to the token. `extension` means the editor host is the server, so `variant ui --stop` must not signal it. */
+export const OWNER_FILE_NAME = "variant-ui.owner";
+
+/** The owner value the extension writes when it hosts the server. */
+export const EXTENSION_OWNER = "extension";
+
 /** What the server records of itself in the runtime state of `main`: the entry `variant-ui`, without the token. */
 export interface UiEntry {
   port?: number;
@@ -46,6 +52,23 @@ export const readToken = (cwd: string): string | undefined => {
 };
 
 export const removeToken = (cwd: string): void => rmSync(tokenPath(cwd), { force: true });
+
+/** The owner-only file that names who hosts the server, next to the token. */
+export const ownerPath = (cwd: string): string => join(resolveMainVscodeDir(cwd), OWNER_FILE_NAME);
+
+export const writeOwner = (cwd: string, owner: string): void => {
+  const path = ownerPath(cwd);
+  mkdirSync(join(path, ".."), { recursive: true, mode: 0o700 });
+  writeFileSync(path, owner, { mode: 0o600 });
+  chmodSync(path, 0o600);
+};
+
+export const readOwner = (cwd: string): string | undefined => {
+  const path = ownerPath(cwd);
+  return existsSync(path) ? readFileSync(path, "utf8").trim() : undefined;
+};
+
+export const removeOwner = (cwd: string): void => rmSync(ownerPath(cwd), { force: true });
 
 const isAlive = (pid: number): boolean => {
   try {

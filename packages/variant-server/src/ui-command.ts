@@ -4,9 +4,12 @@ import { startUiServer, type UiServer } from "./server.js";
 import { defaultStaticDir, type StaticApp } from "./static.js";
 import {
   chooseUiPort,
+  EXTENSION_OWNER,
   readEntry,
+  readOwner,
   readToken,
   removeEntry,
+  removeOwner,
   removeToken,
   runningEntry,
   writeEntry,
@@ -49,6 +52,10 @@ const withToken = (url: string, token: string | undefined): string =>
 
 const stopServer = async (options: UiCommandOptions): Promise<number> => {
   const entry = readEntry(options.cwd);
+  if (readOwner(options.cwd) === EXTENSION_OWNER && entry?.pid !== undefined && alive(entry.pid)) {
+    options.print("The editor is hosting the UI server");
+    return 1;
+  }
   if (entry?.pid !== undefined && alive(entry.pid)) {
     process.kill(entry.pid, "SIGTERM");
     for (let attempt = 0; attempt < 100 && alive(entry.pid); attempt += 1) {
@@ -61,6 +68,7 @@ const stopServer = async (options: UiCommandOptions): Promise<number> => {
   // A server that was killed could not clean up after itself.
   removeEntry(options.cwd);
   removeToken(options.cwd);
+  removeOwner(options.cwd);
   return 0;
 };
 
@@ -133,6 +141,7 @@ export const runUi = async (options: UiCommandOptions): Promise<number> => {
   } finally {
     removeEntry(options.cwd, process.pid);
     removeToken(options.cwd);
+    removeOwner(options.cwd);
     await server.close();
   }
   return 0;
