@@ -255,3 +255,52 @@ Each variant row's run control SHALL be an inline action of the native tree, and
 - **WHEN** the pid recorded for `be` dies before `GET http://demo.vw.localhost:62101/health` returns 200
 - **THEN** the row leaves the loading icon and shows the down or stale state
 - **AND** the external browser does not open
+
+## ADDED Requirements
+
+### Requirement: View actions end with @ui
+
+A lifecycle action the Variants view starts SHALL write its channel lines so each ends with ` @ui`. A line the action reports SHALL end the same way. The text SHALL NOT contain ` [ui]`. The view SHALL NOT also send a socket log request for those lines.
+
+#### Scenario: Play from the view
+
+- **WHEN** a person presses play on `demo` in the Variants view
+- **THEN** the channel lines for that action end with ` @ui`
+- **AND** none of them contain ` [ui]`
+
+### Requirement: Per-variant output channel
+
+The extension SHALL keep at most one output channel named `Variant Worktrees - <slug>` for a variant. It SHALL create that channel when the variant's watch log exists or when a library log event names that slug. The channel SHALL show at most the last 2000 lines of the watch log when it starts, then each later addition, including when a CLI command wrote the file. ANSI sequences SHALL be copied unchanged. When the file shrinks, the channel SHALL clear and show the new contents. A library log event that names a slug SHALL still be written to the **Variant Worktrees** channel and SHALL also be appended to `Variant Worktrees - <slug>`. An event that names no slug SHALL NOT create a channel. When a variant disappears from the records, the extension SHALL stop reading its log and dispose its channel. `down` SHALL NOT dispose the channel. Deactivating the extension SHALL dispose every such channel.
+
+#### Scenario: CLI watch reaches the channel
+
+- **WHEN** `variant watch` for `demo` is started from the CLI and `.cache/variant/watch.log` then gains a line
+- **THEN** the output channel `Variant Worktrees - demo` shows that line
+- **AND** the extension did not start that watch
+
+#### Scenario: Slug event is copied
+
+- **WHEN** a library log event names slug `demo`
+- **THEN** the **Variant Worktrees** channel receives it
+- **AND** the output channel `Variant Worktrees - demo` receives the same line
+
+#### Scenario: No slug creates no channel
+
+- **WHEN** a library log event names no slug
+- **THEN** no output channel whose name starts with `Variant Worktrees - ` is created for it
+
+#### Scenario: Truncation clears the channel
+
+- **WHEN** the watch log of `demo` shrinks
+- **THEN** the output channel `Variant Worktrees - demo` drops the previous text and shows the new contents
+
+#### Scenario: Down keeps the channel
+
+- **WHEN** `demo` is brought down
+- **THEN** the output channel `Variant Worktrees - demo` stays
+
+#### Scenario: Implode disposes the channel
+
+- **WHEN** `demo` disappears from the records
+- **THEN** the extension stops reading its watch log
+- **AND** the output channel `Variant Worktrees - demo` is gone

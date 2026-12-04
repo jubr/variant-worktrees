@@ -153,7 +153,7 @@ The expanded list SHALL be a left-aligned table of four columns, in this order: 
 
 ### Requirement: List pane chrome
 
-The list SHALL sit in a pane of its own. Expanded, that pane SHALL show the product icon at the top left and a collapse button at the top right. The collapse button's accessible name SHALL be `Collapse variants`. Collapsed, the pane SHALL show the mini icon and an expand button whose accessible name is `Expand variants`, and its width SHALL be the minimum that fits that icon and the initials. The initials of a slug SHALL be the first character of each piece of the slug split on `-`, empty pieces skipped, in lower case, so `vscode-tree-settings` is `vts` and `main` is `m`. A collapsed row whose state is `watching` or `up` and which has a shown URL SHALL underline those initials. Activating that underlined row SHALL load the shown URL in the content pane and SHALL follow that variant's log. A collapsed row with no shown URL SHALL NOT be underlined, and activating it SHALL NOT load a frame. Activating the shown URL of an expanded row SHALL do the same as activating an underlined collapsed row, and SHALL NOT navigate the variants page.
+The list SHALL sit in a pane of its own. Expanded, that pane SHALL show the product icon at the top left and a collapse button at the top right. The collapse button's accessible name SHALL be `Collapse variants`. Collapsed, the pane SHALL show the mini icon and an expand button whose accessible name is `Expand variants`, and its width SHALL be the minimum that fits that icon and the initials. The initials of a slug SHALL be the abbreviation derived for a directory of that name: words split at every character that is not a letter or digit and at every lowercase-to-uppercase boundary, the first letter or digit of each word, lowercased. A slug with no letter or digit SHALL show `app`. `vscode-tree-settings` is `vts`, `main` is `m`, and `moreStuff` is `ms`. A collapsed row whose state is `watching` or `up` and which has a shown URL SHALL underline those initials. Activating that underlined row SHALL load the shown URL in the content pane and SHALL follow that variant's log. A collapsed row with no shown URL SHALL NOT be underlined, and activating it SHALL NOT load a frame. Activating the shown URL of an expanded row SHALL do the same as activating an underlined collapsed row, and SHALL NOT navigate the variants page.
 
 #### Scenario: Collapse and expand
 
@@ -164,6 +164,16 @@ The list SHALL sit in a pane of its own. Expanded, that pane SHALL show the prod
 
 - **WHEN** the list is collapsed and a row's slug is `vscode-tree-settings`
 - **THEN** the row shows `vts`
+
+#### Scenario: Initials follow the project abbreviation
+
+- **WHEN** the list is collapsed and a row's slug is `moreStuff`
+- **THEN** the row shows `ms`
+
+#### Scenario: Nothing to abbreviate
+
+- **WHEN** the list is collapsed and a row's slug is `___`
+- **THEN** the row shows `app`
 
 #### Scenario: Underlined running row opens the frame
 

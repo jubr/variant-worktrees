@@ -50,3 +50,18 @@
 
 - **WHEN** a client requests `GET /api/variants/demo/log?lines=50`
 - **THEN** the body is the last 50 lines, as the log tail requirement says
+
+### Requirement: Browser actions log as ui
+
+When the server runs `watch`, `down`, or `implode`, it SHALL send three kinds of line to the editor socket as `log` requests: an info line naming the action when it starts, each line the action reports, and an info line naming the action finished or, when it fails, that it failed. Each request SHALL have origin `ui`, level `info`, and the variant's slug. A missing socket or a failed write SHALL NOT fail the action and SHALL NOT change its HTTP result. The lines SHALL NOT be discarded on the server by an empty callback.
+
+#### Scenario: Reported line is marked
+
+- **WHEN** the server starts a watch of `demo`, the action reports `nothing was started`, and the editor socket is listening
+- **THEN** the socket receives a log request with origin `ui`, level `info`, message `nothing was started`, and slug `demo`
+- **AND** it also receives a start line `watch` and a finish line `watch finished`, both with origin `ui` and slug `demo`
+
+#### Scenario: Missing socket still runs the action
+
+- **WHEN** the server starts a watch of `demo` and no editor socket is listening
+- **THEN** the watch still starts and the response is 200

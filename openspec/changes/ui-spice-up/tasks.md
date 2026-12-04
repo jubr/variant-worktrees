@@ -18,24 +18,38 @@
 ## 4. Panes (`variant-ui`)
 
 - [ ] 4.1 Red then green in `VariantList.spec.tsx`: expanded rows are the four columns (name, state, buttons, url), a row with no shown URL shows `‒` and no link, a stale stored URL is not shown, an alive watch wins over a dead one, uptime stays in the state cell, and `main` leaves an empty implode slot aligned with `demo`. Verify the spec passes.
-- [ ] 4.2 Red then green in the same spec: the header has the product icon and `Collapse variants`; collapsed it has the mini icon, `Expand variants`, and the minimum width; initials are `vts` for `vscode-tree-settings` and `m` for `main`; a collapsed `watching` or `up` row with a shown URL is underlined and activating it loads that URL in the content frame and follows the log; a `down` row is not underlined and loads no frame; an expanded URL does the same and the variants page stays put. Verify the spec passes.
-- [ ] 4.3 Red then green: the content frame's accessible name includes the slug, a second activation replaces it, and a fresh page has no frame. The log pane follows that variant, renders a green SGR `ready` without showing the escape bytes, filters `ERR` case-insensitively, keeps the scroll position when the person has moved away from the end, and show-output follows the log with no dialog. Add `ansi.spec.ts` beside the renderer. Verify the specs pass.
-- [ ] 4.4 Red then green: grippers move by pointer and keyboard; `localStorage` keys `variant-ui.leftWidth`, `variant-ui.leftCollapsed` and `variant-ui.split` restore on reload; one filled pane and one empty pane are 90/10; both filled use the stored split; collapsing keeps the expanded width. A storage throw leaves the defaults. Verify the spec passes.
-- [ ] 4.5 Task-group commit (`feat(variant-ui): split the variants page into list, frame and log`) with 4.1 to 4.4.
+- [ ] 4.2 Move `abbreviate` to a Node-free module in `variant-config`, re-export it, and import it from `variant-ui`. Red then green: the existing abbreviation specs still pass, and collapsed initials are `vts` for `vscode-tree-settings`, `m` for `main`, `ms` for `moreStuff`, and `app` for `___`. Verify those specs pass.
+- [ ] 4.3 Red then green in `VariantList.spec.tsx`: the header has the product icon and `Collapse variants`; collapsed it has the mini icon, `Expand variants`, and the minimum width; a collapsed `watching` or `up` row with a shown URL is underlined and activating it loads that URL in the content frame and follows the log; a `down` row is not underlined and loads no frame; an expanded URL does the same and the variants page stays put. Verify the spec passes.
+- [ ] 4.4 Red then green: the content frame's accessible name includes the slug, a second activation replaces it, and a fresh page has no frame. The log pane follows that variant, renders a green SGR `ready` without showing the escape bytes, filters `ERR` case-insensitively, keeps the scroll position when the person has moved away from the end, and show-output follows the log with no dialog. Add `ansi.spec.ts` beside the renderer. Verify the specs pass.
+- [ ] 4.5 Red then green: grippers move by pointer and keyboard; `localStorage` keys `variant-ui.leftWidth`, `variant-ui.leftCollapsed` and `variant-ui.split` restore on reload; one filled pane and one empty pane are 90/10; both filled use the stored split; collapsing keeps the expanded width. A storage throw leaves the defaults. Verify the spec passes.
+- [ ] 4.6 Task-group commits (`refactor(variant-config): share abbreviate with the webview`, `feat(variant-ui): split the variants page into list, frame and log`) with 4.1 to 4.5.
 
 ## 5. Tree (`variant-vscode`)
 
 - [ ] 5.1 Red then green in `packages/variant-vscode/src/variants-tree.spec.ts`: a dead watch's URL adds no Open url control and the tooltip URL line is `none` without that URL; a `watching` row shows Open url left of stop for the alive watch; a dead watch's URL is not chosen over an alive one. Use `shownUrl`. Verify the spec passes.
 - [ ] 5.2 Task-group commit (`fix(variant-vscode): hide a url whose watch is not running`) with 5.1.
 
-## 6. Panel (`variant-vscode`)
+## 6. Per-variant output channel (`variant-vscode`)
 
-- [ ] 6.1 Red then green in `packages/variant-vscode/src/variants-panel.spec.ts`: the content security policy allows `frame-src http: https:`, keeps script sources on the nonce and the extension, and sets `connect-src 'none'`. Closing the panel stops a log follow. Verify the spec passes.
-- [ ] 6.2 Red then green in the same spec: a `followLog` for `demo` posts the tail and a later line with ANSI intact, a variant with no log posts nothing and raises no error notification, and a follow of another slug stops the first read. Verify the spec passes.
-- [ ] 6.3 Task-group commit (`feat(variant-vscode): frame a watch and follow its log in the panel`) with 6.1 and 6.2.
+- [ ] 6.1 Red then green in `packages/variant-vscode/src/watch-log-channel.spec.ts`: one channel `Variant Worktrees - demo` is created when `watch.log` exists or a library event names `demo`; a size poll appends new bytes, including a file written without the extension starting the watch; a shrink clears the channel; ANSI bytes are kept; an event with no slug creates no channel; a slug event is on both the **Variant Worktrees** channel and the slug channel; `down` keeps the channel; the variant leaving the records disposes it and stops the poll; deactivation disposes every channel. Verify the spec passes.
+- [ ] 6.2 Task-group commit (`feat(variant-vscode): tail watch.log into a per-variant output channel`) with 6.1.
 
-## 7. Documentation and gates
+## 7. Panel (`variant-vscode`)
 
-- [ ] 7.1 Update `docs/vscode/extension.md` and the `variant ui` section of `docs/guide/cli.md` so they name the list, the content frame, the watch log, the running-only URL, and the browser favicon. Add the Unreleased notes to the root `CHANGELOG.md` and `packages/variant-vscode/CHANGELOG.md`. Extend `scripts/docs-site.spec.ts` for the new sentences. Verify `task docs:sentences` and `bun test scripts/docs-site.spec.ts` pass.
-- [ ] 7.2 `openspec validate --all --strict --no-interactive` and `task check:full` pass.
-- [ ] 7.3 Task-group commit (`docs: describe the variants page panes`) with 7.1.
+- [ ] 7.1 Red then green in `packages/variant-vscode/src/variants-panel.spec.ts`: the content security policy allows `frame-src http: https:`, keeps script sources on the nonce and the extension, and sets `connect-src 'none'`. Closing the panel stops delivery to the webview and leaves `Variant Worktrees - demo`. Verify the spec passes.
+- [ ] 7.2 Red then green in the same spec: a `followLog` for `demo` posts the tail and a later line with ANSI intact from the channel's tail, a variant with no log posts nothing and raises no error notification, and a follow of another slug stops webview delivery of the first without disposing its channel. Verify the spec passes.
+- [ ] 7.3 Task-group commit (`feat(variant-vscode): frame a watch and follow its log in the panel`) with 7.1 and 7.2.
+
+## 8. UI log origin
+
+- [ ] 8.1 Red then green in `packages/variant-log/src/log.spec.ts`: the origin enum is `cli`, `mcp`, `ui` in that order. Verify the spec passes.
+- [ ] 8.2 Red then green in `packages/variant-vscode/src/ipc.spec.ts` and `format-log.spec.ts`: a log request with origin `ui` ends the channel line with ` @ui` and does not contain ` [ui]`. An unknown origin still adds no suffix. Verify the specs pass.
+- [ ] 8.3 Red then green in `packages/variant-vscode/src/variants-view.spec.ts` and `variants-panel.spec.ts`: play, the lines the action reports, and the finish line end with ` @ui`. Verify the specs pass.
+- [ ] 8.4 Red then green in the server action spec: `watch`, a reported line, and `watch finished` are socket log requests with origin `ui` and the slug; a missing socket still returns 200. Verify the spec passes.
+- [ ] 8.5 Task-group commits (`feat(variant-log): add origin ui`, `feat(variant-vscode): mark ui actions with @ui`, `feat(variant-server): forward ui action logs`).
+
+## 9. Documentation and gates
+
+- [ ] 9.1 Update `docs/vscode/extension.md` and the `variant ui` section of `docs/guide/cli.md` so they name the list, the content frame, the watch log, the running-only URL, the browser favicon, the output channel `Variant Worktrees - <slug>` removed on implode, and that a UI action's channel line ends with ` @ui`. Add the Unreleased notes to the root `CHANGELOG.md` and `packages/variant-vscode/CHANGELOG.md`. Extend `scripts/docs-site.spec.ts` for the new sentences. Verify `task docs:sentences` and `bun test scripts/docs-site.spec.ts` pass.
+- [ ] 9.2 `openspec validate --all --strict --no-interactive` and `task check:full` pass.
+- [ ] 9.3 Task-group commit (`docs: describe the variants page panes`) with 9.1.
