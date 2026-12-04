@@ -382,6 +382,9 @@ describe("variant CLI", () => {
       expect(proc.exitCode).toBeNull();
       expect(stdout).toContain("Started demo (watch)");
       expect(stdout).toMatch(/pid \d+/);
+      // The pid line prints before the SIGINT listener exists. A signal in that gap exits 130 with no exit line.
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      expect(proc.exitCode).toBeNull();
       proc.kill("SIGINT");
       const exitCode = await proc.exited;
       await reading;
