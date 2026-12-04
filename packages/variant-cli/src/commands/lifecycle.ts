@@ -78,6 +78,7 @@ export const lifecycleCommand = (definition: CommandDefinition, format: OutputFo
         };
       }
       const result = await definition.execute(client, args);
+      printWarnings(client.config().warnings);
       if (!printedProgress && printedStart) {
         const exitCode = (result as { exitCode?: unknown } | undefined)?.exitCode;
         if (typeof exitCode === "number" && exitCode !== 0) {

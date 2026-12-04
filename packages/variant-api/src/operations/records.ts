@@ -93,7 +93,8 @@ const expandedPrefix = (context: OperationContext, slug: string, worktree: strin
 /** The runtime state of every variant: `<root>/<prefix>*` worktrees and the main checkout, keyed by slug. */
 const runtimeBySlug = (context: OperationContext): Map<string, DiscoveredRuntime> => {
   const { prefix, root, main } = context.config.variant;
-  const { states } = readRuntimes({ root, prefix, main });
+  const { states, warnings } = readRuntimes({ root, prefix, main });
+  context.config.warnings.push(...warnings);
   return new Map(
     states.map((state) => {
       const name = basename(state.dir);
