@@ -45,5 +45,5 @@ The system SHALL offer a function that finds the local runtime states of all var
 
 #### Scenario: File without runtime
 
-- **WHEN** a searched `state.yaml` has no `slug`
-- **THEN** it is not returned
+- **WHEN** a searched `state.yaml` has watches and no `slug`
+- **THEN** it is returned with those watches
