@@ -8,11 +8,19 @@ import {
   readUserPrompts,
   registerChatRenamer,
 } from "chat-renamer";
-import { LogLevel, platformToken, renderVersion, repositoryUrl, resolveVersionFacts, setLogSink } from "variant-api";
+import {
+  type LogEvent,
+  LogLevel,
+  platformToken,
+  renderVersion,
+  repositoryUrl,
+  resolveVersionFacts,
+  setLogSink,
+} from "variant-api";
 import * as vscode from "vscode";
 import { createChatPhaseTracker } from "./cursor/chat-phase-harvest.ts";
 import { formatProbeReport } from "./cursor/cursor-command-probe.ts";
-import { formatVariantLog } from "./format-log.ts";
+import { formatVariantLog, isListCommandLog } from "./format-log.ts";
 import { bindSockets, runSetChatEmoji, stopSockets } from "./ipc.ts";
 import { registerExtensionMcp, unregisterExtensionMcp } from "./mcp-registration.ts";
 import { miseBinPathSetting, registerOnboardingFlow } from "./onboarding.ts";
@@ -59,7 +67,16 @@ export const activate = (context: vscode.ExtensionContext): Promise<void> => {
     [LogLevel.warn]: (message) => log.warn(message),
     [LogLevel.error]: (message) => log.error(message),
   };
-  setLogSink((event) => write[event.level](formatVariantLog(event)));
+  const showLog = (event: LogEvent): void => {
+    // `variant list` is read constantly. It is never written, whatever sent it.
+    if (isListCommandLog(event.message)) {
+      return;
+    }
+    write[event.level](
+      event.origin === undefined ? formatVariantLog(event) : `${formatVariantLog(event)} @${event.origin}`,
+    );
+  };
+  setLogSink(showLog);
   log.info(`activating variant-worktrees (${vscode.env?.appName ?? "unknown host"} ${vscode.version ?? ""})`.trim());
   log.info(longVersion(context));
   const probe = vscode.commands.registerCommand("variant.probeCursorCommands", async () => {
@@ -77,7 +94,8 @@ export const activate = (context: vscode.ExtensionContext): Promise<void> => {
   const workspaceRoot = vscode.workspace?.workspaceFolders?.[0]?.uri.fsPath;
   // Chats that predate the recording of phases get theirs from what they said, when Cursor reports their title or the
   // chat is in the window of `variant.renameExistingDays`; a chat
-  // that a `setChatEmoji` request marks is recorded with the phase of its emoji. Both log under `[phase]`.
+  // that a `setChatEmoji` request marks is recorded with the phase of its emoji. The harvest logs under `[harvest]`;
+  // the recording logs under `[phase]`.
   const phases =
     workspaceRoot === undefined
       ? undefined
@@ -117,13 +135,7 @@ export const activate = (context: vscode.ExtensionContext): Promise<void> => {
       void stopSockets();
     },
   });
-  return bindSockets(
-    (event) =>
-      write[event.level](
-        event.origin === undefined ? formatVariantLog(event) : `${formatVariantLog(event)} @${event.origin}`,
-      ),
-    phases === undefined ? {} : { onChatEmoji: phases.record },
-  );
+  return bindSockets(showLog, phases === undefined ? {} : { onChatEmoji: phases.record });
 };
 
 export const deactivate = (): Promise<void> => {
