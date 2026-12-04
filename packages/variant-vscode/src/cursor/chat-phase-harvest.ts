@@ -15,12 +15,15 @@ export type HarvestHost = {
   firstPromptAt: (sessionId: string) => Promise<number | undefined>;
   /** Puts an emoji in front of a chat title; may answer the title it wrote. */
   setEmoji: (chatId: string, emoji: string) => Promise<{ title?: string } | undefined>;
-  /** The log of the extension; everything of this feature goes to its child `phase`. */
+  /** The log of the extension. Harvest lines go to its child `harvest`; a `setChatEmoji` recording goes to `phase`. */
   log: Pick<Logger, "child">;
 };
 
-/** The category of every log line of this feature. */
+/** The category of a `setChatEmoji` recording. */
 export const PHASE_LOG_CATEGORY = "phase";
+
+/** The category of the harvest. */
+export const HARVEST_LOG_CATEGORY = "harvest";
 
 /** The phase a spec skill starts: `/<name>-spec-start` and its siblings. `archive` is the last step, so `wrapup`. */
 const SPEC_COMMAND = /^(?:<user_query>)?\s*\/([\w.-]*-spec-(start|iterate|pipeline|wrapup|archive))(?![\w-])/;
@@ -63,11 +66,16 @@ export const phaseOfPrompts = (prompts: readonly string[]): SpecPhase | undefine
 /** The emoji a title starts with, or an empty string. */
 const leadingEmoji = (title: string): string => title.slice(0, title.length - withoutLeadingEmoji(title).length).trim();
 
+type Listed = Awaited<ReturnType<HarvestClient["list"]>>;
+
+/** A title the harvest cannot use: missing, blank, or already carrying an emoji. */
+const untitled = (title: string | undefined): boolean =>
+  title === undefined || title.trim() === "" || withoutLeadingEmoji(title) !== title;
+
 /** The active variant a chat title names: its slug, or the slug with trailing digits added by the renamer. */
-const activeVariantOf = async (client: HarvestClient, bareTitle: string): Promise<string | undefined> => {
+const activeVariantOf = (records: Listed, bareTitle: string): string | undefined => {
   const title = bareTitle.trim();
   const base = title.replace(/\d+$/, "");
-  const records = await client.list();
   return records.find(
     (record) =>
       record.exists &&
@@ -99,34 +107,47 @@ export type ChatPhaseTracker = {
  * the emoji gives the phase and the title is already written. A chat is harvested once per session, and all work is
  * done one chat at a time because each writes the same state file. `harvestWithin` does the same for the chats of an
  * existing-chats run, with the cutoff of that run after the variant is found: a chat whose first prompt is older, or
- * unreadable, is left for a later window. A failure is logged and never reaches the caller.
- * Every log line is in the category `phase`.
+ * unreadable, is left for a later window. The variants are listed once per window, and a title with an emoji or no
+ * title never reaches that list. A title that names no active variant is not logged. A failure is logged and never
+ * reaches the caller. Harvest lines are in the category `harvest`, at `trace` except the `done` line (`debug`) and a
+ * failure (`error`). A `setChatEmoji` recording stays in `phase`.
  * Specification: openspec/specs/variant-vscode/chat-phase-harvest/spec.md
  */
 export const createChatPhaseTracker = (host: HarvestHost): ChatPhaseTracker => {
-  const log = host.log.child(PHASE_LOG_CATEGORY);
+  const log = host.log.child(HARVEST_LOG_CATEGORY);
+  const phaseLog = host.log.child(PHASE_LOG_CATEGORY);
   const seen = new Set<string>();
   let queue: Promise<void> = Promise.resolve();
 
-  const enqueue = (work: () => Promise<void>, fields: Record<string, unknown>): Promise<void> => {
-    const run = queue.then(() =>
-      work().catch((error: unknown) => {
-        log.error("failed", error, fields);
-      }),
-    );
-    queue = run;
+  type Outcome = "emoji" | "ignore" | "unmatched" | "later" | "noskill" | "recorded";
+
+  const enqueue = <T>(
+    work: () => Promise<T>,
+    fields: Record<string, unknown>,
+    sink: typeof log,
+  ): Promise<T | undefined> => {
+    const run = queue.then(async () => {
+      try {
+        return await work();
+      } catch (error: unknown) {
+        sink.error("failed", error, fields);
+        return undefined;
+      }
+    });
+    queue = run.then(() => undefined);
     return run;
   };
 
   /** Logs what is decided about the chat, then records it; the hook only runs when the title has to change. */
   const backfill = async (
+    sink: typeof log,
     client: HarvestClient,
     chat: { slug: string; chatId: string; title: string; phase: SpecPhase; edit: boolean },
   ): Promise<void> => {
     const { emoji: table, titleEmoji } = client.config().variant.phase;
     const titlePhase = specPhaseOfEmoji(leadingEmoji(chat.title), table);
     const update = chat.edit && titleEmoji === "update" && titlePhase !== chat.phase;
-    log.debug("chatBackfill", {
+    sink.trace("chatBackfill", {
       title: chat.title,
       chatId: chat.chatId,
       phase: chat.phase,
@@ -141,30 +162,31 @@ export const createChatPhaseTracker = (host: HarvestHost): ChatPhaseTracker => {
       backfill: true,
       ...(update ? { setEmoji: host.setEmoji } : {}),
     });
-    log.info(`${chat.slug} chat ${chat.chatId} recorded at ${chat.phase}`);
+    sink.trace(`${chat.slug} chat ${chat.chatId} recorded at ${chat.phase}`);
   };
 
-  /** Resolves `"later"` when the chat is left for a later window: only then may it be examined again. */
-  const examine = async (change: CatalogTitleChange, window?: HarvestWindow): Promise<"later" | undefined> => {
+  /**
+   * Resolves `"later"` when the chat is left for a later window. `records` is the one list of a window, so a chat
+   * that is not a variant never lists again.
+   */
+  const examine = async (change: CatalogTitleChange, window?: HarvestWindow, records?: Listed): Promise<Outcome> => {
     const { sessionId, title } = change;
-    if (title === undefined || title.trim() === "" || withoutLeadingEmoji(title) !== title) {
-      log.debug("skip: no title, or it has an emoji", { chatId: sessionId });
-      return undefined;
+    if (untitled(title)) {
+      return "emoji";
     }
     const client = await host.client();
     if (client.config().variant.phase.titleEmoji === "ignore") {
-      log.debug("skip: variant.phase.titleEmoji is ignore", { chatId: sessionId });
-      return undefined;
+      log.trace("skip: variant.phase.titleEmoji is ignore", { chatId: sessionId });
+      return "ignore";
     }
-    const slug = await activeVariantOf(client, title);
+    const slug = activeVariantOf(records ?? (await client.list()), title);
     if (slug === undefined) {
-      log.debug("skip: the title is no active variant", { chatId: sessionId, title });
-      return undefined;
+      return "unmatched";
     }
     if (window !== undefined) {
       const firstAt = await host.firstPromptAt(sessionId);
       if (firstAt === undefined || firstAt < window.notBeforeMs) {
-        log.debug("skip: the first prompt is unreadable or before the window", {
+        log.trace("skip: the first prompt is unreadable or before the window", {
           chatId: sessionId,
           title,
           firstPrompt: firstAt === undefined ? "none" : new Date(firstAt).toISOString(),
@@ -173,7 +195,7 @@ export const createChatPhaseTracker = (host: HarvestHost): ChatPhaseTracker => {
       }
     }
     const { refs, highest } = skillsOfPrompts(await host.readPrompts(sessionId));
-    log.debug("harvested", {
+    log.trace("harvested", {
       title,
       chatId: sessionId,
       skillRefs: refs,
@@ -181,61 +203,130 @@ export const createChatPhaseTracker = (host: HarvestHost): ChatPhaseTracker => {
       phase: highest?.phase ?? "none",
     });
     if (highest === undefined) {
-      return undefined;
+      return "noskill";
     }
-    await backfill(client, { slug, chatId: sessionId, title, phase: highest.phase, edit: true });
-    return undefined;
+    await backfill(log, client, { slug, chatId: sessionId, title, phase: highest.phase, edit: true });
+    return "recorded";
   };
 
   const record = async (chat: { chatId: string; emoji: string; title: string }): Promise<void> => {
     const client = await host.client();
     const phase = specPhaseOfEmoji(chat.emoji, client.config().variant.phase.emoji);
     if (phase === undefined) {
-      log.debug("skip: the emoji is no phase emoji", { chatId: chat.chatId, emoji: chat.emoji });
+      phaseLog.trace("skip: the emoji is no phase emoji", { chatId: chat.chatId, emoji: chat.emoji });
       return;
     }
-    const slug = await activeVariantOf(client, withoutLeadingEmoji(chat.title));
+    const slug = activeVariantOf(await client.list(), withoutLeadingEmoji(chat.title));
     if (slug === undefined) {
-      log.debug("skip: the title is no active variant", { chatId: chat.chatId, title: chat.title });
       return;
     }
-    await backfill(client, { slug, chatId: chat.chatId, title: chat.title, phase, edit: false });
+    await backfill(phaseLog, client, { slug, chatId: chat.chatId, title: chat.title, phase, edit: false });
   };
 
   /** One chat of a title event or a window, once: a chat is final unless it was left for a later window. */
-  const examineOnce = (change: CatalogTitleChange, window?: HarvestWindow): Promise<void> => {
+  const examineOnce = (
+    change: CatalogTitleChange,
+    window?: HarvestWindow,
+    records?: Listed,
+  ): Promise<Outcome | undefined> => {
     if (seen.has(change.sessionId)) {
-      return Promise.resolve();
+      return Promise.resolve("emoji");
     }
     return enqueue(
       async () => {
         if (seen.has(change.sessionId)) {
-          return;
+          return "emoji" as Outcome;
         }
-        let later = false;
+        let outcome: Outcome = "unmatched";
         try {
-          later = (await examine(change, window)) === "later";
+          outcome = await examine(change, window, records);
+          return outcome;
         } finally {
-          if (!later) {
+          if (outcome !== "later") {
             seen.add(change.sessionId);
           }
         }
       },
       { chatId: change.sessionId },
+      log,
     );
   };
 
   return {
-    harvest: (change) => examineOnce(change),
+    harvest: (change) => {
+      if (!seen.has(change.sessionId) && untitled(change.title)) {
+        seen.add(change.sessionId);
+        return Promise.resolve();
+      }
+      return examineOnce(change).then(() => undefined);
+    },
     harvestWithin: async (chats, window) => {
-      log.debug("window", {
+      const started = Date.now();
+      log.trace("window", {
         trigger: window.trigger,
         days: window.days,
         notBefore: new Date(window.notBeforeMs).toISOString(),
         chats: chats.length,
       });
-      await Promise.all(chats.map((chat) => examineOnce(chat, window)));
+      const stats = { emoji: 0, unmatched: 0, outside: 0, noskill: 0, recorded: 0, failed: 0, ignored: 0 };
+      const open: CatalogTitleChange[] = [];
+      for (const chat of chats) {
+        if (seen.has(chat.sessionId)) {
+          continue;
+        }
+        if (untitled(chat.title)) {
+          seen.add(chat.sessionId);
+          stats.emoji += 1;
+          continue;
+        }
+        open.push(chat);
+      }
+      if (open.length > 0) {
+        try {
+          const client = await host.client();
+          if (client.config().variant.phase.titleEmoji === "ignore") {
+            log.trace("skip: variant.phase.titleEmoji is ignore");
+            for (const chat of open) {
+              seen.add(chat.sessionId);
+            }
+            stats.ignored = open.length;
+          } else {
+            const records = await client.list();
+            const matched: CatalogTitleChange[] = [];
+            for (const chat of open) {
+              if (activeVariantOf(records, chat.title ?? "") === undefined) {
+                seen.add(chat.sessionId);
+                stats.unmatched += 1;
+              } else {
+                matched.push(chat);
+              }
+            }
+            const outcomes = await Promise.all(matched.map((chat) => examineOnce(chat, window, records)));
+            for (const outcome of outcomes) {
+              if (outcome === "later") {
+                stats.outside += 1;
+              } else if (outcome === "noskill") {
+                stats.noskill += 1;
+              } else if (outcome === "recorded") {
+                stats.recorded += 1;
+              } else if (outcome === undefined) {
+                stats.failed += 1;
+              }
+            }
+          }
+        } catch (error) {
+          log.error("failed", error, { trigger: window.trigger });
+          stats.failed += 1;
+        }
+      }
+      log.debug("done", {
+        trigger: window.trigger,
+        days: window.days,
+        chats: chats.length,
+        ...stats,
+        ms: Date.now() - started,
+      });
     },
-    record: (chat) => enqueue(() => record(chat), { chatId: chat.chatId }),
+    record: (chat) => enqueue(() => record(chat), { chatId: chat.chatId }, phaseLog).then(() => undefined),
   };
 };

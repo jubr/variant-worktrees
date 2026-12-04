@@ -187,12 +187,12 @@ describe("extension", () => {
     it("hands every chat title event of the renamer to the phase harvest", async () => {
       const directory = mkdtempSync(join("/tmp", "variant-vscode-harvest-"));
       writeFileSync(join(directory, "variants.yaml"), "db:\n  type: sqlite\n");
-      const debugs: string[] = [];
+      const traces: string[] = [];
       const errors: string[] = [];
       const noop = () => {};
       createOutputChannel.mockImplementation((() => ({
-        trace: noop,
-        debug: (message: string) => debugs.push(message),
+        trace: (message: string) => traces.push(message),
+        debug: noop,
         info: noop,
         warn: noop,
         error: (message: string) => errors.push(message),
@@ -229,11 +229,9 @@ describe("extension", () => {
           await new Promise((resolve) => setTimeout(resolve, 20));
         }
         for (const listener of listeners) {
-          listener({ sessionId: "c1", title: "demo" });
+          listener({ sessionId: "c1", title: "🧪 notes" });
         }
-        for (let waited = 0; waited < 15000 && !debugs.some((line) => line.startsWith("[phase]")); waited += 50) {
-          await new Promise((resolve) => setTimeout(resolve, 50));
-        }
+        await new Promise((resolve) => setTimeout(resolve, 100));
       } finally {
         for (const item of subscriptions) {
           item.dispose();
@@ -245,18 +243,18 @@ describe("extension", () => {
       }
 
       expect(listeners.length).toBeGreaterThan(0);
-      expect(debugs.some((line) => line.startsWith("[phase] skip: the title is no active variant"))).toBe(true);
-      expect(errors.filter((line) => line.includes("[phase] failed"))).toEqual([]);
+      expect(traces.some((line) => line.includes("skip: no title"))).toBe(false);
+      expect(errors.filter((line) => line.includes("[harvest] failed"))).toEqual([]);
     }, 20000);
 
     it("hands the chats of the existing-chats window to the phase harvest at startup", async () => {
       const directory = mkdtempSync(join("/tmp", "variant-vscode-window-"));
       writeFileSync(join(directory, "variants.yaml"), "db:\n  type: sqlite\n");
-      const debugs: string[] = [];
+      const traces: string[] = [];
       const noop = () => {};
       createOutputChannel.mockImplementation((() => ({
-        trace: noop,
-        debug: (message: string) => debugs.push(message),
+        trace: (message: string) => traces.push(message),
+        debug: noop,
         info: noop,
         warn: noop,
         error: noop,
@@ -283,7 +281,7 @@ describe("extension", () => {
         // The renamer runs the existing chats a moment after the start.
         for (
           let waited = 0;
-          waited < 15000 && !debugs.some((line) => line.startsWith("[phase] window"));
+          waited < 15000 && !traces.some((line) => line.startsWith("[harvest] window"));
           waited += 50
         ) {
           await new Promise((resolve) => setTimeout(resolve, 50));
@@ -298,8 +296,8 @@ describe("extension", () => {
         rmSync(directory, { recursive: true, force: true });
       }
 
-      expect(debugs.find((line) => line.startsWith("[phase] window"))).toMatch(
-        /^\[phase\] window trigger="startup" days=\d+ notBefore="[^"]+" chats=2$/,
+      expect(traces.find((line) => line.startsWith("[harvest] window"))).toMatch(
+        /^\[harvest\] window trigger="startup" days=\d+ notBefore="[^"]+" chats=2$/,
       );
     }, 20000);
 

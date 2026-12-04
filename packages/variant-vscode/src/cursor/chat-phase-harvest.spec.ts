@@ -74,18 +74,21 @@ const harness = (
   } = {},
 ) => {
   const calls: Call[] = [];
+  const listCount = { n: 0 };
   const reads: string[] = [];
   const firstReads: string[] = [];
   const hooks: Array<{ chatId: string; emoji: string }> = [];
   const logs: Array<{ category: string; level: string; message: string; fields?: Record<string, unknown> }> = [];
   const client = {
-    list: async () =>
-      (options.records ?? [{ slug: "demo" }]).map((record) => ({
+    list: async () => {
+      listCount.n += 1;
+      return (options.records ?? [{ slug: "demo" }]).map((record) => ({
         exists: true,
         database: "",
         implodeClean: false,
         ...record,
-      })),
+      }));
+    },
     config: () => ({
       variant: { phase: { titleEmoji: options.titleEmoji ?? "update", emoji: { ...DEFAULT_EMOJI, ...options.emoji } } },
     }),
@@ -109,7 +112,14 @@ const harness = (
           ...(fields === undefined ? {} : { fields: fields as Record<string, unknown> }),
         });
       };
-    return { debug: at("debug"), info: at("info"), warn: at("warn"), error: at("error"), child: logger };
+    return {
+      trace: at("trace"),
+      debug: at("debug"),
+      info: at("info"),
+      warn: at("warn"),
+      error: at("error"),
+      child: logger,
+    };
   };
   const host: HarvestHost = {
     client: async () => client,
@@ -132,6 +142,7 @@ const harness = (
     harvest: tracker.harvest,
     harvestWithin: tracker.harvestWithin,
     record: tracker.record,
+    listCount,
     calls,
     reads,
     firstReads,
@@ -246,7 +257,7 @@ describe("createChatPhaseHarvest", () => {
 
     expect(calls).toHaveLength(2);
     expect(logs.filter((entry) => entry.level === "error")).toHaveLength(2);
-    expect(logs.every((entry) => entry.category === "phase")).toBe(true);
+    expect(logs.every((entry) => entry.category === "harvest")).toBe(true);
   });
 
   it("runs the chats of overlapping events one after the other", async () => {
@@ -267,7 +278,7 @@ describe("createChatPhaseHarvest", () => {
       readPrompts: async (id) => (id === "c1" ? ["/vw-spec-start"] : ["/vw-spec-iterate"]),
       firstPromptAt: async () => undefined,
       setEmoji: async () => ({}),
-      log: { child: () => ({ debug() {}, info() {}, warn() {}, error() {} }) as never },
+      log: { child: () => ({ trace() {}, debug() {}, info() {}, warn() {}, error() {} }) as never },
     };
     const { harvest } = createChatPhaseTracker(slow);
 
@@ -277,11 +288,11 @@ describe("createChatPhaseHarvest", () => {
     expect(base.calls).toEqual([]);
   });
 
-  describe("the [phase] log", () => {
+  describe("the [harvest] log", () => {
     const lines = (logs: ReturnType<typeof harness>["logs"], message: string) =>
       logs.filter((entry) => entry.message === message);
 
-    it("logs what was harvested, then the backfill decision, at debug", async () => {
+    it("logs what was harvested, then the backfill decision, at trace", async () => {
       const { harvest, logs } = harness({
         prompts: { c1: ["/vw-spec-start demo", "talk", "/vw-spec-iterate"] },
       });
@@ -290,16 +301,16 @@ describe("createChatPhaseHarvest", () => {
 
       expect(lines(logs, "harvested")).toEqual([
         {
-          category: "phase",
-          level: "debug",
+          category: "harvest",
+          level: "trace",
           message: "harvested",
           fields: { title: "demo2", chatId: "c1", skillRefs: 2, highestSkill: "vw-spec-iterate", phase: "iterate" },
         },
       ]);
       expect(lines(logs, "chatBackfill")).toEqual([
         {
-          category: "phase",
-          level: "debug",
+          category: "harvest",
+          level: "trace",
           message: "chatBackfill",
           fields: {
             title: "demo2",
@@ -339,16 +350,20 @@ describe("createChatPhaseHarvest", () => {
       expect(lines(logs, "chatBackfill")[0]?.fields?.setTitleEmoji).toBe("🛠️");
     });
 
-    it("logs every skip and the recording in the category phase", async () => {
+    it("logs the recording under harvest and stays quiet for an emoji or a title that is no variant", async () => {
       const { harvest, logs } = harness({ prompts: { c1: ["/vw-spec-start"] } });
 
       await harvest({ sessionId: "c0", title: "🧪 demo" });
       await harvest({ sessionId: "c9", title: "notes" });
       await harvest({ sessionId: "c1", title: "demo" });
 
-      expect(logs.length).toBeGreaterThanOrEqual(4);
-      expect(logs.every((entry) => entry.category === "phase")).toBe(true);
-      expect(logs.some((entry) => entry.level === "info")).toBe(true);
+      expect(logs.some((entry) => JSON.stringify(entry).includes("c0") || JSON.stringify(entry).includes("c9"))).toBe(
+        false,
+      );
+      expect(logs.some((entry) => entry.message.includes("no title"))).toBe(false);
+      expect(logs.length).toBeGreaterThanOrEqual(2);
+      expect(logs.every((entry) => entry.category === "harvest")).toBe(true);
+      expect(logs.every((entry) => entry.level === "trace")).toBe(true);
     });
   });
 
@@ -477,17 +492,41 @@ describe("createChatPhaseHarvest", () => {
       expect(calls).toHaveLength(2);
     });
 
-    it("logs the window at debug under phase", async () => {
+    it("logs the window at trace and a done line at debug, both under harvest", async () => {
       const { harvestWithin, logs } = harness();
 
       await harvestWithin([{ sessionId: "a" }, { sessionId: "b" }], window(3));
 
-      const line = logs.find((entry) => entry.message === "window");
-      expect(line).toMatchObject({
-        category: "phase",
-        level: "debug",
+      expect(logs.find((entry) => entry.message === "window")).toMatchObject({
+        category: "harvest",
+        level: "trace",
         fields: { trigger: "startup", days: 3, notBefore: new Date(STARTED - 3 * DAY).toISOString(), chats: 2 },
       });
+      expect(logs.find((entry) => entry.message === "done")).toMatchObject({
+        category: "harvest",
+        level: "debug",
+        fields: { trigger: "startup", days: 3, chats: 2, emoji: 2, unmatched: 0, recorded: 0, failed: 0 },
+      });
+    });
+
+    it("lists the variants once for the whole window", async () => {
+      const { harvestWithin, listCount, reads } = harness({
+        prompts: { c1: ["/vw-spec-start"] },
+        firstPrompts: { c1: STARTED },
+      });
+
+      await harvestWithin(
+        [
+          { sessionId: "a", title: "🧪 demo" },
+          { sessionId: "b", title: "notes" },
+          { sessionId: "c" },
+          { sessionId: "c1", title: "demo" },
+        ],
+        window(3),
+      );
+
+      expect(listCount.n).toBe(1);
+      expect(reads).toEqual(["c1"]);
     });
 
     it("logs a failure and goes on with the next chat", async () => {
