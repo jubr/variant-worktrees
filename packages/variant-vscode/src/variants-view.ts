@@ -259,6 +259,7 @@ export const registerVariantsView = (context: vscode.ExtensionContext, deps: Vie
     store,
     ...(log ? { log } : {}),
     ...(deps.readIndex ? { readIndex: deps.readIndex } : {}),
+    ...(deps.watchLogs === undefined ? {} : { watchLogs: deps.watchLogs }),
   });
   const themeOf = (kind: vscode.ColorThemeKind): TreeIconTheme => {
     switch (kind) {

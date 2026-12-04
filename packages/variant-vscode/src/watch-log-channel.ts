@@ -42,6 +42,11 @@ export interface WatchLogChannel {
 export interface WatchLogChannels {
   sync(records: readonly { slug: string; log?: string }[]): void;
   note(slug: string | undefined, line: string): void;
+  /**
+   * The watch-log text already read for `slug`, then each later addition, including a replacement after the file shrinks.
+   * A slug with no log delivers nothing and creates no channel. Unsubscribing leaves the channel.
+   */
+  subscribe(slug: string, listener: (text: string) => void): () => void;
   dispose(): void;
 }
 
@@ -59,6 +64,30 @@ export const createWatchLogChannels = (options?: {
   let stopped = false;
   const channels = new Map<string, WatchLogChannel>();
   const follows = new Map<string, { path: string; offset: number; timer: ReturnType<typeof setInterval> }>();
+  const fileText = new Map<string, string>();
+  const listeners = new Map<string, Set<(text: string) => void>>();
+
+  const deliver = (slug: string, text: string): void => {
+    if (text === "") {
+      return;
+    }
+    for (const listener of listeners.get(slug) ?? []) {
+      listener(text);
+    }
+  };
+
+  const publish = (slug: string, text: string): void => {
+    if (text === "") {
+      return;
+    }
+    fileText.set(slug, (fileText.get(slug) ?? "") + text);
+    deliver(slug, text);
+  };
+
+  const replace = (slug: string, text: string): void => {
+    fileText.set(slug, text);
+    deliver(slug, text);
+  };
 
   const ensure = (slug: string): WatchLogChannel => {
     const existing = channels.get(slug);
@@ -90,6 +119,7 @@ export const createWatchLogChannels = (options?: {
     }
     channels.get(slug)?.dispose();
     channels.delete(slug);
+    fileText.delete(slug);
   };
 
   const follow = (slug: string, path: string): void => {
@@ -100,6 +130,7 @@ export const createWatchLogChannels = (options?: {
     const tail = readTail(path);
     if (tail !== undefined && tail !== "" && tail !== "\n") {
       channel.append(tail);
+      replace(slug, tail);
     }
     const state = { path, offset: 0, timer: undefined as unknown as ReturnType<typeof setInterval> };
     try {
@@ -113,9 +144,11 @@ export const createWatchLogChannels = (options?: {
         if (size < state.offset) {
           channel.clear();
           const next = readTail(path);
-          if (next !== undefined && next !== "" && next !== "\n") {
-            channel.append(next);
+          const text = next !== undefined && next !== "" && next !== "\n" ? next : "";
+          if (text !== "") {
+            channel.append(text);
           }
+          replace(slug, text);
           state.offset = size;
           return;
         }
@@ -126,6 +159,7 @@ export const createWatchLogChannels = (options?: {
         state.offset = size;
         if (text !== "") {
           channel.append(text);
+          publish(slug, text);
         }
       } catch {
         // The file went away between polls. The next poll tries again.
@@ -153,6 +187,24 @@ export const createWatchLogChannels = (options?: {
         }
         follow(record.slug, path);
       }
+    },
+    subscribe: (slug, listener) => {
+      let group = listeners.get(slug);
+      if (group === undefined) {
+        group = new Set();
+        listeners.set(slug, group);
+      }
+      group.add(listener);
+      const current = fileText.get(slug);
+      if (current !== undefined && current !== "") {
+        listener(current);
+      }
+      return () => {
+        group.delete(listener);
+        if (group.size === 0) {
+          listeners.delete(slug);
+        }
+      };
     },
     note: (slug, line) => {
       if (stopped || slug === undefined || slug === "") {
