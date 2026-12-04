@@ -12,6 +12,14 @@ const CHARTS_GREEN: Record<TreeIconTheme, string> = {
   "high-contrast-light": "#374e06",
 };
 
+/** Workbench default of `foreground`. A file icon does not inherit `currentColor`. */
+const FOREGROUND: Record<TreeIconTheme, string> = {
+  dark: "#CCCCCC",
+  light: "#616161",
+  "high-contrast": "#FFFFFF",
+  "high-contrast-light": "#292929",
+};
+
 /** The tree draws every row icon in this slot. The glyph sits inside it, shifted left of center. */
 const SIZE = 16;
 const GLYPH = 14;
@@ -26,12 +34,15 @@ const frame = (running: boolean, theme: TreeIconTheme): string => {
   const stroke = 0.5;
   const inset = stroke / 2;
   const side = SIZE - stroke;
-  const color = running ? CHARTS_GREEN[theme] : "currentColor";
+  const color = running ? CHARTS_GREEN[theme] : FOREGROUND[theme];
   return `<rect x="${inset}" y="${inset}" width="${side}" height="${side}" fill="none" stroke="${color}" stroke-opacity="0.5" stroke-width="${stroke}"/>`;
 };
 
-const embedMark = (mark: string): string => {
-  const inner = mark.replace(/^\s*<svg\b[^>]*>/, "").replace(/<\/svg>\s*$/, "");
+const embedMark = (mark: string, color: string): string => {
+  const inner = mark
+    .replace(/^\s*<svg\b[^>]*>/, "")
+    .replace(/<\/svg>\s*$/, "")
+    .replaceAll("currentColor", color);
   return `<svg x="${GLYPH_X}" y="${GLYPH_Y}" width="${GLYPH}" height="${GLYPH}" viewBox="0 0 24 24">${inner}</svg>`;
 };
 
@@ -46,7 +57,7 @@ export const treeIconSvg = (input: {
   const open = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SIZE} ${SIZE}" width="${SIZE}" height="${SIZE}">`;
   const box = frame(running, input.theme);
   if ((input.emoji === undefined || input.emoji === "") && input.mark !== undefined) {
-    return [open, embedMark(input.mark), box, `</svg>`].join("");
+    return [open, embedMark(input.mark, FOREGROUND[input.theme]), box, `</svg>`].join("");
   }
   const emoji = input.emoji ?? "";
   return [

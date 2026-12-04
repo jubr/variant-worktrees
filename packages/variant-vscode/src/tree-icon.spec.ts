@@ -30,7 +30,7 @@ describe("tree icon", () => {
     expect(text).toContain(`url(#${filter?.id})`);
     expect(filter?.body).toContain('type="saturate"');
     expect(filter?.body).toContain('values="0.25"');
-    expect(frame).toContain('stroke="currentColor"');
+    expect(frame).toContain('stroke="#CCCCCC"');
     expect(frame).toContain('stroke-opacity="0.5"');
     expect(frame).toContain('fill="none"');
     expect(svg).not.toContain("<circle");
@@ -88,10 +88,26 @@ describe("tree icon", () => {
     const svg = treeIconSvg({ state: "down", theme: "dark", mark });
 
     expect(svg).toContain('<svg x="0" y="1" width="14" height="14" viewBox="0 0 24 24">');
-    expect(frameElement(svg)).toContain('stroke="currentColor"');
+    expect(frameElement(svg)).toContain('stroke="#CCCCCC"');
     expect(frameElement(svg)).toContain('stroke-opacity="0.5"');
+    expect(svg).toContain('fill="#CCCCCC"');
+    expect(svg).toContain('stroke="#CCCCCC"');
+    expect(svg).not.toContain("currentColor");
     expect(svg).not.toContain("<circle");
     expect(svg).not.toContain("feColorMatrix");
+  });
+
+  it("paints the down outline with the default foreground of the theme kind", () => {
+    const strokes: Record<TreeIconTheme, string> = {
+      dark: "#CCCCCC",
+      light: "#616161",
+      "high-contrast": "#FFFFFF",
+      "high-contrast-light": "#292929",
+    };
+
+    for (const theme of Object.keys(strokes) as TreeIconTheme[]) {
+      expect(frameElement(treeIconSvg({ emoji: "🔨", state: "down", theme }))).toContain(`stroke="${strokes[theme]}"`);
+    }
   });
 
   it("uses the same green outline when a row with no emoji is watching", async () => {
@@ -99,6 +115,25 @@ describe("tree icon", () => {
     const svg = treeIconSvg({ state: "watching", theme: "dark", mark });
 
     expect(svg).not.toContain("<circle");
+    expect(svg).not.toContain("currentColor");
+    expect(svg).toContain('fill="#CCCCCC"');
     expect(frameElement(svg)).toContain('stroke="#89D185"');
+  });
+
+  it("paints a down mark with the foreground of the theme kind", async () => {
+    const mark = await Bun.file(new URL("../media/vw-mini-icon.svg", import.meta.url)).text();
+    const fills: Record<TreeIconTheme, string> = {
+      dark: "#CCCCCC",
+      light: "#616161",
+      "high-contrast": "#FFFFFF",
+      "high-contrast-light": "#292929",
+    };
+
+    for (const theme of Object.keys(fills) as TreeIconTheme[]) {
+      const svg = treeIconSvg({ state: "down", theme, mark });
+      expect(svg).toContain(`fill="${fills[theme]}"`);
+      expect(svg).not.toContain("currentColor");
+      expect(frameElement(svg)).toContain(`stroke="${fills[theme]}"`);
+    }
   });
 });
