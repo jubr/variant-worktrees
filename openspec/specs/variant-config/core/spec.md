@@ -332,9 +332,11 @@ The system SHALL keep a variant's operational state in `<variant>/.cache/variant
 
 `state.yaml` SHALL hold only `slug`, `createdAt`, `dir`, `type`, `target`, and, when known, `mode` (`up` or `watch`), `log`, and `watches`. `createdAt` and each watch `startedAt`, when present, SHALL match `YYYY-MM-DD_HH:MM:SS`: a zero-padded local date, an underscore, and a zero-padded 24-hour time, with no timezone suffix. `watches` SHALL be a record keyed by watch key; each entry holds optional `port`, `pid`, `url` and `startedAt`. `state.yaml` SHALL NOT hold a database password or a watch command. `runtime.yaml` SHALL hold the resolved detection written whenever operational state is written: the resolved database settings, the resolved watches (directory, command, port, pid and url), and the configuration path. A database password MAY be present in `runtime.yaml`.
 
-Both files SHALL be written only when their serialized content would change. An unchanged write SHALL leave the file and its modification time alone. Unknown keys in `state.yaml` SHALL fail validation of that file. A missing `state.yaml` SHALL mean no operational state for that directory, except the legacy read below. The repository SHALL git-ignore `.cache/`.
+Both files SHALL be written only when their serialized content would change. An unchanged write SHALL leave the file and its modification time alone. A missing `state.yaml` SHALL mean no operational state for that directory, except the legacy read below. The repository SHALL git-ignore `.cache/`.
 
-When `state.yaml` is absent, the system SHALL still read a `variants.local.yaml` in that directory, and a `.cache/variants/<slug>.yaml` whose slug is that variant, and SHALL NOT write either legacy file. A `runtime.instances` record in a legacy file SHALL be read as `watches`. Every `${NAME}` in a string of a legacy file SHALL be replaced by the environment variable `NAME` when the file is read; an unset variable leaves the template unchanged, and a `db.port` that is then not numeric SHALL be left out of the resolved state.
+A recoverable problem while reading `state.yaml`, `runtime.yaml`, a legacy `variants.local.yaml`, or a legacy `.cache/variants/<slug>.yaml` SHALL NOT fail the read and SHALL NOT fail the command that triggered it. An unknown key SHALL be ignored and SHALL produce one warning `<file>: unknown key <path>`, the same text as an unknown key in `variants.yaml`. A value that fails validation SHALL be dropped, the smallest failing value only, and its siblings SHALL be kept; that drop SHALL produce one warning that names the file and the path. A file that cannot be read or is not YAML SHALL contribute no operational state and SHALL produce one warning that names the file. A `state.yaml` that exists but cannot be used SHALL NOT fall through to a legacy file. Each warning SHALL be part of the resolved configuration. The `variant` command SHALL print it on standard error as one line starting `warning:` and SHALL still run. Standard output SHALL NOT contain that warning.
+
+When `state.yaml` is absent, the system SHALL still read a `variants.local.yaml` in that directory, and a `.cache/variants/<slug>.yaml` whose slug is that variant, and SHALL NOT write either legacy file. A `runtime.instances` record in a legacy file SHALL be read as `watches`. Every `${NAME}` in a string of a legacy file SHALL be replaced by the environment variable `NAME` when the file is read; an unset variable leaves the template unchanged, and a `db.port` that is then not numeric SHALL be left out of the resolved state and SHALL produce a warning that names the file and the path.
 
 #### Scenario: State read
 
@@ -394,12 +396,13 @@ When `state.yaml` is absent, the system SHALL still read a `variants.local.yaml`
 #### Scenario: Reused database schema
 
 - **WHEN** `state.yaml` sets `type: postgres` and `target: v_demo`
-- **THEN** they validate, and a `port` of `-1` in a legacy `runtime.db` fails validation
+- **THEN** they validate
+- **AND** a `port` of `-1` in a legacy `runtime.db` is omitted, the rest of that database block is kept, and one warning names the file and `runtime.db.port`
 
 #### Scenario: Invalid local file
 
-- **WHEN** `state.yaml` holds an unknown key, `watches.fe.pid` is `0`, or `createdAt` or `startedAt` is not `YYYY-MM-DD_HH:MM:SS`
-- **THEN** loading that file fails validation
+- **WHEN** `state.yaml` sets `slug: demo`, `watches.fe.pid` is `0`, and `watches.fe.startedAt` is not `YYYY-MM-DD_HH:MM:SS`
+- **THEN** loading succeeds, slug `demo` is kept, that `pid` and `startedAt` are omitted, and one warning names each path
 
 #### Scenario: Writing the runtime section
 
@@ -419,13 +422,28 @@ When `state.yaml` is absent, the system SHALL still read a `variants.local.yaml`
 
 #### Scenario: Invalid state file
 
-- **WHEN** `state.yaml` holds an unknown key, `watches.fe.pid` is `0`, or `createdAt` or `startedAt` is not `YYYY-MM-DD_HH:MM:SS`
-- **THEN** loading that file fails validation
+- **WHEN** `state.yaml` sets `slug: demo`, `watches.fe.port: 62060`, and an unknown key `colour`
+- **THEN** loading succeeds, the resolved state has slug `demo` and port 62060 and no `colour`, and one warning is `<file>: unknown key colour`
 
 #### Scenario: Old paths are not written
 
 - **WHEN** create or watch records state for slug `demo`
 - **THEN** `.cache/variant/state.yaml` exists in the variant directory and `variants.local.yaml` is not created
+
+#### Scenario: Unknown key in the detection dump
+
+- **WHEN** `state.yaml` is valid and `runtime.yaml` holds an unknown key
+- **THEN** the operational state from `state.yaml` is kept and one warning names that key in `runtime.yaml`
+
+#### Scenario: Unreadable operational file
+
+- **WHEN** `state.yaml` exists and is not YAML, and a legacy `variants.local.yaml` in the same directory has a runtime slug
+- **THEN** that directory contributes no operational state, one warning names `state.yaml`, and the legacy file is not read
+
+#### Scenario: Operational warning reaches the user
+
+- **WHEN** a user runs a `variant` command and `state.yaml` has an unknown key beside valid settings
+- **THEN** stderr shows a line starting `warning:` that names the file and the key, standard output does not contain `warning:`, and the command runs as usual
 
 ### Requirement: Variant name prefix
 
@@ -1015,7 +1033,7 @@ Earlier versions stored the SQLite file of a variant in `<directory of variants.
 
 ### Requirement: The runtime state records the spec phase and its chats
 
-The runtime state SHALL accept the keys `phase` and `chats`. `phase` SHALL be one of `start`, `start-done`, `iterate`, `iterate-done`, `pipeline`, `pipeline-done`, `wrapup` and `wrapup-done`. `chats.cursor` SHALL be a list of entries `{id, title, phase}` where `id` is a non-empty string, `title` is an optional non-empty string and `phase` is one of the same eight values; the order of the list SHALL be kept. Any other value or key in those places SHALL fail validation. Both keys SHALL be written to `.cache/variant/state.yaml` and SHALL survive `clearRuntime`, which removes only `mode`, `log` and `watches`. The JSON schema of `variants.local.yaml` SHALL describe them.
+The runtime state SHALL accept the keys `phase` and `chats`. `phase` SHALL be one of `start`, `start-done`, `iterate`, `iterate-done`, `pipeline`, `pipeline-done`, `wrapup` and `wrapup-done`. `chats.cursor` SHALL be a list of entries `{id, title, phase}` where `id` is a non-empty string, `title` is an optional non-empty string and `phase` is one of the same eight values; the order of the list SHALL be kept. Any other key in those places SHALL be ignored with one warning that names the file and the path, as for an unknown key of an operational file. Any other value SHALL be dropped with one warning that names the file and the path, and the rest of the file SHALL still be read. Both keys SHALL be written to `.cache/variant/state.yaml` and SHALL survive `clearRuntime`, which removes only `mode`, `log` and `watches`. The JSON schema of `variants.local.yaml` SHALL describe them.
 
 #### Scenario: Round trip
 
@@ -1024,8 +1042,13 @@ The runtime state SHALL accept the keys `phase` and `chats`. `phase` SHALL be on
 
 #### Scenario: Unknown phase
 
-- **WHEN** `state.yaml` holds `phase: finished`
-- **THEN** reading it fails validation
+- **WHEN** `state.yaml` holds `slug: demo` and `phase: finished`
+- **THEN** reading succeeds, the resolved state has slug `demo` and no `phase`, and one warning names the file and `phase`
+
+#### Scenario: Unknown key beside a chat
+
+- **WHEN** one `chats.cursor` entry has `id`, `phase`, and an unknown key
+- **THEN** the entry keeps `id` and `phase`, the unknown key is absent, and one warning names that key
 
 #### Scenario: Cleared runtime keeps them
 
