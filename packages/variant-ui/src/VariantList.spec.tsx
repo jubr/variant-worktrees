@@ -270,9 +270,11 @@ describe("variant rows", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Collapse variants" }));
 
-    expect(row("demo").querySelector(".slug")?.style.textDecoration).toContain("underline");
-    expect(row("other").querySelector(".slug")?.style.textDecoration).toContain("underline");
-    expect(row("idle").querySelector(".slug")?.style.textDecoration ?? "").not.toContain("underline");
+    expect((row("demo").querySelector(".slug") as HTMLElement | null)?.style.textDecoration).toContain("underline");
+    expect((row("other").querySelector(".slug") as HTMLElement | null)?.style.textDecoration).toContain("underline");
+    expect((row("idle").querySelector(".slug") as HTMLElement | null)?.style.textDecoration ?? "").not.toContain(
+      "underline",
+    );
     fireEvent.click(row("idle"));
     expect(document.querySelector("iframe")).toBeNull();
 
