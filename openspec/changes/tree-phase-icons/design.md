@@ -8,7 +8,7 @@ A file decoration is the workbench's annotation slot. Its badge is a `::after` o
 
 **Goals:**
 
-- One icon document per row state the tree can hash: the phase emoji at 50% saturation, or the packaged monochrome mark when there is no emoji, plus a filled green dot only while the variant is running.
+- One icon document per row state the tree can hash: the phase emoji at 25% saturation, or the packaged monochrome mark when there is no emoji, drawn a little smaller inside a hairline text-color box, plus a filled green dot only while the variant is running.
 - The dot's green is the workbench default of `charts.green` for the active theme kind.
 - Tests can read the icon document. They do not need a workbench.
 
@@ -30,13 +30,13 @@ Alternative: keep `circle-filled` as `iconPath` and leave the emoji in the label
 
 ### 2. The emoji icon is an SVG with the filter on the glyph only
 
-A pure function builds the SVG. The emoji is the text of a `<text>` node. A filter `feColorMatrix` with `type="saturate"` and `values="0.5"` applies to that node and not to the circle, so the dot stays the green below. The document uses a 16×16 view box. The circle's center is in the top-right quarter and its radius is about an eighth of the icon. No new dependency.
+A pure function builds the SVG. The emoji is the text of a `<text>` node, a size smaller than the slot. A filter `feColorMatrix` with `type="saturate"` and `values="0.25"` applies to that node and not to the circle or the box, so the dot stays the green below. The document uses a 16×16 view box. A hairline rectangle, stroke `currentColor` and width half a unit, frames every row icon, so the outline follows the text foreground. The packaged mark is nested in that frame at 14 of the 16 units. The circle sits snug in the top-right corner: its radius is three eighths of the icon and its edge touches the top and the right. No new dependency.
 
-A down row with no `phaseEmoji` does not use this document. Its `iconPath` is the packaged `media/vw-mini-icon.svg`, so the mark still follows the theme foreground.
+A down row with no `phaseEmoji` uses this same document: the packaged mark, scaled a little smaller, inside the hairline box, with no circle. `currentColor` in that document still follows the theme foreground.
 
-A running row with no `phaseEmoji` is that same SVG, read from the packaged file, with the circle appended after the mark. The artwork is not copied into a second static file.
+A running row with no `phaseEmoji` is that framed mark with the circle. The artwork is not copied into a second static file.
 
-The tree writes each distinct document once under the extension global storage and sets `iconPath` to that file. The key is the emoji (or the fallback), whether the dot is present, and the theme kind. A theme change refreshes the tree so a running dot is rewritten. `loading~spin` does not write a file.
+The tree writes each distinct document once under the extension global storage and sets `iconPath` to that file. The file name is a hash of the document, so a new drawing does not reuse an older file. A theme change refreshes the tree so a running dot is rewritten. `loading~spin` does not write a file.
 
 Alternative: a `ThemeIcon` for the dot on top of a custom icon. `iconPath` holds one value. Rejected.
 

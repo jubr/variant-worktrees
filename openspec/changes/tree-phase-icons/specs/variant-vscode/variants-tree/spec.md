@@ -316,34 +316,34 @@ Each variant row's run control SHALL be an inline action of the native tree, and
 
 ### Requirement: The phase emoji leads the row label
 
-**Reason**: The emoji moves from the front of the label to the row icon, drawn at 50% saturation.
+**Reason**: The emoji moves from the front of the label to the row icon, drawn at 25% saturation.
 **Migration**: Read the icon. The label is the slug, with the database-only suffix when the worktree is gone.
 
 ## ADDED Requirements
 
 ### Requirement: The phase emoji is the row icon
 
-A row whose record has a `phaseEmoji` SHALL use that emoji as its icon, drawn at 50% saturation, and SHALL NOT put the emoji in the label. The green dot, when present, SHALL stay fully saturated. The label SHALL be the slug, and a `dbOnly` suffix SHALL still follow the slug. A row without a `phaseEmoji` SHALL use the monochrome variant mark `vw-mini-icon.svg` as its icon and SHALL show the slug alone as its label. These icon rules apply to every variant row, including `main`. When the state is `watching` or `up`, that icon SHALL include a small filled green dot in its upper-right corner. When the state is `down`, including a stale record, that icon SHALL include no run mark. The tooltip SHALL name the spec phase besides the run state when the record has a phase. Sorting and the rule that `main` comes first SHALL use the slug, not the label. A change of `phaseEmoji` while the view is open SHALL update the icon without a reload. While the row shows the loading icon, that icon SHALL replace the phase or fallback icon, including any green dot.
+A row whose record has a `phaseEmoji` SHALL use that emoji as its icon, drawn at 25% saturation and a little smaller than the icon slot, and SHALL NOT put the emoji in the label. The green dot, when present, SHALL stay fully saturated. The label SHALL be the slug, and a `dbOnly` suffix SHALL still follow the slug. A row without a `phaseEmoji` SHALL use the monochrome variant mark `vw-mini-icon.svg` as its icon, drawn a little smaller inside the same frame, and SHALL show the slug alone as its label. Every such icon SHALL include a hairline box in the text foreground. These icon rules apply to every variant row, including `main`. When the state is `watching` or `up`, that icon SHALL include a filled green dot snug in its upper-right corner, with a radius of three eighths of the icon. When the state is `down`, including a stale record, that icon SHALL include no run mark. The tooltip SHALL name the spec phase besides the run state when the record has a phase. Sorting and the rule that `main` comes first SHALL use the slug, not the label. A change of `phaseEmoji` while the view is open SHALL update the icon without a reload. While the row shows the loading icon, that icon SHALL replace the phase or fallback icon, including any green dot.
 
 #### Scenario: Emoji is the icon
 
 - **WHEN** the record of `demo` has `phaseEmoji: 🔨`, `phase: iterate`, and state `down`
-- **THEN** the label is `demo`, the icon is the 🔨 emoji at 50% saturation with no green dot, and the tooltip names `iterate`
+- **THEN** the label is `demo`, the icon is the 🔨 emoji at 25% saturation with no green dot, and the tooltip names `iterate`
 
 #### Scenario: Running dot on the phase icon
 
 - **WHEN** the record of `demo` has `phaseEmoji: 🔨` and state `watching`, and the record of `other` has `phaseEmoji: 🔨` and state `up`
-- **THEN** both icons are that emoji at 50% saturation with a filled green dot in the upper right, and both labels are the slug alone
+- **THEN** both icons are that emoji at 25% saturation with a filled green dot snug in the upper right, and both labels are the slug alone
 
 #### Scenario: No phase
 
 - **WHEN** a record has no `phaseEmoji` and state `down`
-- **THEN** the label is the slug and the icon is `vw-mini-icon.svg` with no green dot
+- **THEN** the label is the slug and the icon is `vw-mini-icon.svg` inside a hairline box with no green dot
 
 #### Scenario: No phase and running
 
 - **WHEN** a record has no `phaseEmoji` and state `up`
-- **THEN** the icon is `vw-mini-icon.svg` with a filled green dot in the upper right
+- **THEN** the icon is `vw-mini-icon.svg` inside a hairline box with a filled green dot snug in the upper right
 
 #### Scenario: Database only
 
