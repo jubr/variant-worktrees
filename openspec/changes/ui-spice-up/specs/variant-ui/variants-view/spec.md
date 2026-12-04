@@ -153,12 +153,22 @@ The expanded list SHALL be a left-aligned table of four columns, in this order: 
 
 ### Requirement: List pane chrome
 
-The list SHALL sit in a pane of its own. Expanded, that pane SHALL show the product icon at the top left and a collapse button at the top right. The collapse button's accessible name SHALL be `Collapse variants`. Collapsed, the pane SHALL show the mini icon and an expand button whose accessible name is `Expand variants`, and its width SHALL be the minimum that fits that icon and the initials. The initials of a slug SHALL be the abbreviation derived for a directory of that name: words split at every character that is not a letter or digit and at every lowercase-to-uppercase boundary, the first letter or digit of each word, lowercased. A slug with no letter or digit SHALL show `app`. `vscode-tree-settings` is `vts`, `main` is `m`, and `moreStuff` is `ms`. A collapsed row whose state is `watching` or `up` and which has a shown URL SHALL underline those initials. Activating that underlined row SHALL load the shown URL in the content pane and SHALL follow that variant's log. A collapsed row with no shown URL SHALL NOT be underlined, and activating it SHALL NOT load a frame. Activating the shown URL of an expanded row SHALL do the same as activating an underlined collapsed row, and SHALL NOT navigate the variants page.
+The list SHALL sit in a pane of its own. Expanded, that pane SHALL show the product icon and the version of the variants app at the top left, and a collapse button at the top right. The product icon SHALL be the same 32×32 artwork as the page favicon. The collapse button's accessible name SHALL be `Collapse variants`. Collapsed, the pane SHALL show the mini icon and an expand button whose accessible name is `Expand variants`, and its width SHALL be the minimum that fits that icon and the initials. The collapsed header SHALL NOT show the version. The initials of a slug SHALL be the abbreviation derived for a directory of that name: words split at every character that is not a letter or digit and at every lowercase-to-uppercase boundary, the first letter or digit of each word, lowercased. A slug with no letter or digit SHALL show `app`. `vscode-tree-settings` is `vts`, `main` is `m`, and `moreStuff` is `ms`. A collapsed row whose state is `watching` or `up` and which has a shown URL SHALL underline those initials. Activating that underlined row SHALL load the shown URL in the content pane and SHALL follow that variant's log. A collapsed row with no shown URL SHALL NOT be underlined, and activating it SHALL NOT load a frame. Activating the shown URL of an expanded row SHALL do the same as activating an underlined collapsed row, and SHALL NOT navigate the variants page.
 
 #### Scenario: Collapse and expand
 
 - **WHEN** a person activates `Collapse variants` and then `Expand variants`
 - **THEN** the list first shows initials at the minimum width and then shows the four columns again
+
+#### Scenario: Version sits with the product icon
+
+- **WHEN** the list is expanded
+- **THEN** the header shows the version of the variants app beside the product icon
+
+#### Scenario: Collapsed header hides the version
+
+- **WHEN** the list is collapsed
+- **THEN** the header shows the mini icon and does not show the version
 
 #### Scenario: Initials
 

@@ -21,9 +21,10 @@ An Extension page, the first page of the VSCode / Cursor group, SHALL document t
 
 ### Requirement: variant ui describes the browser page
 
-The `variant ui` section of the CLI page SHALL say that the browser page shows the product favicon, a variants list, a content frame and a watch log.
+The `variant ui` section of the CLI page SHALL say that the browser page shows the product favicon, a variants list, a content frame and a watch log, and that the list header shows the product icon and the app version.
 
 #### Scenario: CLI page names the browser layout
 
 - **WHEN** the `variant ui` section of the built CLI page is read
 - **THEN** it mentions the favicon, the variants list, the content frame and the watch log
+- **AND** it says the list header shows the product icon and the app version
