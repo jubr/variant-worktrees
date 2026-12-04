@@ -76,19 +76,39 @@ describe("readRuntimes", () => {
     withRoot((root, put) => {
       put("_v-demo/variants.local.yaml", "# no runtime yet\n");
 
-      expect(readRuntimes({ root, prefix: "_v-", main: join(root, "main") })).toEqual({ states: [], errors: [] });
+      expect(readRuntimes({ root, prefix: "_v-", main: join(root, "main") })).toEqual({
+        states: [],
+        errors: [],
+        warnings: [],
+      });
     }));
 
-  it("reports an invalid file by directory and still returns the valid ones", () =>
+  it("returns a state.yaml that has an unknown key, without that key, and warns", () =>
     withRoot((root, put) => {
-      put("_v-bad/variants.local.yaml", "runtime:\n  nope: 1\n");
-      put("_v-demo/variants.local.yaml", runtime("demo"));
+      put("_v-demo/.cache/variant/state.yaml", "slug: demo\ncolour: blue\n");
+      put("_v-other/.cache/variant/state.yaml", "slug: other\n");
 
-      const { states, errors } = readRuntimes({ root, prefix: "_v-", main: join(root, "main") });
+      const { states, errors, warnings } = readRuntimes({ root, prefix: "_v-", main: join(root, "main") });
 
-      expect(states.map((state) => state.runtime.slug)).toEqual(["demo"]);
-      expect(errors.map((error) => error.dir)).toEqual([join(root, "_v-bad")]);
-      expect(errors[0]?.message).not.toBe("");
+      expect(states).toEqual([
+        { dir: join(root, "_v-demo"), runtime: { slug: "demo" } },
+        { dir: join(root, "_v-other"), runtime: { slug: "other" } },
+      ]);
+      expect(errors).toEqual([]);
+      expect(warnings).toEqual([`${join(root, "_v-demo", ".cache", "variant", "state.yaml")}: unknown key colour`]);
+    }));
+
+  it("skips a state.yaml that is not YAML, warns, and still returns the valid file", () =>
+    withRoot((root, put) => {
+      put("_v-bad/.cache/variant/state.yaml", "slug: [broken\n");
+      put("_v-bad/variants.local.yaml", runtime("legacy"));
+      put("_v-demo/.cache/variant/state.yaml", "slug: demo\n");
+
+      const { states, errors, warnings } = readRuntimes({ root, prefix: "_v-", main: join(root, "main") });
+
+      expect(states).toEqual([{ dir: join(root, "_v-demo"), runtime: { slug: "demo" } }]);
+      expect(errors).toEqual([]);
+      expect(warnings).toEqual([`${join(root, "_v-bad", ".cache", "variant", "state.yaml")}: unreadable`]);
     }));
 
   it("replaces environment templates and ignores VARIANT_* overrides", () =>

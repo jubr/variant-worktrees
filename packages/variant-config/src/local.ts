@@ -1,14 +1,18 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
+import { z } from "zod/v4";
 import { migrateLegacy } from "./legacy.js";
+import { parseOperational } from "./parse.js";
 import {
+  DbConfigSchema,
   envSegment,
   LOCAL_FILENAME,
   type ResolvedRuntime,
   RUNTIME_FILE,
   type Runtime,
   type RuntimeWatch,
+  RuntimeWatchSchema,
   STATE_FILE,
   type StateFile,
   StateFileSchema,
@@ -31,13 +35,16 @@ const expandEnv = (value: unknown, env: NodeJS.ProcessEnv): unknown => {
   return value;
 };
 
-const resolveRuntime = (runtime: Runtime): ResolvedRuntime => {
+const resolveRuntime = (runtime: Runtime, file: string, warnings: string[]): ResolvedRuntime => {
   const { db, ...rest } = runtime;
   if (!db) {
     return rest;
   }
   const { port, ...dbRest } = db;
   const numeric = typeof port === "string" ? (/^\d+$/.test(port) ? Number(port) : undefined) : port;
+  if (typeof port === "string" && numeric === undefined) {
+    warnings.push(`${file}: invalid runtime.db.port`);
+  }
   return { ...rest, db: numeric === undefined ? dbRest : { ...dbRest, port: numeric } };
 };
 
@@ -45,16 +52,29 @@ export interface LocalState {
   runtime?: ResolvedRuntime;
   /** Notices of names of an earlier version that were read under the current ones. */
   migrations: string[];
+  /** Recoverable problems in the operational files, `<file>: unknown key <path>` and invalid values. */
+  warnings: string[];
 }
 
 const readLegacy = (configDir: string, env: NodeJS.ProcessEnv): LocalState => {
   const path = join(configDir, LOCAL_FILENAME);
   if (!existsSync(path)) {
-    return { migrations: [] };
+    return { migrations: [], warnings: [] };
   }
-  const { data, notices } = migrateLegacy(parseYaml(readFileSync(path, "utf8")) ?? {}, path);
-  const local = VariantsLocalSchema.parse(expandEnv(data, env));
-  return { ...(local.runtime ? { runtime: resolveRuntime(local.runtime) } : {}), migrations: notices };
+  let parsed: unknown;
+  try {
+    parsed = parseYaml(readFileSync(path, "utf8"));
+  } catch {
+    return { migrations: [], warnings: [`${path}: unreadable`] };
+  }
+  const { data, notices } = migrateLegacy(parsed ?? {}, path);
+  const warnings: string[] = [];
+  const { data: local, warnings: parsedWarnings } = parseOperational(VariantsLocalSchema, expandEnv(data, env), path);
+  warnings.push(...parsedWarnings);
+  if (!local?.runtime) {
+    return { migrations: notices, warnings };
+  }
+  return { runtime: resolveRuntime(local.runtime, path, warnings), migrations: notices, warnings };
 };
 
 const dbFromState = (state: StateFile): ResolvedRuntime["db"] => {
@@ -88,7 +108,6 @@ const runtimeFromState = (state: StateFile): ResolvedRuntime => {
   };
 };
 
-/** Reads `.cache/variant/state.yaml`. Absent file is `undefined`. An unknown key fails validation. */
 /** `data` of a state file with the former `dialect` key read as `type`, which wins when both exist. */
 const withType = (data: unknown): unknown => {
   if (typeof data !== "object" || data === null || !("dialect" in data)) {
@@ -98,51 +117,83 @@ const withType = (data: unknown): unknown => {
   return { type: dialect, ...rest };
 };
 
-const readStateFile = (configDir: string): StateFile | undefined => {
+/** Reads `.cache/variant/state.yaml`. Absent file is `undefined`. A bad part is dropped and warned. */
+const readStateFile = (configDir: string): { state?: StateFile; warnings: string[] } | undefined => {
   const path = join(configDir, STATE_FILE);
   if (!existsSync(path)) {
     return undefined;
   }
-  return StateFileSchema.parse(withType(parseYaml(readFileSync(path, "utf8")) ?? {}));
+  let parsed: unknown;
+  try {
+    parsed = parseYaml(readFileSync(path, "utf8"));
+  } catch {
+    return { warnings: [`${path}: unreadable`] };
+  }
+  const { data, warnings } = parseOperational(StateFileSchema, withType(parsed ?? {}), path);
+  return data ? { state: data, warnings } : { warnings };
 };
 
-const readDumpDb = (configDir: string): ResolvedRuntime["db"] => {
+const DumpWatchSchema = RuntimeWatchSchema.extend({
+  dir: z.string().min(1).optional(),
+  command: z.string().min(1).optional(),
+});
+
+const RuntimeDumpSchema = z.strictObject({
+  db: DbConfigSchema.optional(),
+  watches: z.record(z.string().min(1), DumpWatchSchema).optional(),
+  configPath: z.string().min(1).optional(),
+});
+
+/** Former `dialect` and `filename` in the detection dump, renamed before validation so they are not unknown keys. */
+const normalizeDump = (data: unknown): unknown => {
+  if (typeof data !== "object" || data === null || Array.isArray(data)) {
+    return data;
+  }
+  const copy = structuredClone(data) as Record<string, unknown>;
+  const db = copy.db;
+  if (typeof db === "object" && db !== null && !Array.isArray(db)) {
+    const record = db as Record<string, unknown>;
+    if (record.type === undefined && "dialect" in record) {
+      record.type = record.dialect;
+    }
+    delete record.dialect;
+    if (record.database === undefined && "filename" in record) {
+      record.database = record.filename;
+    }
+    delete record.filename;
+  }
+  return copy;
+};
+
+const readDump = (configDir: string): { db?: ResolvedRuntime["db"]; warnings: string[] } => {
   const path = join(configDir, RUNTIME_FILE);
   if (!existsSync(path)) {
-    return undefined;
+    return { warnings: [] };
   }
+  let parsed: unknown;
   try {
-    const dump = parseYaml(readFileSync(path, "utf8")) as { db?: ResolvedRuntime["db"] } | null;
-    const { db } = dump ?? {};
-    if (db && ("filename" in db || "dialect" in db)) {
-      const { filename, dialect, ...rest } = db as typeof db & {
-        filename?: string;
-        dialect?: "postgres" | "mysql" | "sqlite";
-      };
-      const type = rest.type ?? dialect;
-      return {
-        ...rest,
-        ...(type ? { type } : {}),
-        ...(rest.database === undefined && filename ? { database: filename } : {}),
-      };
-    }
-    return db;
+    parsed = parseYaml(readFileSync(path, "utf8"));
   } catch {
-    return undefined;
+    return { warnings: [`${path}: unreadable`] };
   }
+  const { data, warnings } = parseOperational(RuntimeDumpSchema, normalizeDump(parsed ?? {}), path);
+  return { ...(data?.db ? { db: data.db } : {}), warnings };
 };
 
 const readLocal = (configDir: string, env: NodeJS.ProcessEnv): LocalState => {
-  const state = readStateFile(configDir);
-  if (!state) {
+  const read = readStateFile(configDir);
+  if (!read) {
     return readLegacy(configDir, env);
   }
-  const runtime = runtimeFromState(state);
-  const dumped = readDumpDb(configDir);
-  if (dumped) {
-    runtime.db = { ...runtime.db, ...dumped };
+  if (!read.state) {
+    return { migrations: [], warnings: read.warnings };
   }
-  return { runtime, migrations: [] };
+  const runtime = runtimeFromState(read.state);
+  const dumped = readDump(configDir);
+  if (dumped.db) {
+    runtime.db = { ...runtime.db, ...dumped.db };
+  }
+  return { runtime, migrations: [], warnings: [...read.warnings, ...dumped.warnings] };
 };
 
 const positiveInteger = (name: string, value: string): number => {
@@ -195,20 +246,20 @@ export const readRuntimeState = (
   env: NodeJS.ProcessEnv = process.env,
   watchKeys: readonly string[] = [],
 ): LocalState => {
-  const { runtime, migrations } = readLocal(configDir, env);
+  const { runtime, migrations, warnings } = readLocal(configDir, env);
   const overrides = Object.fromEntries(
     watchKeys
       .map((key) => [key, watchOverrides(key, env)] as const)
       .filter(([, override]) => Object.keys(override).length > 0),
   );
   if (Object.keys(overrides).length === 0) {
-    return { ...(runtime ? { runtime } : {}), migrations };
+    return { ...(runtime ? { runtime } : {}), migrations, warnings };
   }
   const watches = { ...runtime?.watches };
   for (const [key, override] of Object.entries(overrides)) {
     watches[key] = { ...watches[key], ...override };
   }
-  return { runtime: { ...runtime, watches }, migrations };
+  return { runtime: { ...runtime, watches }, migrations, warnings };
 };
 
 const writeIfChanged = (path: string, text: string): void => {
@@ -283,7 +334,11 @@ const withoutOperation = (state: StateFile): StateFile => {
 export const clearRuntime = (configDir: string): void => {
   const statePath = join(configDir, STATE_FILE);
   const dumpPath = join(configDir, RUNTIME_FILE);
-  const state = readStateFile(configDir) ?? stateFromRuntime(readLegacy(configDir, {}).runtime ?? {});
+  const read = readStateFile(configDir);
+  if (read && !read.state) {
+    return;
+  }
+  const state = read?.state ?? stateFromRuntime(readLegacy(configDir, {}).runtime ?? {});
   const kept = withoutOperation(state);
   if (Object.keys(kept).length === 0) {
     rmSync(statePath, { force: true });
@@ -323,14 +378,15 @@ export interface RuntimeReadError {
 }
 
 /**
- * The local runtime states of a workspace: exactly `<root>/<prefix>*\/variants.local.yaml` and
- * `<main>/variants.local.yaml`, nothing deeper. A file without a `runtime` section is left out; an invalid file is
- * reported by directory and does not fail the search. `VARIANT_*` overrides are not applied: they describe only the
- * variant that is being run.
+ * The local runtime states of a workspace: exactly `<root>/<prefix>*\/.cache/variant/state.yaml` and
+ * `<main>/.cache/variant/state.yaml`, falling back to `variants.local.yaml` when `state.yaml` is absent. A file
+ * without a slug is left out. A recoverable problem is a warning and does not fail the search. `VARIANT_*` overrides
+ * are not applied: they describe only the variant that is being run.
+ * Specification: openspec/specs/variant-config/cfg-runtime/spec.md
  */
 export const readRuntimes = (
   options: ReadRuntimesOptions,
-): { states: DiscoveredRuntime[]; errors: RuntimeReadError[] } => {
+): { states: DiscoveredRuntime[]; errors: RuntimeReadError[]; warnings: string[] } => {
   const env = options.env ?? process.env;
   const prefixed = existsSync(options.root)
     ? readdirSync(options.root, { withFileTypes: true })
@@ -341,15 +397,17 @@ export const readRuntimes = (
   const directories = [...new Set([...prefixed, options.main])];
   const states: DiscoveredRuntime[] = [];
   const errors: RuntimeReadError[] = [];
+  const warnings: string[] = [];
   for (const dir of directories) {
     try {
-      const { runtime } = readLocal(dir, env);
-      if (runtime) {
+      const { runtime, warnings: found } = readLocal(dir, env);
+      warnings.push(...found);
+      if (runtime?.slug) {
         states.push({ dir, runtime });
       }
     } catch (error) {
       errors.push({ dir, message: error instanceof Error ? error.message : String(error) });
     }
   }
-  return { states, errors };
+  return { states, errors, warnings };
 };
