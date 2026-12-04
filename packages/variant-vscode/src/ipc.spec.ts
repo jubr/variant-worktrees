@@ -227,6 +227,7 @@ describe("extension socket", () => {
       warn: () => {},
       error: () => {},
       clear: () => {},
+      append: () => {},
       appendLine: () => {},
       show: () => {},
       dispose: () => {},

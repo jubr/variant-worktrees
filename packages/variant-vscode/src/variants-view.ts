@@ -15,6 +15,7 @@ import { createPanelManager } from "./variants-panel.ts";
 import { createVariantsStore, type VariantsStore } from "./variants-store.ts";
 import { type VariantNode, VariantsTreeProvider } from "./variants-tree.ts";
 import { extensionStaticDir, extensionUiHost, type UiHost } from "./variants-ui-host.ts";
+import type { WatchLogChannels } from "./watch-log-channel.ts";
 
 /** Refreshes `onChange` when the config file of `root` is written. Arms again when that file appears later. */
 const watchConfigFile = (root: string, onChange: () => void): { arm: () => void; dispose: () => void } => {
@@ -81,6 +82,8 @@ export interface ViewDeps {
   readIndex?: (directory: string) => string;
   /** Rewrites a configuration that uses names of an earlier version and tells the user; see `createConfigMigration`. */
   migrate?: () => void;
+  /** Tails each variant's watch log into `Variant Worktrees - <slug>`. Absent in tests that do not read it. */
+  watchLogs?: WatchLogChannels;
   /** Environment for adoption. Tests pass one that counts reads. Absent: the process environment. */
   environment?: () => NodeJS.ProcessEnv;
 }
@@ -375,6 +378,10 @@ export const registerVariantsView = (context: vscode.ExtensionContext, deps: Vie
     setContext("variant.noVariants", store.status() === "empty");
   };
   store.onDidChange(syncContexts);
+  if (deps.watchLogs !== undefined) {
+    const watchLogs = deps.watchLogs;
+    store.onDidChange(() => watchLogs.sync(store.records()));
+  }
 
   /**
    * Records an action, then runs it. A failure is recorded with its message and rethrown.

@@ -20,15 +20,17 @@ import {
 import * as vscode from "vscode";
 import { createChatPhaseTracker } from "./cursor/chat-phase-harvest.ts";
 import { formatProbeReport } from "./cursor/cursor-command-probe.ts";
-import { formatVariantLog, isListCommandLog } from "./format-log.ts";
 import { bindSockets, runSetChatEmoji, stopSockets } from "./ipc.ts";
 import { registerExtensionMcp, unregisterExtensionMcp } from "./mcp-registration.ts";
 import { miseBinPathSetting, registerOnboardingFlow } from "./onboarding.ts";
 import { chatRenamerConfigFor } from "./renamer-config.ts";
 import { loadVariantClient } from "./variants-client.ts";
 import { registerVariantsView } from "./variants-view.ts";
+import { createWatchLogChannels, type WatchLogChannels, writeLibraryEvent } from "./watch-log-channel.ts";
 
 export const LOG_CHANNEL_NAME = "Variant Worktrees";
+
+let watchLogs: WatchLogChannels | undefined;
 
 const packageVersion = (context: vscode.ExtensionContext): string => {
   const published = (context.extension?.packageJSON as { version?: unknown } | undefined)?.version;
@@ -67,14 +69,12 @@ export const activate = (context: vscode.ExtensionContext): Promise<void> => {
     [LogLevel.warn]: (message) => log.warn(message),
     [LogLevel.error]: (message) => log.error(message),
   };
+  watchLogs?.dispose();
+  const logs = createWatchLogChannels();
+  watchLogs = logs;
+  context.subscriptions.push({ dispose: () => logs.dispose() });
   const showLog = (event: LogEvent): void => {
-    // `variant list` is read constantly. It is never written, whatever sent it.
-    if (isListCommandLog(event.message)) {
-      return;
-    }
-    write[event.level](
-      event.origin === undefined ? formatVariantLog(event) : `${formatVariantLog(event)} @${event.origin}`,
-    );
+    writeLibraryEvent(event, (level, line) => write[level](line), logs);
   };
   setLogSink(showLog);
   log.info(`activating variant-worktrees (${vscode.env?.appName ?? "unknown host"} ${vscode.version ?? ""})`.trim());
@@ -127,7 +127,12 @@ export const activate = (context: vscode.ExtensionContext): Promise<void> => {
   });
   if (workspaceRoot !== undefined) {
     registerExtensionMcp(context, workspaceRoot);
-    const view = registerVariantsView(context, { root: workspaceRoot, log, miseBinPath: miseBinPathSetting });
+    const view = registerVariantsView(context, {
+      root: workspaceRoot,
+      log,
+      miseBinPath: miseBinPathSetting,
+      watchLogs: logs,
+    });
     registerOnboardingFlow(context, { root: workspaceRoot, view, log });
   }
   context.subscriptions.push({
@@ -139,6 +144,8 @@ export const activate = (context: vscode.ExtensionContext): Promise<void> => {
 };
 
 export const deactivate = (): Promise<void> => {
+  watchLogs?.dispose();
+  watchLogs = undefined;
   unregisterExtensionMcp();
   return stopSockets();
 };
