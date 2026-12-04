@@ -3,8 +3,8 @@ import { existsSync, lstatSync, readFileSync, realpathSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import type { ChatRenamerConfig } from "chat-renamer-config/schema";
 import { parse as parseYaml } from "yaml";
+import { abbreviate } from "./abbreviate.js";
 import {
-  abbreviate,
   type DefaultBranchVia,
   detectConnection,
   detectDefaultBranch,
@@ -608,8 +608,8 @@ export const readChatRenamerConfig = (startDir = process.cwd()): ChatRenamerConf
 
 export const writeJsonSchema = (): string => JSON.stringify(variantsJsonSchema, null, 2);
 
+export { abbreviate } from "./abbreviate.js";
 export {
-  abbreviate,
   type DefaultBranchVia,
   detectConnection,
   detectDefaultBranch,

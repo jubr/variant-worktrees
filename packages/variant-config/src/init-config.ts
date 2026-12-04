@@ -1,7 +1,7 @@
 import { basename, isAbsolute, relative, resolve } from "node:path";
 import { Document, isScalar } from "yaml";
+import { abbreviate } from "./abbreviate.js";
 import {
-  abbreviate,
   type DefaultBranchVia,
   type DetectedConnection,
   detectConnection,
