@@ -45,3 +45,13 @@ The socket SHALL answer the request `setChatEmoji` with `args` `chatId` and `emo
 - **WHEN** `variant.phase.titleEmoji` is `ignore` in the `variants.yaml` of the project and the request `setChatEmoji` arrives
 - **THEN** the response has an `error.message` that says title emoji edits are ignored by `variant.phase.titleEmoji`
 - **AND** no chat is renamed
+
+### Requirement: A list invocation is not written
+
+The Variant Worktrees channel SHALL NOT write a log event whose message is `list` or starts with `list `, from the CLI, from MCP, or with no origin. Other messages, including `listed variants`, SHALL still be written.
+
+#### Scenario: Hidden from either origin
+
+- **WHEN** a log request carries the message `list` or `list --verbose` and the origin `cli` or `mcp`
+- **THEN** the channel has no line for that message
+- **AND** a log request whose message is `listed variants` is still written

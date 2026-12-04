@@ -109,7 +109,7 @@ Every variant record SHALL carry `phase` and `phaseEmoji` when `runtime.phase` i
 
 ### Requirement: A raised phase asks the editor to set the chat emoji
 
-When the recorded phase changes `runtime.phase` and a chat is known (given, or found by the fallback above), `chatPhase` SHALL call the editor hook the caller supplied with the chat id and the emoji of the new phase, once. It SHALL NOT call it when `runtime.phase` did not change, when no chat is known, or when the caller supplied no hook. A hook that answers a `title` SHALL have that title stored in the chat's entry. A hook that fails or is unavailable SHALL NOT fail the call and SHALL NOT undo the recorded phase: the result reports the emoji as `set`, `skipped` (not asked) or `failed` (with the reason). A caller-supplied `title` SHALL be stored in the chat's entry when the hook gives none.
+When a chat is known (given, or found by the fallback above) and the reported phase is that chat's phase after the call, `chatPhase` SHALL call the editor hook the caller supplied once with the chat id and the emoji of that chat's phase, also when `runtime.phase` did not change. It SHALL NOT call it when the reported phase is below the chat's phase, when no chat is known, or when the caller supplied no hook. A hook that answers a `title` SHALL have that title stored in the chat's entry. A hook that fails or is unavailable SHALL NOT fail the call and SHALL NOT undo the recorded phase: the result reports the emoji as `set`, `skipped` (not asked) or `failed` (with the reason). A caller-supplied `title` SHALL be stored in the chat's entry when the hook gives none.
 
 #### Scenario: Raise sets the emoji
 
@@ -119,8 +119,14 @@ When the recorded phase changes `runtime.phase` and a chat is known (given, or f
 
 #### Scenario: Same phase asks nothing
 
-- **WHEN** chat `c2` records `start` while `runtime.phase` is `iterate`
+- **WHEN** chat `c1` is at `iterate` and records `start`
 - **THEN** the hook is not called and the result reports the emoji as `skipped`
+
+#### Scenario: The chat's phase lands without raising the variant
+
+- **WHEN** `runtime.phase` is `pipeline`, chat `c2` is at `iterate` titled `🔨 variant-bootstrap`, and `pipeline` is recorded for `c2`
+- **THEN** the hook is called once with `c2` and 🚦
+- **AND** the entry of `c2` has title the hook answered and `runtime.phase` is still `pipeline`
 
 #### Scenario: Unavailable editor
 

@@ -55,7 +55,7 @@ The chat id SHALL be the value of `--chat-id` when given, else of the environmen
 
 ### Requirement: A raised phase is sent to the editor over the socket
 
-When the reported phase raises `runtime.phase` of the variant and a chat id is known, the command SHALL send the request `{"name":"setChatEmoji","args":{"chatId":<id>,"emoji":<emoji>}}` on the editor socket of the project and SHALL store the `title` of the answer. When no editor listens, the request fails or does not answer within five seconds, the command SHALL still exit 0 and SHALL report the emoji as `failed` or `skipped` with the reason at the `info` log level. The command SHALL NOT start an editor and SHALL NOT retry.
+When the reported phase is the phase of the known chat (given, or found by the fallback) and `variant.phase.titleEmoji` is `update`, the command SHALL send the request `{"name":"setChatEmoji","args":{"chatId":<id>,"emoji":<emoji of that phase>}}` on the editor socket of the project and SHALL store the `title` of the answer, also when `runtime.phase` did not change. It SHALL NOT send it when the reported phase is below the chat's phase, when `variant.phase.titleEmoji` is `ignore`, or when no chat is known. When no editor listens, the request fails or does not answer within five seconds, the command SHALL still exit 0 and SHALL report the emoji as `failed` or `skipped` with the reason at the `info` log level. The command SHALL NOT start an editor and SHALL NOT retry.
 
 #### Scenario: Editor listening
 
@@ -70,8 +70,13 @@ When the reported phase raises `runtime.phase` of the variant and a chat id is k
 
 #### Scenario: Phase not raised
 
-- **WHEN** the phase does not raise the phase
+- **WHEN** the chat is at `iterate` and the command records `start` for it
 - **THEN** nothing is sent to the socket
+
+#### Scenario: Chat phase lands without raising the variant
+
+- **WHEN** `runtime.phase` is `pipeline` and the command records `pipeline` for another chat
+- **THEN** the socket received `setChatEmoji` with that chat id and 🚦
 
 ### Requirement: Output formats
 

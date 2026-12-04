@@ -51,7 +51,7 @@ For every chat title event of the embedded renamer, once per chat and editor ses
 
 ### Requirement: Harvesting the chats of the existing-chats window
 
-Cursor reports a title event only for chats it loads, so the extension SHALL also harvest the chats of `onExistingChats` (`chat-renamer/chat-emoji`), at startup and whenever `variant.renameExistingDays` changes, with the same cutoff: only a chat whose first prompt was sent at or after `notBeforeMs` is harvested. It SHALL decide in the same order as for a title event, with the cutoff after the variant is found and before the prompts are read: a title with an emoji, `variant.phase.titleEmoji` `ignore`, and a title that names no active variant skip the chat; then a chat whose first prompt is unreadable or older than the cutoff SHALL be skipped; then the prompts are read and recorded as for a title event. A chat skipped for age SHALL be examined again by a later window, so a wider setting finds it. A chat that was harvested or has an emoji SHALL NOT be read again in the same session. A failure SHALL be logged and SHALL NOT stop the other chats. A debug line `[phase] window` SHALL give `trigger`, `days`, `notBefore` (ISO time) and `chats` (the number listed).
+Cursor reports a title event only for chats it loads, so the extension SHALL also harvest the chats of `onExistingChats` (`chat-renamer/chat-emoji`), at startup and whenever `variant.renameExistingDays` changes, with the same cutoff: only a chat whose first prompt was sent at or after `notBeforeMs` is harvested. It SHALL decide in the same order as for a title event, with the cutoff after the variant is found and before the prompts are read: a title with an emoji, `variant.phase.titleEmoji` `ignore`, and a title that names no active variant skip the chat; then a chat whose first prompt is unreadable or older than the cutoff SHALL be skipped; then the prompts are read and recorded as for a title event. A chat skipped for age SHALL be examined again by a later window, so a wider setting finds it. A chat that was harvested or has an emoji SHALL NOT be read again in the same session. A failure SHALL be logged and SHALL NOT stop the other chats. The variants SHALL be listed once for the window, and a title with an emoji or no title SHALL be dropped before that list. A trace line `[harvest] window` SHALL give `trigger`, `days`, `notBefore` (ISO time) and `chats` (the number listed). When the run finishes, a debug line `[harvest] done` SHALL give `trigger`, `days`, `chats`, `emoji` (no title or a title that has an emoji), `unmatched` (no active variant), `outside` (first prompt unreadable or older than the window), `noskill`, `recorded`, `failed`, `ignored` (title emoji updates are off) and `ms`.
 
 #### Scenario: Old chat inside the window
 
@@ -67,21 +67,27 @@ Cursor reports a title event only for chats it loads, so the extension SHALL als
 #### Scenario: Window line
 
 - **WHEN** a run lists 180 chats for a window of 3 days at startup
-- **THEN** one debug line reads `[phase] window trigger="startup" days=3 notBefore="<ISO time>" chats=180`
+- **THEN** one trace line reads `[harvest] window trigger="startup" days=3 notBefore="<ISO time>" chats=180`
+- **AND** one debug line `[harvest] done` follows, with `chats=180` and `ms`
+
+#### Scenario: One list
+
+- **WHEN** a window lists a chat with an emoji, a chat whose title is no variant, and one chat titled with an active variant
+- **THEN** the variants are listed once
 
 #### Scenario: Already harvested
 
 - **WHEN** a chat was harvested at startup and the setting then changes
 - **THEN** its prompts are not read again
 
-### Requirement: The harvest is logged under `[phase]`
+### Requirement: The harvest is logged under `[harvest]`
 
-Every log line of the harvest and of the recording done for `setChatEmoji` SHALL start with the category `[phase]`. After the prompts of a chat are read, a debug line `[phase] harvested` SHALL give `title`, `chatId`, `skillRefs` (the number of prompts that start a spec skill command), `highestSkill` (the command name without its slash, such as `vw-spec-iterate`, of the highest phase) and `phase` (the highest phase), with `none` for a value that does not exist. When a phase is known, a debug line `[phase] chatBackfill` SHALL follow, before the state is written, with `title`, `chatId`, `phase`, `titlePhase` (the phase whose emoji starts the title in the resolved table, or `none`) and `action`. `action` SHALL be `updateTitle` and the line SHALL add `setTitleEmoji` with the emoji to set when `titlePhase` is not the phase and the title may be edited, and `none` otherwise. Skips SHALL be logged at debug, and a recorded chat at info, under the same category.
+Every log line of the harvest SHALL start with the category `[harvest]` and SHALL be at `trace`, except the `done` line, which is `debug`, and a failure, which stays at `error`. The recording done for `setChatEmoji` SHALL stay in `[phase]`. A title with no text or with an emoji SHALL NOT be logged. After the prompts of a chat are read, a trace line `[harvest] harvested` SHALL give `title`, `chatId`, `skillRefs` (the number of prompts that start a spec skill command), `highestSkill` (the command name without its slash, such as `vw-spec-iterate`, of the highest phase) and `phase` (the highest phase), with `none` for a value that does not exist. When a phase is known, a trace line `[harvest] chatBackfill` SHALL follow, before the state is written, with `title`, `chatId`, `phase`, `titlePhase` (the phase whose emoji starts the title in the resolved table, or `none`) and `action`. `action` SHALL be `updateTitle` and the line SHALL add `setTitleEmoji` with the emoji to set when `titlePhase` is not the phase and the title may be edited, and `none` otherwise. A chat whose title names no active variant SHALL NOT be logged.
 
 #### Scenario: Harvested line
 
 - **WHEN** the prompts of chat `c1`, titled `demo2`, hold `/vw-spec-start` and `/vw-spec-iterate`
-- **THEN** the debug line is `[phase] harvested title="demo2" chatId="c1" skillRefs=2 highestSkill="vw-spec-iterate" phase="iterate"`
+- **THEN** the trace line is `[harvest] harvested title="demo2" chatId="c1" skillRefs=2 highestSkill="vw-spec-iterate" phase="iterate"`
 
 #### Scenario: Nothing found
 
@@ -91,14 +97,19 @@ Every log line of the harvest and of the recording done for `setChatEmoji` SHALL
 #### Scenario: Backfill line with a title update
 
 - **WHEN** the phase is `iterate` and the title `demo2` has no emoji
-- **THEN** the debug line is `[phase] chatBackfill title="demo2" chatId="c1" phase="iterate" titlePhase="none" action="updateTitle" setTitleEmoji="🔨"`
+- **THEN** the trace line is `[harvest] chatBackfill title="demo2" chatId="c1" phase="iterate" titlePhase="none" action="updateTitle" setTitleEmoji="🔨"`
 
 #### Scenario: Backfill line without a change
 
 - **WHEN** the title of the chat already starts with the emoji of the phase, as after a `setChatEmoji` request
 - **THEN** the line has `titlePhase` equal to `phase` and `action="none"`, and no `setTitleEmoji`
 
+#### Scenario: No active variant
+
+- **WHEN** the title names no active variant
+- **THEN** nothing is logged for that chat
+
 #### Scenario: Category
 
 - **WHEN** the harvest skips a chat or fails
-- **THEN** the line starts with `[phase]`
+- **THEN** the line starts with `[harvest]`

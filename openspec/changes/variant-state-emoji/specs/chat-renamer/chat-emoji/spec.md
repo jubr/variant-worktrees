@@ -6,7 +6,7 @@ The editor command **Set chat emoji** that puts an emoji in front of a chat titl
 
 ### Requirement: Set chat emoji command
 
-Each host of the renamer SHALL register a command `setChatEmoji` under its command prefix (`chat-renamer.setChatEmoji`, `variant.setChatEmoji`) that takes a chat id and an emoji, puts the emoji on the title of that chat as the renamer's title rule says, and returns the resulting title. Like the other rename commands it SHALL be registered in every instance, return `false` with a warning when `enable` is off, and write one `info` log line with its arguments and result, or one `error` line when it fails. A failure SHALL reject the command with the message.
+Each host of the renamer SHALL register a command `setChatEmoji` under its command prefix (`chat-renamer.setChatEmoji`, `variant.setChatEmoji`) that takes a chat id and an emoji, puts the emoji on the title of that chat as the renamer's title rule says, and returns the resulting title. Like the other rename commands it SHALL be registered in every instance, return `false` with a warning when `enable` is off, and write one log line with its arguments and result, at `debug` when the editor socket runs it for the CLI and at `trace` otherwise, or one `error` line when it fails. A failure SHALL reject the command with the message. The line SHALL NOT name the caller.
 
 #### Scenario: Marked
 
@@ -27,6 +27,16 @@ Each host of the renamer SHALL register a command `setChatEmoji` under its comma
 
 - **WHEN** Chat Renamer and Variant Worktrees are loaded in one editor
 - **THEN** `chat-renamer.setChatEmoji` and `variant.setChatEmoji` are both registered
+
+#### Scenario: Trace from the palette
+
+- **WHEN** the command runs from the palette
+- **THEN** one `trace` line names the arguments and the result
+
+#### Scenario: Debug from the CLI
+
+- **WHEN** the editor socket runs it for the CLI
+- **THEN** one `debug` line names the arguments and the result, and no `trace` line does
 
 #### Scenario: Failure
 
