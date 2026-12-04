@@ -8,7 +8,7 @@ A file decoration is the workbench's annotation slot. Its badge is a `::after` o
 
 **Goals:**
 
-- One icon document per row state the tree can hash: the phase emoji at 25% saturation, or the packaged monochrome mark when there is no emoji, drawn a little smaller inside a hairline text-color box, plus a filled green dot only while the variant is running.
+- One icon document per row state the tree can hash: the phase emoji at 25% saturation, or the packaged monochrome mark when there is no emoji, drawn a little smaller and shifted left inside a half-transparent hairline box. The outline is the text color when down and green while the variant is running.
 - The dot's green is the workbench default of `charts.green` for the active theme kind.
 - Tests can read the icon document. They do not need a workbench.
 
@@ -22,7 +22,7 @@ A file decoration is the workbench's annotation slot. Its badge is a `::after` o
 
 ### 1. The run mark is drawn into the icon
 
-The phase emoji (or the fallback mark) and the green dot are one image set as `iconPath`. The dot is a small filled circle in the upper right, about the size of a degree sign. It is present only for `watching` and `up`. `down`, including stale, has no circle. While the row is busy or held for the ready check, `iconPath` stays `loading~spin` and that image is not used.
+The phase emoji (or the fallback mark) and its box are one image set as `iconPath`. There is no separate run dot. The box outline is green for `watching` and `up`, and the text foreground for `down`, including stale. While the row is busy or held for the ready check, `iconPath` stays `loading~spin` and that image is not used.
 
 Alternative: a `FileDecoration` badge. It lands after the label and colors the slug. Rejected.
 
@@ -30,11 +30,11 @@ Alternative: keep `circle-filled` as `iconPath` and leave the emoji in the label
 
 ### 2. The emoji icon is an SVG with the filter on the glyph only
 
-A pure function builds the SVG. The emoji is the text of a `<text>` node, a size smaller than the slot. A filter `feColorMatrix` with `type="saturate"` and `values="0.25"` applies to that node and not to the circle or the box, so the dot stays the green below. The document uses a 16×16 view box. A hairline rectangle, stroke `currentColor` and width half a unit, frames every row icon, so the outline follows the text foreground. The packaged mark is nested in that frame at 14 of the 16 units. The circle sits snug in the top-right corner: its radius is three eighths of the icon and its edge touches the top and the right. No new dependency.
+A pure function builds the SVG. The emoji is the text of a `<text>` node, a size smaller than the slot and shifted left. A filter `feColorMatrix` with `type="saturate"` and `values="0.25"` applies to that node and not to the box. The document uses a 16×16 view box. A hairline rectangle, width half a unit and `stroke-opacity` `0.5`, frames every row icon. Down uses `currentColor`, so the outline follows the text foreground. Running uses the theme's `charts.green`. The packaged mark is nested in that frame at 14 of the 16 units, flush to the left edge. No new dependency.
 
-A down row with no `phaseEmoji` uses this same document: the packaged mark, scaled a little smaller, inside the hairline box, with no circle. `currentColor` in that document still follows the theme foreground.
+A down row with no `phaseEmoji` uses this same document: the packaged mark, scaled a little smaller and shifted left, inside the half-transparent text-color box. `currentColor` in that document still follows the theme foreground.
 
-A running row with no `phaseEmoji` is that framed mark with the circle. The artwork is not copied into a second static file.
+A running row with no `phaseEmoji` is that framed mark with the green outline. The artwork is not copied into a second static file.
 
 The tree writes each distinct document once under the extension global storage and sets `iconPath` to that file. The file name is a hash of the document, so a new drawing does not reuse an older file. A theme change refreshes the tree so a running dot is rewritten. `loading~spin` does not write a file.
 
