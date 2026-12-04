@@ -282,6 +282,14 @@ describe("extension socket", () => {
       expect(JSON.parse(line)).not.toHaveProperty("error");
       expect(infos).toContain(`listed variants @${origin}`);
       expect(infos.join("")).not.toContain(`[${origin}]`);
+      for (const message of ["list", "list --verbose"]) {
+        const hidden = await exchange(
+          layout.socketFile,
+          JSON.stringify({ name: "log", args: { level: "info", message, slug: "demo", origin } }),
+        );
+        expect(JSON.parse(hidden)).not.toHaveProperty("error");
+      }
+      expect(infos.filter((line) => line.endsWith(`list @${origin}`) || line.includes(" list "))).toEqual([]);
     } finally {
       vscode.env.appName = undefined;
       vscode.window.createOutputChannel = original;
@@ -341,7 +349,7 @@ describe("extension socket", () => {
         const line = await exchange(socketFile, request({ chatId: "c1", emoji: "🔨" }));
 
         expect(JSON.parse(line)).toEqual({ title: "🔨 demo" });
-        expect(calls).toEqual([["variant.setChatEmoji", "c1", "🔨"]]);
+        expect(calls).toEqual([["variant.setChatEmoji", "c1", "🔨", "cli"]]);
       } finally {
         spy.mockRestore();
       }

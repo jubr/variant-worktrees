@@ -29,8 +29,13 @@ const SET_CHAT_EMOJI_COMMAND = "variant.setChatEmoji";
  * The `setChatEmoji` request: runs the embedded renamer's command and answers the title it wrote. This is an editor
  * request, not a lifecycle one: no variant is started, stopped or changed.
  */
-export const runSetChatEmoji = async (chatId: string, emoji: string): Promise<string> => {
-  const title = await vscode.commands.executeCommand<string | false>(SET_CHAT_EMOJI_COMMAND, chatId, emoji);
+export const runSetChatEmoji = async (chatId: string, emoji: string, source?: "cli"): Promise<string> => {
+  const title = await vscode.commands.executeCommand<string | false>(
+    SET_CHAT_EMOJI_COMMAND,
+    chatId,
+    emoji,
+    ...(source === undefined ? [] : [source]),
+  );
   if (typeof title !== "string") {
     throw new Error("chat renaming is off: the variant.enable setting is false");
   }
@@ -61,7 +66,7 @@ const setChatEmoji = async (
   if (directories.some(titleEmojiIgnored)) {
     throw new Error("chat title emoji edits are ignored: variant.phase.titleEmoji is ignore");
   }
-  const title = await runSetChatEmoji(chatId, emoji);
+  const title = await runSetChatEmoji(chatId, emoji, "cli");
   try {
     await record?.({ chatId, emoji, title });
   } catch {
