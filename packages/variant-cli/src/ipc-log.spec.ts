@@ -80,11 +80,15 @@ describe("log level flag", () => {
     }));
 
   it("selects debug when the flag comes before the command name", () =>
-    withVariants(async (environment) => {
-      const result = await runCli(["--log-level=debug", "list"], environment);
-      expect(result.exitCode).toBe(0);
-      expect(result.stderr).toMatch(/^\[debug\]/m);
-      expect(result.stderr).not.toMatch(/^\[trace\]/m);
+    withVariants(async (environment, directory) => {
+      const cli = fileURLToPath(new URL("./cli.ts", import.meta.url));
+      const debug = await runCommand(["bun", cli], ["--log-level=debug", "list"], environment, directory);
+      expect(debug.exitCode).toBe(0);
+      expect(debug.stderr).not.toContain("connect failed");
+      expect(debug.stderr).not.toMatch(/^\[trace\]/m);
+      const trace = await runCommand(["bun", cli], ["--log-level=trace", "list"], environment, directory);
+      expect(trace.exitCode).toBe(0);
+      expect(trace.stderr).toContain("[trace] ipc connect failed: file not found");
     }));
 
   it("treats warning as warn", () =>
@@ -237,12 +241,18 @@ describe("short verbosity flags", () => {
       expect(listed.stdout).not.toContain("runtime:");
     }));
 
-  it("prints debug lines with -vv and keeps the plain list", () =>
-    withVariants(async (environment) => {
-      const result = await runCli(["list", "-vv"], environment);
+  it("hides the editor connect line at -vv and keeps the plain list", () =>
+    withVariants(async (environment, directory) => {
+      const cli = fileURLToPath(new URL("./cli.ts", import.meta.url));
+      const result = await runCommand(["bun", cli], ["list", "-vv"], environment, directory);
       expect(result.exitCode).toBe(0);
-      expect(result.stderr).toMatch(/^\[debug\]/m);
+      expect(result.stderr).not.toContain("connect failed");
+      expect(result.stderr).not.toMatch(/^\[trace\]/m);
       expect(result.stdout).not.toContain("runtime:");
+      const trace = await runCommand(["bun", cli], ["list", "-vvv"], environment, directory);
+      expect(trace.exitCode).toBe(0);
+      expect(trace.stderr).toContain("[trace] ipc connect failed: file not found");
+      expect(trace.stdout).not.toContain("runtime:");
     }));
 });
 

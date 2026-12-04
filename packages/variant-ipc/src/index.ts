@@ -196,9 +196,17 @@ export const createListener = (path: string, handler: IpcHandler): SocketListene
   };
 };
 
-export const connect = (path: string): Promise<IpcClient> =>
+export interface ConnectOptions {
+  /** When false, a connect that has not succeeded does not keep the process alive. */
+  ref?: boolean;
+}
+
+export const connect = (path: string, options?: ConnectOptions): Promise<IpcClient> =>
   new Promise((resolve, reject) => {
     const socket = createConnection(path);
+    if (options?.ref === false) {
+      socket.unref();
+    }
     let settled = false;
     const fail = (error: Error) => {
       if (settled) {
@@ -214,6 +222,9 @@ export const connect = (path: string): Promise<IpcClient> =>
         return;
       }
       settled = true;
+      if (options?.ref === false) {
+        socket.ref();
+      }
       const pending: Array<{
         resolve: (value: unknown) => void;
         reject: (error: Error) => void;
