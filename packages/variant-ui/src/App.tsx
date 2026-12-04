@@ -1,8 +1,138 @@
-import { useConnectionState } from "./transport-context.js";
+import { useEffect, useRef, useState } from "react";
+import { type AnsiSpan, parseAnsi, stripAnsi } from "./ansi.js";
+import { useConnectionState, useTransport } from "./transport-context.js";
 import { VariantList } from "./VariantList.js";
 
+const LEFT_WIDTH = "variant-ui.leftWidth";
+const LEFT_COLLAPSED = "variant-ui.leftCollapsed";
+const SPLIT = "variant-ui.split";
+const DEFAULT_WIDTH = 320;
+const DEFAULT_SPLIT = 0.5;
+const KEYBOARD_WIDTH = 16;
+const KEYBOARD_SPLIT = 0.05;
+
+interface Layout {
+  width: number;
+  collapsed: boolean;
+  split: number;
+}
+
+const readLayout = (): Layout => {
+  try {
+    const width = Number(localStorage.getItem(LEFT_WIDTH));
+    const split = Number(localStorage.getItem(SPLIT));
+    return {
+      width: Number.isFinite(width) && width >= 160 && width <= 800 ? width : DEFAULT_WIDTH,
+      collapsed: localStorage.getItem(LEFT_COLLAPSED) === "yes",
+      split: Number.isFinite(split) && split > 0 && split < 1 ? split : DEFAULT_SPLIT,
+    };
+  } catch {
+    return { width: DEFAULT_WIDTH, collapsed: false, split: DEFAULT_SPLIT };
+  }
+};
+
+const writeLayout = (key: string, value: string): void => {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // A private window can refuse storage. The page keeps the defaults it already showed.
+  }
+};
+
+const clamp = (value: number, low: number, high: number): number => Math.min(high, Math.max(low, value));
+
+const keyedLines = (lines: string[]): { line: string; key: string }[] => {
+  const seen = new Map<string, number>();
+  return lines.map((line) => {
+    const plain = stripAnsi(line);
+    const count = (seen.get(plain) ?? 0) + 1;
+    seen.set(plain, count);
+    return { line, key: `${plain}#${count}` };
+  });
+};
+
+const keyedSpans = (spans: AnsiSpan[]): { span: AnsiSpan; key: string }[] => {
+  const seen = new Map<string, number>();
+  return spans.map((span) => {
+    const id = [
+      span.text,
+      span.color ?? "",
+      span.bold ?? "",
+      span.dim ?? "",
+      span.italic ?? "",
+      span.underline ?? "",
+    ].join("|");
+    const count = (seen.get(id) ?? 0) + 1;
+    seen.set(id, count);
+    return { span, key: `${id}#${count}` };
+  });
+};
+
+const atEnd = (element: HTMLElement): boolean => element.scrollHeight - element.scrollTop - element.clientHeight <= 2;
+
 export const App = () => {
+  const transport = useTransport();
   const connection = useConnectionState();
+  const initial = useState(readLayout)[0];
+  const [width, setWidth] = useState(initial.width);
+  const [collapsed, setCollapsed] = useState(initial.collapsed);
+  const [split, setSplit] = useState(initial.split);
+  const [selected, setSelected] = useState<{ slug: string; url: string } | undefined>();
+  const [logText, setLogText] = useState("");
+  const [filter, setFilter] = useState("");
+  const stackRef = useRef<HTMLDivElement>(null);
+  const logRef = useRef<HTMLDivElement>(null);
+  const stick = useRef(true);
+  const drag = useRef<{ kind: "list" | "split"; start: number; origin: number } | undefined>(undefined);
+
+  const follow = (slug: string): void => {
+    setLogText("");
+    transport.followLog(slug, (text) => {
+      setLogText((current) => current + text);
+    });
+  };
+
+  const open = (slug: string, url: string): void => {
+    setSelected({ slug, url });
+    follow(slug);
+  };
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the log text is not read, but a new tail must scroll
+  useEffect(() => {
+    const element = logRef.current;
+    if (element && stick.current) {
+      element.scrollTop = element.scrollHeight;
+    }
+  }, [logText]);
+
+  const frameFilled = selected !== undefined;
+  const logFilled = logText.length > 0;
+  const contentFraction = frameFilled && !logFilled ? 0.9 : !frameFilled && logFilled ? 0.1 : split;
+  const logFraction = frameFilled && !logFilled ? 0.1 : !frameFilled && logFilled ? 0.9 : 1 - split;
+
+  const query = filter.trim().toLowerCase();
+  const lines = logText.split("\n").filter((line, index, all) => {
+    if (line === "" && index === all.length - 1) {
+      return false;
+    }
+    return query === "" || stripAnsi(line).toLowerCase().includes(query);
+  });
+
+  const resizeList = (next: number): void => {
+    if (collapsed) {
+      return;
+    }
+    const widthNext = clamp(next, 160, 800);
+    setWidth(widthNext);
+    writeLayout(LEFT_WIDTH, String(widthNext));
+  };
+
+  const resizeSplit = (next: number): void => {
+    const splitNext = Math.round(clamp(next, 0.1, 0.9) * 1000) / 1000;
+    setSplit(splitNext);
+    writeLayout(SPLIT, String(splitNext));
+  };
+
   return (
     <main className="app" data-connection={connection}>
       {connection === "disconnected" ? (
@@ -10,7 +140,132 @@ export const App = () => {
           Disconnected. Showing the last known state; actions are off until the connection returns.
         </p>
       ) : null}
-      <VariantList />
+      <div className="workspace">
+        <section
+          className="list-pane"
+          aria-label="Variants"
+          style={{ width: collapsed ? "min-content" : `${width}px` }}
+        >
+          <header className="list-header">
+            <img
+              src={collapsed ? "./vw-mini-icon.svg" : "./favicon-32.png"}
+              alt=""
+              width={collapsed ? 16 : 32}
+              height={collapsed ? 16 : 32}
+            />
+            <button
+              type="button"
+              onClick={() => {
+                setCollapsed((value) => {
+                  const next = !value;
+                  writeLayout(LEFT_COLLAPSED, next ? "yes" : "no");
+                  return next;
+                });
+              }}
+            >
+              {collapsed ? "Expand variants" : "Collapse variants"}
+            </button>
+          </header>
+          <VariantList collapsed={collapsed} onOpen={open} onFollow={follow} />
+        </section>
+        <hr
+          className="gripper"
+          aria-orientation="vertical"
+          aria-label="Resize variants list"
+          aria-valuenow={width}
+          aria-valuemin={160}
+          aria-valuemax={800}
+          tabIndex={0}
+          onPointerDown={(event) => {
+            drag.current = { kind: "list", start: event.clientX, origin: width };
+          }}
+          onPointerMove={(event) => {
+            const current = drag.current;
+            if (current?.kind !== "list") {
+              return;
+            }
+            resizeList(current.origin + event.clientX - current.start);
+          }}
+          onPointerUp={() => {
+            drag.current = undefined;
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowRight") {
+              resizeList(width + KEYBOARD_WIDTH);
+            } else if (event.key === "ArrowLeft") {
+              resizeList(width - KEYBOARD_WIDTH);
+            }
+          }}
+        />
+        <div className="stack" ref={stackRef}>
+          <div className="content" style={{ flexBasis: `${Math.round(contentFraction * 1000) / 10}%` }}>
+            {selected ? <iframe title={`Content of ${selected.slug}`} src={selected.url} /> : null}
+          </div>
+          <hr
+            className="gripper"
+            aria-orientation="horizontal"
+            aria-label="Resize content and log"
+            aria-valuenow={Math.round(split * 100)}
+            aria-valuemin={10}
+            aria-valuemax={90}
+            tabIndex={0}
+            onPointerDown={(event) => {
+              drag.current = { kind: "split", start: event.clientY, origin: split };
+            }}
+            onPointerMove={(event) => {
+              const current = drag.current;
+              const height = stackRef.current?.clientHeight ?? 0;
+              if (current?.kind !== "split" || height <= 0) {
+                return;
+              }
+              resizeSplit(current.origin + (event.clientY - current.start) / height);
+            }}
+            onPointerUp={() => {
+              drag.current = undefined;
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowDown") {
+                resizeSplit(split + KEYBOARD_SPLIT);
+              } else if (event.key === "ArrowUp") {
+                resizeSplit(split - KEYBOARD_SPLIT);
+              }
+            }}
+          />
+          <div className="log-pane" style={{ flexBasis: `${Math.round(logFraction * 1000) / 10}%` }}>
+            <input aria-label="Filter log" value={filter} onChange={(event) => setFilter(event.target.value)} />
+            <div
+              className="log"
+              role="log"
+              ref={logRef}
+              onScroll={() => {
+                const element = logRef.current;
+                if (element) {
+                  stick.current = atEnd(element);
+                }
+              }}
+            >
+              {keyedLines(lines).map(({ line, key }) => (
+                <div key={key}>
+                  {keyedSpans(parseAnsi(line)).map(({ span, key: spanKey }) => (
+                    <span
+                      key={spanKey}
+                      style={{
+                        color: span.color,
+                        fontWeight: span.bold ? "bold" : undefined,
+                        opacity: span.dim ? 0.7 : undefined,
+                        fontStyle: span.italic ? "italic" : undefined,
+                        textDecoration: span.underline ? "underline" : undefined,
+                      }}
+                    >
+                      {span.text}
+                    </span>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
     </main>
   );
 };
