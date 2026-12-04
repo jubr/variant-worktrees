@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import pkg from "../package.json" with { type: "json" };
 import { type AnsiSpan, parseAnsi, stripAnsi } from "./ansi.js";
 import productIcon from "./favicon-32.png";
 import { MiniIcon } from "./MiniIcon.js";
@@ -149,11 +150,14 @@ export const App = () => {
           style={{ width: collapsed ? "min-content" : `${width}px` }}
         >
           <header className="list-header">
-            {collapsed ? (
-              <MiniIcon />
-            ) : (
-              <img className="product-icon" src={productIcon} alt="" width={32} height={32} />
-            )}
+            <span className="brand">
+              {collapsed ? (
+                <MiniIcon />
+              ) : (
+                <img className="product-icon" src={productIcon} alt="" width={32} height={32} />
+              )}
+              {collapsed ? null : <span className="version">{pkg.version}</span>}
+            </span>
             <button
               type="button"
               onClick={() => {

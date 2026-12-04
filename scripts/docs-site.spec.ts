@@ -1537,5 +1537,6 @@ describe("the variants page layout", () => {
     expect(text).toContain("variants list");
     expect(text).toContain("content frame");
     expect(text).toContain("watch log");
+    expect(text).toContain("list header shows the product icon and the app version");
   });
 });

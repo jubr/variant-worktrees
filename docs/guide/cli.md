@@ -66,6 +66,7 @@ variant ui --stop
 | `--stop` | boolean | Stop the server of the project and exit 0 when there is none |
 
 The browser page shows the product favicon, a variants list, a content frame and a watch log.
+The list header shows the product icon and the app version.
 A URL is shown only while that watch is running.
 It lists every variant with its state (watching, up, down). `main` stays pinned first.
 The run control is the play icon **variant watch** when the variant is down and that directory has a watch play would start.

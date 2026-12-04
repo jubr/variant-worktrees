@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "bun:test";
+import { readFileSync } from "node:fs";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { act } from "react";
 import { App } from "./App.js";
@@ -10,6 +11,10 @@ afterEach(() => {
   cleanup();
   localStorage.clear();
 });
+
+const appVersion = (
+  JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string }
+).version;
 
 const renderList = (records: Variant[]) => {
   const transport = createMemoryTransport(records);
@@ -227,14 +232,17 @@ describe("variant rows", () => {
 
     const pane = screen.getByRole("region", { name: "Variants" });
     expect(pane.querySelector("img")?.getAttribute("src")).toContain("favicon-32");
+    expect(pane.textContent).toContain(appVersion);
     fireEvent.click(screen.getByRole("button", { name: "Collapse variants" }));
     expect(screen.getByRole("button", { name: "Expand variants" })).toBeTruthy();
     const mini = pane.querySelector("svg.mini-icon");
     expect(mini?.innerHTML).toContain("currentColor");
     expect(pane.querySelector("img")).toBeNull();
+    expect(pane.textContent).not.toContain(appVersion);
     expect(pane.style.width).toBe("min-content");
 
     fireEvent.click(screen.getByRole("button", { name: "Expand variants" }));
+    expect(screen.getByRole("region", { name: "Variants" }).textContent).toContain(appVersion);
     expect([...row("demo").children].map((child) => child.className.split(" ")[0])).toEqual([
       "name",
       "state",
