@@ -154,6 +154,23 @@ describe("variant chat phase", () => {
         }
       }));
 
+    it("sends setChatEmoji when the reported phase lands on the chat and the variant phase does not rise", () =>
+      withVariants(async (environment, directory) => {
+        await chat(environment, directory, ["pipeline", "-s", "alpha", "--chat-id", "c1"]);
+        const listening = await editor(directory, () => ({ title: "🚦 variant-bootstrap" }));
+        try {
+          const result = await chat(environment, directory, ["pipeline", "-s", "alpha", "--chat-id", "c2", "--json"]);
+
+          expect(result.exitCode).toBe(0);
+          expect(listening.requests).toEqual([{ name: "setChatEmoji", args: { chatId: "c2", emoji: "🚦" } }]);
+          expect(recorded(directory)?.chats?.cursor?.find((entry) => entry.id === "c2")?.title).toBe(
+            "🚦 variant-bootstrap",
+          );
+        } finally {
+          await listening.stop();
+        }
+      }));
+
     it("receives nothing for a phase that does not raise the phase", () =>
       withVariants(async (environment, directory) => {
         await chat(environment, directory, ["iterate", "-s", "alpha", "--chat-id", "c1"]);

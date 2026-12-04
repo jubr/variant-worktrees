@@ -22,7 +22,8 @@ const given = (value: string | undefined): string | undefined =>
 
 /**
  * `variant chat phase <phase>`: records the highest spec phase of the variant and the chat that reported it, and, when
- * the phase rose, asks the editor on the project socket to put the phase emoji on the chat title. The editor is best
+ * the reported phase is that chat's phase and title emoji updates are allowed, asks the editor on the project socket to
+ * put that emoji on the chat title. The editor is best
  * effort: without one the command still succeeds.
  *
  * Specification: openspec/specs/variant-cli/chat-phase/spec.md
