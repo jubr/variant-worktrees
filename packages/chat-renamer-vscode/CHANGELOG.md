@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The command `chat-renamer.setChatEmoji(id, emoji)` puts an emoji in front of a chat title, or replaces the one it has, and returns the new title. A leading emoji no longer counts when chat titles are compared and numbered.
 - `registerChatRenamer` takes `onTitleEvent`, called for every chat title event the renamer receives, so a host can act on chats Cursor loads at startup.
 - `registerChatRenamer` takes `onExistingChats`, called after every existing-chats run that is not off with the chats Cursor lists and the window of the run (`notBeforeMs`, `startedAtMs`, `days`, `trigger`).
+- `setChatEmoji` logs at trace, and at debug when the CLI calls it through the editor socket.
 
 ## [0.0.13] - 2026-11-25
 

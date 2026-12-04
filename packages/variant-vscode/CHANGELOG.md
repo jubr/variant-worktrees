@@ -12,8 +12,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The spec phase emoji of the view and the app follows `variant.phase.emoji` in `variants.yaml`.
 - The `variant.setChatEmoji` command and the `setChatEmoji` request on the editor socket put an emoji in front of a chat title; `variant chat phase` uses them.
 - When Cursor reports the title of a chat that has no emoji and is named after an active variant, the extension reads the chat's prompts (Cursor's store, else the agent transcripts) and gives it the emoji of the highest spec skill it started, an entry in the variant's chats, and its part in the variant's phase. `variant.phase.titleEmoji: ignore` turns it off, and also refuses `setChatEmoji` requests.
-- The `setChatEmoji` request also records the chat: an emoji of a spec phase on a title that names an active variant adds the chat to `runtime.chats.cursor` and raises the phase of the variant. The harvest and this recording log under `[phase]`, with debug lines `harvested` and `chatBackfill`.
-- The harvest also covers the chats whose first prompt is within `variant.renameExistingDays`, at startup and when the setting changes, so older chats that Cursor does not report get their phase. Debug line: `[phase] window`.
+- The `setChatEmoji` request also records the chat: an emoji of a spec phase on a title that names an active variant adds the chat to `runtime.chats.cursor` and raises the phase of the variant. That recording logs under `[phase]`.
+- The harvest also covers the chats whose first prompt is within `variant.renameExistingDays`, at startup and when the setting changes, so older chats that Cursor does not report get their phase.
+- `[phase]` lines are at trace. A title that names no active variant is not logged. `variant list` is not written on the channel, from any origin. `setChatEmoji` from the CLI is a debug line; any other call is a trace line.
+- The harvest logs under `[harvest]`. A window lists the variants once, drops titles that have an emoji without a log line, and finishes with a debug line `[harvest] done` and its counts.
 - `variant.phase.treeEmoji: hide` takes the phase emoji out of the view and the app.
 
 ## [0.0.13] - 2026-11-25

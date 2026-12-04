@@ -49,8 +49,13 @@ Cursor reports a title only for chats it loads, so older chats are also found in
 A chat is read once per session; a chat older than the window waits for a wider one.
 [`variant.phase.titleEmoji`](/guide/configuration#variant-phase-titleemoji) set to `ignore` turns this off.
 
-Every log line of this and of the recording that follows a `setChatEmoji` request starts with `[phase]`.
-At the debug level of the **Variant Worktrees** log, `[phase] harvested` gives the `title`, the `chatId`, the number of spec skill prompts (`skillRefs`), the `highestSkill` and its `phase`, `[phase] window` gives the `trigger`, the `days`, the `notBefore` time and the number of `chats` of a window run, and `[phase] chatBackfill` gives the `phase`, the `titlePhase` that the emoji of the title already shows, and the `action`, `none` or `updateTitle` with the `setTitleEmoji` it sets.
+The harvest logs under `[harvest]`.
+The recording that follows a `setChatEmoji` request logs under `[phase]`.
+At the trace level of the **Variant Worktrees** log, `[harvest] harvested` gives the `title`, the `chatId`, the number of spec skill prompts (`skillRefs`), the `highestSkill` and its `phase`, `[harvest] window` gives the `trigger`, the `days`, the `notBefore` time and the number of `chats` of a window run, and `[harvest] chatBackfill` gives the `phase`, the `titlePhase` that the emoji of the title already shows, and the `action`, `none` or `updateTitle` with the `setTitleEmoji` it sets.
+A title with an emoji, a title with no text, and a title that names no active variant are not logged.
+When the window run finishes, a debug line `[harvest] done` gives the counts (`emoji`, `unmatched`, `outside`, `noskill`, `recorded`, `failed`, `ignored`) and `ms`.
+The variants are listed once for that run.
+`variant list` is not logged, from the CLI, from MCP, or from the extension.
 
 **Variant: Open Variants Panel** shows the same list, in the same order, in an editor panel.
 **Variant: Open Variants in Browser** opens the web page served by `variant ui`; without a running server it names `variant ui --detach`.
