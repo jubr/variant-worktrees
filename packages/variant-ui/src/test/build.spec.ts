@@ -19,4 +19,26 @@ describe("the app build", () => {
       rmSync(outdir, { recursive: true, force: true });
     }
   });
+
+  it("embeds the product icon in the script and still links the favicon files", async () => {
+    const outdir = mkdtempSync(join("/tmp", "variant-ui-build-"));
+    try {
+      await buildApp(outdir);
+
+      const png = readFileSync(new URL("../favicon-32.png", import.meta.url));
+      const script = readdirSync(outdir)
+        .filter((file) => file.endsWith(".js"))
+        .map((file) => readFileSync(join(outdir, file), "utf8"))
+        .join("\n");
+      expect(script).toContain(`data:image/png;base64,${png.toString("base64")}`);
+      expect(script).not.toContain('"./favicon-32.png"');
+
+      const html = readFileSync(join(outdir, "index.html"), "utf8");
+      const href = /href="\.\/(favicon-32-[^"]+\.png)"/.exec(html);
+      expect(href).not.toBeNull();
+      expect(readFileSync(join(outdir, href?.[1] ?? "")).equals(png)).toBe(true);
+    } finally {
+      rmSync(outdir, { recursive: true, force: true });
+    }
+  });
 });

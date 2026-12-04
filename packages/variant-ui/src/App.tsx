@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { type AnsiSpan, parseAnsi, stripAnsi } from "./ansi.js";
+import productIcon from "./favicon-32.png";
+import { MiniIcon } from "./MiniIcon.js";
 import { useConnectionState, useTransport } from "./transport-context.js";
 import { VariantList } from "./VariantList.js";
 
@@ -147,12 +149,11 @@ export const App = () => {
           style={{ width: collapsed ? "min-content" : `${width}px` }}
         >
           <header className="list-header">
-            <img
-              src={collapsed ? "./vw-mini-icon.svg" : "./favicon-32.png"}
-              alt=""
-              width={collapsed ? 16 : 32}
-              height={collapsed ? 16 : 32}
-            />
+            {collapsed ? (
+              <MiniIcon />
+            ) : (
+              <img className="product-icon" src={productIcon} alt="" width={32} height={32} />
+            )}
             <button
               type="button"
               onClick={() => {

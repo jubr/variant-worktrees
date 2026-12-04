@@ -229,7 +229,9 @@ describe("variant rows", () => {
     expect(pane.querySelector("img")?.getAttribute("src")).toContain("favicon-32");
     fireEvent.click(screen.getByRole("button", { name: "Collapse variants" }));
     expect(screen.getByRole("button", { name: "Expand variants" })).toBeTruthy();
-    expect(pane.querySelector("img")?.getAttribute("src")).toContain("vw-mini-icon");
+    const mini = pane.querySelector("svg.mini-icon");
+    expect(mini?.innerHTML).toContain("currentColor");
+    expect(pane.querySelector("img")).toBeNull();
     expect(pane.style.width).toBe("min-content");
 
     fireEvent.click(screen.getByRole("button", { name: "Expand variants" }));
