@@ -74,14 +74,29 @@ describeTransportContract("webview messages", async (initial) => {
   const records = source(initial);
   const received: ReceivedAction[] = [];
   let failure: string | undefined;
-  const host = attachWebviewHost(ports.host, records, async (request) => {
-    received.push(request);
-    if (failure !== undefined) {
-      const message = failure;
-      failure = undefined;
-      throw new Error(message);
-    }
-  });
+  const logs = new Map<string, string>();
+  let followed: string | undefined;
+  const host = attachWebviewHost(
+    ports.host,
+    records,
+    async (request) => {
+      received.push(request);
+      if (failure !== undefined) {
+        const message = failure;
+        failure = undefined;
+        throw new Error(message);
+      }
+    },
+    {
+      onFollow: (slug) => {
+        followed = slug;
+        const text = slug === undefined ? undefined : logs.get(slug);
+        if (text !== undefined && text !== "") {
+          host.sendLog(text);
+        }
+      },
+    },
+  );
   const transport = createWebviewTransport(ports.webview);
   return {
     transport,
@@ -91,6 +106,12 @@ describeTransportContract("webview messages", async (initial) => {
     received: () => received,
     failNext: (message) => {
       failure = message;
+    },
+    appendLog: (slug, text) => {
+      logs.set(slug, `${logs.get(slug) ?? ""}${text}`);
+      if (followed === slug) {
+        host.sendLog(text);
+      }
     },
     dispose: () => host.dispose(),
   };
