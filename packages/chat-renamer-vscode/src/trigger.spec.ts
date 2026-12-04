@@ -606,6 +606,83 @@ describe("trigger", () => {
     });
   });
 
+  describe("the title event callback", () => {
+    const STARTED = Date.parse("2026-10-12T08:30:00.000Z");
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+    it("is called for every title event, also for a chat that was handled before", async () => {
+      const seen: Array<{ sessionId: string; title?: string }> = [];
+      await registerChatRenamer(context("variant.chat-renamer"), {
+        log: quiet,
+        now: () => STARTED,
+        readFirstPrompt: async () => ({ text: "hello", submittedAtMs: STARTED + 1_000 }),
+        onTitleEvent: async (change) => {
+          seen.push(change);
+        },
+      }).ready;
+
+      listeners[0]?.({ sessionId: "c1", title: "demo" });
+      listeners[0]?.({ sessionId: "c1", title: "demo2" });
+      await settle();
+
+      expect(seen).toEqual([
+        { sessionId: "c1", title: "demo" },
+        { sessionId: "c1", title: "demo2" },
+      ]);
+    });
+
+    it("is never called by an idle instance", async () => {
+      vscodeMock.extensions.all = [{ id: "jubr.variant-worktrees" }];
+      const seen: string[] = [];
+
+      await registerChatRenamer(context("jubr.chat-renamer"), {
+        log: quiet,
+        onTitleEvent: async (change) => {
+          seen.push(change.sessionId);
+        },
+      }).ready;
+
+      expect(listeners).toHaveLength(0);
+      expect(seen).toEqual([]);
+    });
+
+    it("logs a rejection once and still decides about the chat", async () => {
+      const captured = captureLog();
+      await registerChatRenamer(context("variant.chat-renamer"), {
+        log: captured.log,
+        now: () => STARTED,
+        readFirstPrompt: async () => ({ text: "hello", submittedAtMs: STARTED + 1_000 }),
+        onTitleEvent: async () => {
+          throw new Error("harvest broke");
+        },
+      }).ready;
+
+      listeners[0]?.({ sessionId: "c1", title: "demo" });
+      await settle();
+
+      expect(captured.entries.filter((entry) => entry.level === "error")).toHaveLength(1);
+      expect(captured.entries.some((entry) => entry.message.includes("[title-event] decision"))).toBe(true);
+    });
+
+    it("logs a callback that throws at once", async () => {
+      const captured = captureLog();
+      await registerChatRenamer(context("variant.chat-renamer"), {
+        log: captured.log,
+        now: () => STARTED,
+        readFirstPrompt: async () => ({ text: "hello", submittedAtMs: STARTED + 1_000 }),
+        onTitleEvent: () => {
+          throw new Error("sync break");
+        },
+      }).ready;
+
+      listeners[0]?.({ sessionId: "c1", title: "demo" });
+      await settle();
+
+      expect(captured.entries.filter((entry) => entry.level === "error")).toHaveLength(1);
+      expect(captured.entries.some((entry) => entry.message.includes("[title-event] decision"))).toBe(true);
+    });
+  });
+
   describe("dragged-in worktree folders", () => {
     const STARTED = Date.parse("2026-10-12T08:30:00.000Z");
     let renamed: Array<{ sessionId: string; title: string }>;
@@ -1161,6 +1238,104 @@ describe("trigger", () => {
       await start(memento(), "variant.chat-renamer");
 
       expect(listCalls).toBe(1);
+    });
+
+    describe("the existing-chats callback", () => {
+      type Window = { notBeforeMs: number; startedAtMs: number; days: number; trigger: string };
+      let calls: Array<{ chats: Array<{ sessionId: string; title?: string }>; window: Window }>;
+
+      const startWith = async (onExistingChats: (chats: never, window: never) => Promise<void> | void) => {
+        const ctx = context("variant.variant-vscode");
+        await registerChatRenamer(ctx, {
+          ...names,
+          log,
+          now: () => STARTED,
+          readFirstPrompt: async (sessionId) => prompts[sessionId],
+          existingChatsDelayMs: 0,
+          onExistingChats: onExistingChats as never,
+        }).ready;
+        await settle();
+      };
+      const record = (chats: never, window: never) => {
+        calls.push({ chats, window } as never);
+      };
+
+      beforeEach(() => {
+        calls = [];
+      });
+
+      it("gets the listed chats and the window at startup", async () => {
+        configure({ renameExistingDays: 3 });
+        catalog = [
+          { sessionId: "a", title: "one" },
+          { sessionId: "b", title: "two" },
+        ];
+
+        await startWith(record);
+
+        expect(calls).toEqual([
+          {
+            chats: [
+              { sessionId: "a", title: "one" },
+              { sessionId: "b", title: "two" },
+            ],
+            window: { notBeforeMs: STARTED - 3 * DAY, startedAtMs: STARTED, days: 3, trigger: "startup" },
+          },
+        ]);
+      });
+
+      it("gets the chats titled as the run left them", async () => {
+        configure({ renameExistingDays: 30 });
+        catalog = [{ sessionId: "c1", title: "AI 1" }];
+        prompts = { c1: aged("/vw-spec-start abc", DAY) };
+        vscodeMock.cursor.projectAgentHostSessionTitle = async (sessionId, title) => {
+          renamed.push({ sessionId, title });
+          catalog = catalog.map((chat) => (chat.sessionId === sessionId ? { ...chat, title } : chat));
+        };
+
+        await startWith(record);
+
+        expect(renamed).toEqual([{ sessionId: "c1", title: "abc" }]);
+        expect(calls[0]?.chats).toEqual([{ sessionId: "c1", title: "abc" }]);
+      });
+
+      it("is called again with the new window when the setting changes", async () => {
+        configure({ renameExistingDays: 3 });
+        await startWith(record);
+
+        configure({ renameExistingDays: 7 });
+        for (const listener of configListeners) {
+          listener({ affectsConfiguration: (section) => section === names.configSection });
+        }
+        await settle();
+
+        expect(calls.map((call) => [call.window.days, call.window.trigger])).toEqual([
+          [3, "startup"],
+          [7, "setting changed"],
+        ]);
+        expect(calls[1]?.window.notBeforeMs).toBe(STARTED - 7 * DAY);
+      });
+
+      it("is not called when the setting is 0", async () => {
+        configure({ renameExistingDays: 0 });
+
+        await startWith(record);
+
+        expect(calls).toEqual([]);
+      });
+
+      it("logs a failing callback once and keeps the outcome of the run", async () => {
+        configure({ renameExistingDays: 30 });
+        catalog = [{ sessionId: "c1", title: "AI 1" }];
+        prompts = { c1: aged("/vw-spec-start abc", DAY) };
+
+        await startWith(() => {
+          throw new Error("harvest broke");
+        });
+
+        expect(renamed).toEqual([{ sessionId: "c1", title: "abc" }]);
+        expect(captured.entries.filter((entry) => entry.level === "error")).toHaveLength(1);
+      });
     });
 
     it("reconfigures without a reload when the setting changes", async () => {

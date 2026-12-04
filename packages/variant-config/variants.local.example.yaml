@@ -31,3 +31,9 @@ runtime:
     be:
       port: 62061
       pid: 456
+  phase: iterate # the highest spec phase reported: start | start-done | iterate-done | pipeline | pipeline-done | wrapup | wrapup-done
+  chats: # the chats that reported a phase
+    cursor: # Cursor chats, most recently reported first
+      - id: 9546c231-99ab-4aa1-a9ac-bb3044a1053b
+        title: 🔨 demo-embody-assume-user # optional; the title the editor reported
+        phase: iterate # the highest phase this chat reported

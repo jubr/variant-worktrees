@@ -109,6 +109,60 @@ The full lookup order is in [Runtime](./runtime#environment-through-mise).
 
 ---
 
+### `variant.phase`
+
+The spec phases that [`variant chat`](./cli#variant-chat) records.
+Its options are [`variant.phase.emoji`](#variant-phase-emoji), [`variant.phase.titleEmoji`](#variant-phase-titleemoji) and [`variant.phase.treeEmoji`](#variant-phase-treeemoji).
+
+---
+
+### `variant.phase.emoji`
+
+Replaces the emoji of a spec phase: before the slug of a variant in the Variant Worktrees view and the app, and in front of a chat title.
+Name only the phases you change, each with one emoji; the others keep the default table of that command.
+The keys are `start`, `start-done`, `iterate`, `iterate-done`, `pipeline`, `pipeline-done`, `wrapup` and `wrapup-done`.
+A value that is not exactly one emoji fails the load, and an unknown key is reported and ignored.
+
+```yaml
+variant:
+  phase:
+    emoji:
+      iterate: 🛠️
+      pipeline-done: ✅
+```
+
+A new emoji applies to the next phase that is recorded and to every view at once.
+A chat title keeps its old emoji until its phase rises again.
+
+---
+
+### `variant.phase.titleEmoji`
+
+`update` (default) or `ignore`.
+`ignore` gates every edit of a chat title that a phase causes: `variant chat phase` still records the phase and the chat, but the title keeps what it has, a `setChatEmoji` request of the editor socket is refused, and chats that predate the recording are not examined.
+The command **Set chat emoji** is a person's choice and still works.
+
+```yaml
+variant:
+  phase:
+    titleEmoji: ignore
+```
+
+---
+
+### `variant.phase.treeEmoji`
+
+`show` (default) or `hide`.
+`hide` takes the phase emoji out of the Variant Worktrees view and the app; the phase is still recorded and shown as text.
+
+```yaml
+variant:
+  phase:
+    treeEmoji: hide
+```
+
+---
+
 ### `variant.ports`
 
 The ports watches and `variant ui` get.

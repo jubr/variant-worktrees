@@ -1,3 +1,4 @@
+import { withLeadingEmoji, withoutLeadingEmoji } from "../chat-emoji";
 import { findRenameRequest, firstLines, matchRenameRequest, type RenameRequest } from "../chat-rename-patterns";
 import { hasSameBase, numberedTitle, titleBase } from "../chat-title-numbering";
 import type { Logger } from "../log";
@@ -99,7 +100,7 @@ const renameReason = (viaPattern: boolean, candidate: string, title: string): st
   if (base.length === 0) {
     return "all digits";
   }
-  if (base.length < candidate.length) {
+  if (base.length < withoutLeadingEmoji(candidate).length) {
     return "typed trailing number kept";
   }
   return title === candidate ? "no shared base" : "numbered against open chats";
@@ -156,6 +157,36 @@ export const listChatCatalog = async (deps: ChatRenameDeps, limit = 1000): Promi
     return undefined;
   }
   return withBorrowedIdentity(deps, () => list.call(deps.cursor, limit));
+};
+
+/**
+ * Puts `emoji` in front of the title of a chat, as `withLeadingEmoji` says, and writes the result only when it differs.
+ * The title is read from the session catalog. Resolves with the resulting title.
+ * Fails for an empty id, a build without the catalog, a chat the catalog does not list, a chat without a title, and an
+ * argument that is not one emoji.
+ *
+ * Specification: openspec/specs/chat-renamer-api/chat-emoji/spec.md
+ */
+export const setChatEmoji = async (deps: ChatRenameDeps, id: string, emoji: string): Promise<string> => {
+  if (typeof id !== "string" || id.trim().length === 0) {
+    throw new Error("setChatEmoji needs a non-empty chat id");
+  }
+  const sessions = await listChatCatalog(deps);
+  if (sessions === undefined) {
+    throw new Error("cursor.listAgentHostSessionCatalog is not available in this build");
+  }
+  const session = sessions.find((candidate) => candidate.sessionId === id);
+  if (session === undefined) {
+    throw new Error(`chat ${id} is not in the session catalog of Cursor`);
+  }
+  if (session.title === undefined || session.title.trim().length === 0) {
+    throw new Error(`chat ${id} has no title yet`);
+  }
+  const title = withLeadingEmoji(session.title, emoji);
+  if (title !== session.title) {
+    await renameChat(deps, id, title);
+  }
+  return title;
 };
 
 /**

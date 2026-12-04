@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import {
   type AwakeProcess,
   activationPatternSources,
+  type CatalogTitleChange,
   type ChatRenamerNames,
   catalogTitleDecision,
   claimRenamer,
@@ -77,6 +78,8 @@ export type TriggerHost = {
   parentPid?: number;
   /** Whether `caffeinate` can be run. Default: `/usr/bin/caffeinate` exists. */
   caffeinateAvailable?: () => boolean;
+  /** Told of every title event, before the renamer decides. A failure is logged and changes nothing else. */
+  onTitleEvent?: (change: CatalogTitleChange) => void | Promise<void>;
 };
 
 const DEFAULT_EXISTING_CHATS_DELAY_MS = 3000;
@@ -361,6 +364,15 @@ export const startChatRenameTrigger = (
       const checked = new Set<string>();
       eventSubscription = subscribeCatalogTitleChanges(resolveChatRenameDeps(context), (change) => {
         const decisionLog = log.child("title-event");
+        if (host.onTitleEvent !== undefined) {
+          try {
+            Promise.resolve(host.onTitleEvent(change)).catch((error: unknown) => {
+              decisionLog.error("callback", error, { session: change.sessionId });
+            });
+          } catch (error) {
+            decisionLog.error("callback", error, { session: change.sessionId });
+          }
+        }
         // A later event is a rename of a chat already handled. It is logged at debug and makes no decision.
         if (checked.has(change.sessionId)) {
           decisionLog.debug("event", { session: change.sessionId, title: change.title });

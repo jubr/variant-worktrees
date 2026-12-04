@@ -18,6 +18,7 @@ describe("registerChatRenamer", () => {
       "chat-renamer.renameChatFromPrompt",
       "chat-renamer.renameExistingChats",
       "chat-renamer.renameActiveChat",
+      "chat-renamer.setChatEmoji",
     ]);
   });
 
@@ -36,6 +37,7 @@ describe("registerChatRenamer", () => {
       "variant.renameChatFromPrompt",
       "variant.renameExistingChats",
       "variant.renameActiveChat",
+      "variant.setChatEmoji",
     ]);
   });
 

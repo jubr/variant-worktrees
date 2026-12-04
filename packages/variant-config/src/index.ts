@@ -46,6 +46,7 @@ import {
   type VariantWatch,
   variantsJsonSchema,
 } from "./schema.js";
+import { resolveSpecPhaseEmoji } from "./spec-phase.js";
 import { renderTemplate } from "./template.js";
 
 const CONFIG_FILENAMES = ["variants.yaml", "variants.yml"] as const;
@@ -393,7 +394,7 @@ const resolveVariant = (
   env: NodeJS.ProcessEnv,
   environment: EnvironmentProvider,
 ): ResolvedVariant => {
-  const { storage, supervise, implode, ports, steps, ...variant } = config.variant ?? {};
+  const { storage, supervise, implode, ports, steps, phase, ...variant } = config.variant ?? {};
   const main = variant.main ? resolve(configDir, variant.main) : detectVariantMain(configDir);
   return {
     ...variant,
@@ -405,6 +406,11 @@ const resolveVariant = (
     watches: resolveWatches(config, configDir, environment),
     baseBranch: variant.baseBranch ?? detectDefaultBranch(main)?.branch ?? DEFAULT_BASE_BRANCH,
     branchPrefixes: variant.branchPrefixes ?? [...DEFAULT_BRANCH_PREFIXES],
+    phase: {
+      emoji: resolveSpecPhaseEmoji(phase?.emoji),
+      treeEmoji: phase?.treeEmoji ?? "show",
+      titleEmoji: phase?.titleEmoji ?? "update",
+    },
     open: resolveOpen(variant.open, env),
     ports: resolvePorts(ports?.range),
     ...(storage
@@ -650,6 +656,7 @@ export type {
   ResolvedConfig,
   ResolvedRuntime,
   Runtime,
+  RuntimeChat,
   VariantRuntime,
   VariantsConfig,
   VariantsLocal,
@@ -674,6 +681,18 @@ export {
   variantsJsonSchema,
   variantsLocalJsonSchema,
 } from "./schema.js";
+export {
+  highestPhase,
+  isSingleEmoji,
+  resolveSpecPhaseEmoji,
+  SPEC_PHASE_EMOJI,
+  SPEC_PHASES,
+  type SpecPhase,
+  type SpecPhaseEmojiTable,
+  specPhaseEmoji,
+  specPhaseOfEmoji,
+  specPhaseRank,
+} from "./spec-phase.js";
 export { formatLocalStamp, parseLocalStamp } from "./stamp.js";
 export { renderTemplate, type TemplateContext } from "./template.js";
 export { resolveMainVscodeDir } from "./vscode-dir.js";

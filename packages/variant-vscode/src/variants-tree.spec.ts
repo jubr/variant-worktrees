@@ -62,6 +62,74 @@ describe("variants tree", () => {
     expect(dbOnlySuffix()).toBe(" \u1d48");
   });
 
+  describe("the phase emoji", () => {
+    const labels = (provider: VariantsTreeProvider): unknown[] => items(provider).map(({ item }) => item.label);
+
+    it("leads the label, with one space before the slug", async () => {
+      const { provider } = await started([record("demo", { phase: "iterate", phaseEmoji: "🔨" })]);
+
+      expect(labels(provider)).toEqual(["main", "🔨 demo"]);
+    });
+
+    it("leads the label of main, too", async () => {
+      const { provider } = await started([record("main", { phase: "wrapup-done", phaseEmoji: "🎁" })]);
+
+      expect(labels(provider)).toEqual(["🎁 main"]);
+    });
+
+    it("leaves the label at the slug for a record without a phase emoji", async () => {
+      const { provider } = await started([record("demo")]);
+
+      expect(labels(provider)).toEqual(["main", "demo"]);
+    });
+
+    it("keeps the database-only suffix after the slug", async () => {
+      const { provider } = await started([record("demo", { dbOnly: true, phase: "start", phaseEmoji: "▶️" })]);
+
+      expect(labels(provider)).toContain(`▶️ demo${dbOnlySuffix()}`);
+    });
+
+    it("names the phase in the tooltip", async () => {
+      const { provider } = await started([record("demo", { phase: "iterate-done", phaseEmoji: "🧪" })]);
+
+      const tip = String(
+        items(provider).find((entry) => entry.node.kind === "variant" && entry.node.record.slug === "demo")?.item
+          .tooltip,
+      );
+
+      expect(tip).toContain("Phase: iterate-done");
+    });
+
+    it("leaves the phase out of the tooltip of a record without one", async () => {
+      const { provider } = await started([record("demo")]);
+
+      const tip = String(
+        items(provider).find((entry) => entry.node.kind === "variant" && entry.node.record.slug === "demo")?.item
+          .tooltip,
+      );
+
+      expect(tip).not.toContain("Phase");
+    });
+
+    it("sorts by the slug, and keeps main first", async () => {
+      const { provider } = await started([
+        record("zeta", { phase: "pipeline-done", phaseEmoji: "🟢" }),
+        record("alpha", { phase: "iterate", phaseEmoji: "🔨" }),
+      ]);
+
+      expect(labels(provider)).toEqual(["main", "🔨 alpha", "🟢 zeta"]);
+    });
+
+    it("shows the new emoji when a phase is recorded while the view is open", async () => {
+      const { provider, fake } = await started([record("demo", { phase: "start", phaseEmoji: "▶️" })]);
+
+      fake.publish([record("demo", { phase: "iterate", phaseEmoji: "🔨" })]);
+
+      expect(labels(provider)).toContain("🔨 demo");
+      expect(labels(provider)).not.toContain("▶️ demo");
+    });
+  });
+
   it("lists variants by slug ascending by default, with the slug as label", async () => {
     const { provider } = await started([record("zeta"), record("main"), record("alpha")]);
 

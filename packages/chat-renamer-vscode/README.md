@@ -29,6 +29,7 @@ Not shown in the palette; meant for other extensions and scripts:
 
 - `chat-renamer.renameChat(id, title)`
 - `chat-renamer.renameChatFromPrompt(id, prompt)`
+- `chat-renamer.setChatEmoji(id, emoji)`: puts the emoji in front of the title of the chat, or replaces the one it has, and returns the new title.
 
 All activity is logged to the **Chat Renamer** log channel, which **Developer: Show Logs…** lists once the extension has started and which has its own log level. Info shows decisions and renames; select **Trace** in the channel's log level picker to also see the first lines of each new chat's prompt, the title event of a chat that already existed at startup (`[title-event] event`), and the decision that skips it (`before startup`). **Debug** remains the level for a title event after startup. When the first prompt of a new chat cannot be read from Cursor's chat store, Trace shows what the store held (`[title-event] unreadable`, for the first 5 such chats) and the first one also shows a notification. A rename that fails also shows a notification with the cause.
 

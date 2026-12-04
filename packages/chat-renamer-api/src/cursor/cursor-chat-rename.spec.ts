@@ -11,6 +11,7 @@ import {
   listPeerTitles,
   renameChat,
   renameChatFromPrompt,
+  setChatEmoji,
   subscribeCatalogTitleChanges,
 } from "./cursor-chat-rename";
 
@@ -900,5 +901,89 @@ describe("catalogTitleDecision", () => {
     };
 
     await expect(handleCatalogTitleChange(deps, { sessionId: "chat-1" }, opts)).resolves.toBe(false);
+  });
+});
+
+describe("setChatEmoji", () => {
+  const withCatalog = (sessions: Array<{ sessionId: string; title?: string }>) => {
+    const made = makeDeps();
+    made.deps.cursor = { ...made.deps.cursor, listAgentHostSessionCatalog: async () => sessions };
+    return made;
+  };
+
+  it("writes the title with the emoji in front and resolves with it", async () => {
+    const { deps, calls } = withCatalog([{ sessionId: "c1", title: "demo" }]);
+
+    await expect(setChatEmoji(deps, "c1", "🧪")).resolves.toBe("🧪 demo");
+
+    expect(calls.map(({ id, title }) => ({ id, title }))).toEqual([{ id: "c1", title: "🧪 demo" }]);
+    expect(calls[0]?.seen.isBuiltin).toBe(true);
+  });
+
+  it("replaces the emoji the title has", async () => {
+    const { deps, calls } = withCatalog([{ sessionId: "c1", title: "▶️ demo" }]);
+
+    await expect(setChatEmoji(deps, "c1", "🔨")).resolves.toBe("🔨 demo");
+
+    expect(calls.map(({ title }) => title)).toEqual(["🔨 demo"]);
+  });
+
+  it("writes nothing when the title already has the emoji", async () => {
+    const { deps, calls } = withCatalog([{ sessionId: "c1", title: "🧪 demo" }]);
+
+    await expect(setChatEmoji(deps, "c1", "🧪")).resolves.toBe("🧪 demo");
+
+    expect(calls).toEqual([]);
+  });
+
+  it("picks the chat of the id among the listed ones", async () => {
+    const { deps, calls } = withCatalog([
+      { sessionId: "c0", title: "other" },
+      { sessionId: "c1", title: "demo" },
+    ]);
+
+    await setChatEmoji(deps, "c1", "🧪");
+
+    expect(calls.map(({ id }) => id)).toEqual(["c1"]);
+  });
+
+  it("fails for an empty chat id", async () => {
+    const { deps, calls } = withCatalog([{ sessionId: "c1", title: "demo" }]);
+
+    await expect(setChatEmoji(deps, "  ", "🧪")).rejects.toThrow(/chat id/);
+
+    expect(calls).toEqual([]);
+  });
+
+  it("fails when the build has no session catalog", async () => {
+    const { deps, calls } = makeDeps();
+
+    await expect(setChatEmoji(deps, "c1", "🧪")).rejects.toThrow(/listAgentHostSessionCatalog/);
+
+    expect(calls).toEqual([]);
+  });
+
+  it("fails naming a chat that the catalog does not list", async () => {
+    const { deps, calls } = withCatalog([{ sessionId: "c1", title: "demo" }]);
+
+    await expect(setChatEmoji(deps, "c9", "🧪")).rejects.toThrow(/c9/);
+
+    expect(calls).toEqual([]);
+  });
+
+  it("fails for a chat without a title", async () => {
+    const { deps, calls } = withCatalog([{ sessionId: "c1" }]);
+
+    await expect(setChatEmoji(deps, "c1", "🧪")).rejects.toThrow(/no title/);
+
+    expect(calls).toEqual([]);
+  });
+
+  it("fails for an argument that is not one emoji, and writes nothing", async () => {
+    const { deps, calls } = withCatalog([{ sessionId: "c1", title: "demo" }]);
+
+    await expect(setChatEmoji(deps, "c1", "ab")).rejects.toThrow(/emoji/);
+
+    expect(calls).toEqual([]);
   });
 });

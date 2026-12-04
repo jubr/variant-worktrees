@@ -110,6 +110,45 @@
             "pattern": ".*\\/$"
           }
         },
+        "phase": {
+          "type": "object",
+          "properties": {
+            "emoji": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "enum": [
+                  "start",
+                  "start-done",
+                  "iterate",
+                  "iterate-done",
+                  "pipeline",
+                  "pipeline-done",
+                  "wrapup",
+                  "wrapup-done"
+                ]
+              },
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "treeEmoji": {
+              "type": "string",
+              "enum": [
+                "show",
+                "hide"
+              ]
+            },
+            "titleEmoji": {
+              "type": "string",
+              "enum": [
+                "update",
+                "ignore"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
         "containerEngine": {
           "type": "string",
           "enum": [

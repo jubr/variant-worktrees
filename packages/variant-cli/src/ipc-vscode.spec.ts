@@ -397,7 +397,7 @@ describe("vscode log stream", () => {
     });
     await listen(server, socketPath(directory));
     try {
-      const proc = Bun.spawn(["bun", "run", join(import.meta.dir, "cli.ts"), "list", "--log-level=debug"], {
+      const proc = Bun.spawn(["bun", "run", join(import.meta.dir, "cli.ts"), "down", "--log-level=debug"], {
         cwd: directory,
         env: { ...process.env, NO_COLOR: "1", VARIANT_WORKTREE: "0" },
         stdout: "ignore",

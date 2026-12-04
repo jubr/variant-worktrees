@@ -39,8 +39,8 @@ const configSignature = (cwd: string): string => {
 export const loadVariantClient = (
   fallback: string,
   miseBinPath: () => string | undefined = () => undefined,
-): LoadClient => {
-  const clients = new Map<string, Promise<ViewClient>>();
+): ((cwd?: string) => Promise<VariantClient>) => {
+  const clients = new Map<string, Promise<VariantClient>>();
   return (cwd = fallback) => {
     // The setting `variant.mise.binPath` applies to the next call: a client made with another value is made anew.
     const configured = miseBinPath();

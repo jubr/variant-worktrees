@@ -33,6 +33,9 @@ export const runtimeOf = (
     dir: run.worktree,
     ...(log ? { log } : {}),
     ...(previous?.createdAt ? { createdAt: previous.createdAt } : {}),
+    // AIDEV-NOTE: the spec phase and the chats are facts of the variant, not of a run; `up` and `watch` carry them on.
+    ...(previous?.phase ? { phase: previous.phase } : {}),
+    ...(previous?.chats ? { chats: previous.chats } : {}),
     db: {
       ...(db.type ? { type: db.type } : {}),
       ...(db.type === "sqlite" ? { database: run.target } : { schema: run.target }),

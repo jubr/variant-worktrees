@@ -3,6 +3,7 @@ import {
   type ExistingChatsResult,
   type FirstPrompt,
   type Logger,
+  listChatCatalog,
   type RenameOptions,
   readFirstPrompt,
   renameExistingChats,
@@ -19,6 +20,20 @@ const EXISTING_CHATS_CATEGORY = "existing-chats";
 const DAY_MS = 86_400_000;
 
 export type ExistingChatsTrigger = "startup" | "setting changed" | "command";
+
+/** The window of one run: chats whose first prompt came at or after `notBeforeMs` and before `startedAtMs`. */
+export type ExistingChatsWindow = {
+  notBeforeMs: number;
+  startedAtMs: number;
+  days: number;
+  trigger: ExistingChatsTrigger;
+};
+
+/** Told, after the renames of a run, the chats Cursor lists and the window the run obeyed. */
+export type OnExistingChats = (
+  chats: Array<{ sessionId: string; title?: string }>,
+  window: ExistingChatsWindow,
+) => void | Promise<void>;
 
 export type ExistingChatsOutcome =
   /** `renameExistingDays` is 0. `setting` reads like `<section>.renameExistingDays=0`. */
@@ -45,6 +60,8 @@ export type ExistingChatsRunnerInput = {
   readFirstPrompt?: (sessionId: string) => Promise<FirstPrompt | undefined>;
   /** Option values the host supplies, e.g. from `variants.yaml`. */
   fileConfig?: HostSettings;
+  /** Called after each run that is not off, with the chats as the run left them. A failure is logged only. */
+  onExistingChats?: OnExistingChats;
 };
 
 /**
@@ -60,6 +77,7 @@ export const createExistingChatsRunner = ({
   startedAtMs,
   readFirstPrompt: readPrompt,
   fileConfig,
+  onExistingChats,
 }: ExistingChatsRunnerInput): ExistingChatsRunner => {
   const existingLog = log.child(EXISTING_CHATS_CATEGORY);
   const settingName = `${names.configSection}.renameExistingDays`;
@@ -68,6 +86,20 @@ export const createExistingChatsRunner = ({
   const days = (): number => readSettings(names.configSection, fileConfig).renameExistingDays;
   const stamp = (epochMs: number): string => new Date(epochMs).toISOString();
   let queue: Promise<unknown> = Promise.resolve();
+
+  /** The host hears of the chats after the renames, so it sees their new titles. Its failure is not the run's. */
+  const tellHost = async (trigger: ExistingChatsTrigger, windowDays: number, notBeforeMs: number): Promise<void> => {
+    if (onExistingChats === undefined) {
+      return;
+    }
+    try {
+      const sessions = (await listChatCatalog(resolveChatRenameDeps(context))) ?? [];
+      const chats = sessions.map(({ sessionId, title }) => ({ sessionId, ...(title === undefined ? {} : { title }) }));
+      await onExistingChats(chats, { notBeforeMs, startedAtMs, days: windowDays, trigger });
+    } catch (error) {
+      existingLog.error(`the host failed to handle the chats of the run (${trigger})`, error);
+    }
+  };
 
   const execute = async (trigger: ExistingChatsTrigger, ignoreRecord: boolean): Promise<ExistingChatsOutcome> => {
     const windowDays = days();
@@ -110,6 +142,7 @@ export const createExistingChatsRunner = ({
         `run finished (${trigger}, ${setting}): listed ${result.listed}, examined ${result.examined}, ` +
           `renamed ${result.renamed.length}, failed ${result.failed.length}`,
       );
+      await tellHost(trigger, windowDays, notBeforeMs);
       return { kind: "done", setting, result };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);

@@ -116,6 +116,49 @@ The scripts call it while you complete a slug, in the background in `zsh` and in
 The result is kept in shell variables for 30 seconds, never in a file.
 It reads local files only, uses the autodetected settings when there is no `variants.yaml`, and prints nothing when the configuration is invalid.
 
+### `variant chat`
+
+Report the spec phase of the chat you work in: `variant chat phase <phase>`.
+The `vw-spec-*` skills call it when they start and when they finish, so a variant records the highest phase reached and the Cursor chats that reported it.
+The phase is shown as an emoji before the slug in the Variant Worktrees view and in the [app](/vscode/extension#variants-view).
+
+```bash
+variant chat phase iterate -s demo
+variant chat phase iterate-done --json
+variant chat phase start --chat-id 1b4c0a3e --title "My chat"
+```
+
+| Phase           | Emoji |
+| --------------- | ----- |
+| `start`         | ▶️    |
+| `start-done`    | ⏯️    |
+| `iterate`       | 🔨    |
+| `iterate-done`  | 🧪    |
+| `pipeline`      | 🚦    |
+| `pipeline-done` | 🟢    |
+| `wrapup`        | 📦    |
+| `wrapup-done`   | 🎁    |
+
+[`variant.phase.emoji`](./configuration#variant-phase-emoji) in `variants.yaml` replaces the emoji of any of these phases.
+
+- The command records the phase for the variant of `-s <slug>`, else of the current worktree.
+  It keeps the highest phase: a lower one changes nothing about `phase`, and the order is the table's.
+  An unknown or missing phase exits with code 1 and names the eight phases.
+- The chat is `--chat-id <id>`, else the environment variable `CURSOR_CONVERSATION_ID`, else the chat that reported last for that variant.
+  An empty value counts as unset.
+  Without any chat the phase is still recorded, and a warning says no chat was found.
+- `--title <text>` records a title for the chat.
+- When the reported phase is that chat's phase and [`variant.phase.titleEmoji`](./configuration#variant-phase-titleemoji) is `update`, the command asks the editor over the [socket](/vscode/socket-ipc#set-chat-emoji) to put that phase's emoji in front of the chat title, also when the variant's phase did not rise.
+  A report below the chat's phase leaves the title alone.
+  `ignore` records the phase and does not touch the title.
+  Without an editor, or when it fails or takes longer than five seconds, the command still exits with code 0 and reports the emoji as `failed` with the reason.
+- With `--log-level=debug` the command writes to stderr where the chat id came from (`--chat-id`, `CURSOR_CONVERSATION_ID` or the last chat of the variant) and the exchange with the editor: `ipc send:` with the request and `ipc recv:` with the answer, or `ipc recv failed:` with the reason.
+- The text output is one line, such as `demo: iterate-done 🧪 (was iterate), chat emoji set`.
+  `--json` and `--yaml` print `slug`, `reported`, `previous`, `phase`, `phaseEmoji`, `changed`, `chat` and `emoji`.
+- The phase and the chats live in `runtime.phase` and `runtime.chats.cursor` of `.cache/variant/state.yaml`, most recent chat first.
+  `variant down` keeps them, and `variant implode` removes them with the rest of the state.
+  `list --json` and `status --json` carry `phase` and `phaseEmoji`.
+
 ## Global flags
 
 These flags work on every command, before or after the command name: `variant create -s preview-one` and `variant -s preview-one create` are the same command.

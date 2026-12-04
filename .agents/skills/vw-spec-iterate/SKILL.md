@@ -57,22 +57,23 @@ This applies to all command invocations in this file. Also note `mise` manages e
 Phases: **Orient** (AGENTS.md / change artifacts) → **Implement** (skills `tdd` / `openspec-apply-change`) → **Verify** (`task check:changed` or focused `task test` / `task lint`) → **Finish** (`task check:full`, tasks.md checkboxes)
 
 1. Announce `Using change: $slug` (infer from branch/`openspec/changes/` if omitted).
-2. If `openspec/changes/$slug` is not commited: do it now.
-3. Follow `openspec-apply-change`:
+2. Report `variant chat phase iterate -s $slug` fire-n-forget.
+3. If `openspec/changes/$slug` is not commited: do it now.
+4. Follow `openspec-apply-change`:
    - pick next incomplete tasks
    - announce in chat with dense oneliner `Picking up task **1.2 Add the schema and export it**`, in list-form if multiple
    - edit `tasks.md` to mark task in progress `[~] 1.2 Add the schema and export it` (working tree only)
    - implement with `tdd`
    - mark tasks done when verified (still working tree only)
    - commit that logical unit as **code/tests only** (see below)
-4. Prefer focused `task test` / `task lint` / `task build` while iterating; widen with `task check:changed` (hk scopes to git-changed files). See `Taskfile.yaml`.
-5. Before handoff, report, or push: from repo root `task check:full`. Fix failures in-tree and re-run until green. While fixing, prefer `task check:changed` or the specific `task` that failed.
-6. Before each commit: from repo root `task format:write`.
-7. **Commit while implementing.** Create logical Conventional Commits as work lands — do not wait for the user to ask, and do not leave the whole slice uncommitted for `vw-spec-pipeline`.
+5. Prefer focused `task test` / `task lint` / `task build` while iterating; widen with `task check:changed` (hk scopes to git-changed files). See `Taskfile.yaml`.
+6. Before handoff, report, or push: from repo root `task check:full`. Fix failures in-tree and re-run until green. While fixing, prefer `task check:changed` or the specific `task` that failed.
+7. Before each commit: from repo root `task format:write`.
+8. **Commit while implementing.** Create logical Conventional Commits as work lands — do not wait for the user to ask, and do not leave the whole slice uncommitted for `vw-spec-pipeline`.
    - One commit per coherent unit (typically a completed `tasks.md` task-group if large enough, or single task, or a tightly related group that cannot stand alone).
    - **Never mix OpenSpec artifacts with product code.** Do not stage `openspec/changes/` or `openspec/specs/`. Checkbox edits stay dirty until `vw-spec-wrapup`. Stage explicit paths; never `git add -A` / `git add .`.
    - Format: `type(scope): summary` per `CONTRIBUTING.md`. Focused; no secrets; never `--no-verify`.
-8. **Bleed when asked.** When the user says `bleed`, run `task bleed:all` in this worktree. Do not mention in tasks. See [specs/meta/dev-bleeds](../../../openspec/specs/meta/dev-bleeds/spec.md).
+9. **Bleed when asked.** When the user says `bleed`, run `task bleed:all` in this worktree. Do not mention in tasks. See [specs/meta/dev-bleeds](../../../openspec/specs/meta/dev-bleeds/spec.md).
 
 ## Done when
 
@@ -82,6 +83,7 @@ Phases: **Orient** (AGENTS.md / change artifacts) → **Implement** (skills `tdd
 - Run `openspec validate --all --strict` and fix any anomalies.
 - Re-run the **Size check**; report final size (and any growth since start) in the hand-off.
 - After all possible tasks complete: commit leftover `openspec/changes/$slug` artifact edits other than checkbox state. Do not sync-archive here. Checkbox edits stay dirty until `vw-spec-wrapup`.
+- Lastly `variant chat phase iterate-done -s $slug` fire-n-forget.
 
 ## Hand-off
 

@@ -34,6 +34,28 @@ When the workspace already uses variants or looks ready for them, and `variant.a
 A focused file inside the main checkout or a variant worktree highlights its row, without taking editor focus.
 The view follows changes made by the CLI, an agent over MCP or another window within seconds.
 `main` stays pinned first, under the UI server item.
+A variant whose spec skills reported a phase shows its emoji before the slug, such as `🔨 demo`, and the tooltip names the phase.
+The emoji comes from [`variant chat`](/guide/cli#variant-chat); sorting still uses the slug.
+[`variant.phase.treeEmoji`](/guide/configuration#variant-phase-treeemoji) set to `hide` takes it out of the view.
+
+### Chats from before the phases
+
+When Cursor reports the title of a chat that has no emoji, and that title is the slug of an active variant (trailing digits such as the `2` of `demo2` do not count), the extension reads what you said in that chat.
+The highest spec skill command in it (`/vw-spec-start`, `-iterate`, `-pipeline`, `-wrapup` or `-archive`) gives the phase the chat started.
+The chat then gets that phase's emoji, an entry in `runtime.chats.cursor` after the chats already listed, and raises the phase of the variant when it is ahead.
+What the variant already recorded stays.
+The prompts come from Cursor's chat store, or from the agent transcripts when the store has nothing of the chat.
+Cursor reports a title only for chats it loads, so older chats are also found in the window of `variant.renameExistingDays`: at startup and whenever that setting changes, the chats whose first prompt came within that many days get the same treatment.
+A chat is read once per session; a chat older than the window waits for a wider one.
+[`variant.phase.titleEmoji`](/guide/configuration#variant-phase-titleemoji) set to `ignore` turns this off.
+
+The harvest logs under `[harvest]`.
+The recording that follows a `setChatEmoji` request logs under `[phase]`.
+At the trace level of the **Variant Worktrees** log, `[harvest] harvested` gives the `title`, the `chatId`, the number of spec skill prompts (`skillRefs`), the `highestSkill` and its `phase`, `[harvest] window` gives the `trigger`, the `days`, the `notBefore` time and the number of `chats` of a window run, and `[harvest] chatBackfill` gives the `phase`, the `titlePhase` that the emoji of the title already shows, and the `action`, `none` or `updateTitle` with the `setTitleEmoji` it sets.
+A title with an emoji, a title with no text, and a title that names no active variant are not logged.
+When the window run finishes, a debug line `[harvest] done` gives the counts (`emoji`, `unmatched`, `outside`, `noskill`, `recorded`, `failed`, `ignored`) and `ms`.
+The variants are listed once for that run.
+`variant list` is not logged, from the CLI, from MCP, or from the extension.
 
 **Variant: Open Variants Panel** shows the same list, in the same order, in an editor panel.
 **Variant: Open Variants in Browser** opens the web page served by `variant ui`; without a running server it names `variant ui --detach`.

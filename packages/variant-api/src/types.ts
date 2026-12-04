@@ -1,4 +1,4 @@
-import type { ResolvedConfig, ResolvedRuntime } from "variant-config";
+import type { ResolvedConfig, ResolvedRuntime, RuntimeChat, SpecPhase } from "variant-config";
 
 export interface VariantState {
   slug: string;
@@ -35,6 +35,10 @@ export interface RuntimeStatus {
   /** The database settings, with the password redacted. */
   db?: ResolvedRuntime["db"];
   watches?: Record<string, WatchFacts>;
+  /** The highest phase of the spec skills that ran on the variant. */
+  phase?: SpecPhase;
+  /** The chats that reported a phase, most recently reported first. */
+  chats?: { cursor?: RuntimeChat[] };
 }
 
 export interface VariantRecord extends VariantState {
@@ -53,6 +57,10 @@ export interface VariantRecord extends VariantState {
   uptimeSeconds?: number;
   /** The absolute path of the log file of its watch. */
   log?: string;
+  /** The highest phase of the spec skills that ran on the variant; set when one was recorded. */
+  phase?: SpecPhase;
+  /** The emoji of `phase`. */
+  phaseEmoji?: string;
   /** All meta information of the runtime state; set by `status` and by `list` with `verbose`. */
   runtime?: RuntimeStatus;
   /** Epoch milliseconds of `runtime.createdAt` read as local time, or the directory creation time when that stamp is missing or ill-formed. */
@@ -212,6 +220,48 @@ export interface ImplodeResult {
   branchRemoved: boolean;
 }
 
+/** How `chatPhase` records a phase. */
+export interface ChatPhaseOptions {
+  /** The phase that was reached. */
+  phase: SpecPhase;
+  /** The chat that reports it. Omitted or empty, the chat that reported last on this variant is used. */
+  chatId?: string;
+  /** The title of the chat, when the caller knows it. */
+  title?: string;
+  /**
+   * Asked once, with the chat id and the emoji of the new phase, when the phase raised `runtime.phase`. The editor
+   * puts the emoji in front of the chat title and may answer the title it wrote.
+   */
+  setEmoji?: (chatId: string, emoji: string) => Promise<{ title?: string } | undefined>;
+  /**
+   * The phase is learned after the fact, for a chat that predates the recording. The chat keeps its place in
+   * `runtime.chats.cursor`, or goes last when it is new, and `setEmoji` is asked for the emoji of the chat's own
+   * highest phase even when `runtime.phase` did not change. Nothing recorded is removed.
+   */
+  backfill?: boolean;
+}
+
+/** What happened to the emoji of the chat: asked and done, not asked, or asked and failed. */
+export type ChatEmojiOutcome = { status: "set" } | { status: "skipped" } | { status: "failed"; reason: string };
+
+/** What `chatPhase` recorded. */
+export interface ChatPhaseResult {
+  slug: string;
+  /** The phase that was reported. */
+  reported: SpecPhase;
+  /** `runtime.phase` before the call; absent when none was recorded. */
+  previous?: SpecPhase;
+  /** `runtime.phase` after the call: the highest of `previous` and `reported`. */
+  phase: SpecPhase;
+  /** The emoji of `phase`. */
+  phaseEmoji: string;
+  /** Whether `runtime.phase` changed. */
+  changed: boolean;
+  /** The chat the phase was recorded for, when there is one. */
+  chat?: { id: string; title?: string };
+  emoji: ChatEmojiOutcome;
+}
+
 /** What `up` started. */
 export interface UpResult {
   slug: string;
@@ -357,6 +407,11 @@ export interface VariantClient {
   deprovision(slug?: string, options?: UpOptions): Promise<DeprovisionResult>;
   /** One variant: its record with all runtime meta information. Fails when the slug is unknown. */
   status(slug?: string): Promise<VariantRecord>;
+  /**
+   * Records a phase of the spec workflow for a variant and the chat that reported it. `runtime.phase` never goes down.
+   * Fails when the variant has no worktree or the phase is not one of the eight.
+   */
+  chatPhase(slug: string | undefined, options: ChatPhaseOptions): Promise<ChatPhaseResult>;
   list(options?: ListOptions): Promise<VariantRecord[]>;
   provision(
     slug?: string,

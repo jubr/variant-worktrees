@@ -9,6 +9,7 @@ describe("chatRenamerNames", () => {
       renameChatFromPrompt: "chat-renamer.renameChatFromPrompt",
       renameExistingChats: "chat-renamer.renameExistingChats",
       renameActiveChat: "chat-renamer.renameActiveChat",
+      setChatEmoji: "chat-renamer.setChatEmoji",
       configSection: "chat-renamer",
       hookScriptName: "chat-renamer-chat-rename.sh",
     });
@@ -20,6 +21,7 @@ describe("chatRenamerNames", () => {
       renameChatFromPrompt: "variant.renameChatFromPrompt",
       renameExistingChats: "variant.renameExistingChats",
       renameActiveChat: "variant.renameActiveChat",
+      setChatEmoji: "variant.setChatEmoji",
       configSection: "variant",
       hookScriptName: "variant-chat-rename.sh",
     });

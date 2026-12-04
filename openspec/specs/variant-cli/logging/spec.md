@@ -156,7 +156,7 @@ When the CLI finishes and the log sink is attached, including when the command f
 
 ### Requirement: Lifecycle invocation
 
-When the CLI runs a lifecycle command and the arguments do not include `--help` or `-h`, it SHALL emit one `info` event with no step. The message SHALL be the command name and the arguments typed after it, joined by single spaces. The lifecycle commands are `create`, `list`, `provision`, `up`, `down`, `watch`, and `implode`. `config` SHALL NOT emit this event. A command outside that set SHALL NOT emit it. `--help` and `-h` SHALL NOT emit it.
+When the CLI runs a lifecycle command and the arguments do not include `--help` or `-h`, it SHALL emit one `info` event with no step. The message SHALL be the command name and the arguments typed after it, joined by single spaces. The lifecycle commands that emit it are `create`, `provision`, `up`, `down`, `watch`, and `implode`. `config` and `list` SHALL NOT emit this event, with or without flags. A command outside the lifecycle set SHALL NOT emit it. `--help` and `-h` SHALL NOT emit it.
 
 #### Scenario: Flags stay as typed
 
@@ -167,6 +167,11 @@ When the CLI runs a lifecycle command and the arguments do not include `--help` 
 
 - **WHEN** a user runs `variant config --verbose`
 - **THEN** no info event has a message that starts with `config`
+
+#### Scenario: List is not an invocation
+
+- **WHEN** a user runs `variant list` or `variant list --verbose`
+- **THEN** no info event has a message `list` or a message that starts with `list `
 
 #### Scenario: Help is not an invocation
 

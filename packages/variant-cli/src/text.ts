@@ -1,6 +1,7 @@
 import { relative } from "node:path";
 import type {
   BootstrapProgress,
+  ChatPhaseResult,
   DownResult,
   ImplodeResult,
   InitResult,
@@ -226,6 +227,13 @@ const started = (result: UpResult | WatchResult): string[] => [
   ...watches(result.watches),
 ];
 
+const emojiOutcome = (result: ChatPhaseResult): string =>
+  result.emoji.status === "set"
+    ? ", chat emoji set"
+    : result.emoji.status === "failed"
+      ? `, chat emoji not set (${result.emoji.reason})`
+      : "";
+
 /** What each init step did, one pair per step. */
 const initDetails = (result: InitResult, directory?: string): string[] => [
   ...pairs([
@@ -346,6 +354,9 @@ const layouts: Record<string, (result: never, options: TextOptions) => string[] 
     ...section("processes", pad(result.processes.map(({ key, pid }) => [key, `pid ${pid}`]))),
     ...section("containers", result.containers),
     ...section("networks", result.networks),
+  ],
+  chat: (result: ChatPhaseResult) => [
+    `${result.slug}: ${result.phase} ${result.phaseEmoji}${result.changed && result.previous ? ` (was ${result.previous})` : ""}${emojiOutcome(result)}`,
   ],
   implode: (result: ImplodeResult) =>
     !result.removed && !result.worktreeRemoved && !result.branchRemoved

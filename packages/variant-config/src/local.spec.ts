@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
 import { clearRuntime, loadConfig, readRuntime, writeRuntime } from "./index.js";
@@ -175,6 +175,36 @@ describe("writeRuntime", () => {
     withProject(undefined, (directory) => {
       expect(() => writeRuntime(directory, { watches: { fe: { pid: 0 } } })).toThrow();
     }));
+
+  it("round-trips the spec phase and the chats, keeping the order of the chats", () =>
+    withProject(undefined, (directory) => {
+      const chats = {
+        cursor: [
+          { id: "c2", phase: "iterate" as const },
+          { id: "c1", title: "🔨 demo", phase: "start" as const },
+        ],
+      };
+
+      writeRuntime(directory, { slug: "demo", phase: "iterate", chats });
+
+      expect(parseYaml(readFileSync(statePath(directory), "utf8"))).toEqual({ slug: "demo", phase: "iterate", chats });
+      expect(readRuntime(directory)).toEqual({ slug: "demo", phase: "iterate", chats });
+    }));
+
+  it("refuses a phase that is not one of the eight and a chat without an id", () =>
+    withProject(undefined, (directory) => {
+      expect(() => writeRuntime(directory, { phase: "finished" as never })).toThrow();
+      expect(() => writeRuntime(directory, { chats: { cursor: [{ id: "", phase: "start" }] } })).toThrow();
+      expect(() => writeRuntime(directory, { chats: { cursor: [{ id: "c1", phase: "nope" as never }] } })).toThrow();
+    }));
+
+  it("refuses a state.yaml that holds an unknown phase", () =>
+    withProject(undefined, (directory) => {
+      mkdirSync(join(directory, ".cache", "variant"), { recursive: true });
+      writeFileSync(statePath(directory), "phase: finished\n");
+
+      expect(() => readRuntime(directory)).toThrow();
+    }));
 });
 
 describe("clearRuntime", () => {
@@ -196,6 +226,23 @@ describe("clearRuntime", () => {
 
       expect(readRuntime(directory)).toEqual({ slug: "demo" });
       expect(existsSync(join(directory, "variants.local.yaml"))).toBe(false);
+    }));
+
+  it("keeps the spec phase and the chats while it drops mode, log and watches", () =>
+    withProject(undefined, (directory) => {
+      const chats = { cursor: [{ id: "c1", phase: "pipeline" as const }] };
+      writeRuntime(directory, {
+        slug: "demo",
+        mode: "watch",
+        log: "/tmp/watch.log",
+        phase: "pipeline",
+        chats,
+        watches: { fe: { port: 1 } },
+      });
+
+      clearRuntime(directory);
+
+      expect(readRuntime(directory)).toEqual({ slug: "demo", phase: "pipeline", chats });
     }));
 
   it("does nothing without a file", () =>

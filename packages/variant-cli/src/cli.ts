@@ -92,7 +92,7 @@ if (process.argv.includes("--internal-watch-relay")) {
     } else {
       if (!args.includes("--help") && !args.includes("-h")) {
         const name = args.find((arg) => !arg.startsWith("-"));
-        if (name !== undefined && name !== "config" && LIFECYCLE_COMMANDS.has(name)) {
+        if (name !== undefined && name !== "config" && name !== "list" && LIFECYCLE_COMMANDS.has(name)) {
           log(LogLevel.info, args.slice(args.indexOf(name)).join(" "));
         }
       }
@@ -109,7 +109,10 @@ if (process.argv.includes("--internal-watch-relay")) {
             render: extended ? renderTopHelp : renderHelp,
           },
           strictFlags: true,
-          commands: [...commands.map((definition) => lifecycleCommand(definition, format, slug)), ...cliOnlyCommands()],
+          commands: [
+            ...commands.map((definition) => lifecycleCommand(definition, format, slug)),
+            ...cliOnlyCommands(format, slug),
+          ],
         },
         undefined,
         args.length === 0 ? ["--help"] : args,

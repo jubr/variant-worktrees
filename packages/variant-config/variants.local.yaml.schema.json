@@ -109,6 +109,59 @@
             },
             "additionalProperties": false
           }
+        },
+        "phase": {
+          "type": "string",
+          "enum": [
+            "start",
+            "start-done",
+            "iterate",
+            "iterate-done",
+            "pipeline",
+            "pipeline-done",
+            "wrapup",
+            "wrapup-done"
+          ]
+        },
+        "chats": {
+          "type": "object",
+          "properties": {
+            "cursor": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "phase": {
+                    "type": "string",
+                    "enum": [
+                      "start",
+                      "start-done",
+                      "iterate",
+                      "iterate-done",
+                      "pipeline",
+                      "pipeline-done",
+                      "wrapup",
+                      "wrapup-done"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "phase"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false

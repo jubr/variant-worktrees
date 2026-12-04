@@ -83,6 +83,8 @@ const runtimeFromState = (state: StateFile): ResolvedRuntime => {
     ...(state.createdAt ? { createdAt: state.createdAt } : {}),
     ...(db ? { db } : {}),
     ...(state.watches ? { watches: state.watches } : {}),
+    ...(state.phase ? { phase: state.phase } : {}),
+    ...(state.chats ? { chats: state.chats } : {}),
   };
 };
 
@@ -244,6 +246,8 @@ const stateFromRuntime = (runtime: Runtime): StateFile => {
     ...(runtime.mode ? { mode: runtime.mode } : {}),
     ...(runtime.log ? { log: runtime.log } : {}),
     ...(runtime.watches ? { watches: watchFacts(runtime.watches) } : {}),
+    ...(runtime.phase ? { phase: runtime.phase } : {}),
+    ...(runtime.chats ? { chats: runtime.chats } : {}),
   });
 };
 

@@ -219,17 +219,22 @@ describe("short verbosity flags", () => {
   });
 
   it("prints info lines with -v after the command and before it", () =>
-    withVariants(async (environment) => {
+    withVariants(async (environment, directory) => {
+      const cli = fileURLToPath(new URL("./cli.ts", import.meta.url));
       for (const args of [
-        ["list", "-v"],
-        ["-v", "list"],
+        ["down", "-s", "main", "-v"],
+        ["-v", "down", "-s", "main"],
       ]) {
-        const result = await runCli(args, environment);
+        const result = await runCommand(["bun", cli], args, environment, directory);
         expect(result.exitCode).toBe(0);
-        expect(result.stderr).toMatch(/^\[info\] list/m);
+        expect(result.stderr).toMatch(/^\[info\] down$/m);
         expect(result.stderr).not.toMatch(/^\[debug\]/m);
-        expect(result.stdout).not.toContain("runtime:");
       }
+      const listed = await runCommand(["bun", cli], ["list", "-v"], environment, directory);
+      expect(listed.exitCode).toBe(0);
+      expect(listed.stderr).not.toMatch(/^\[info\] list/m);
+      expect(listed.stderr).not.toMatch(/^\[debug\]/m);
+      expect(listed.stdout).not.toContain("runtime:");
     }));
 
   it("prints debug lines with -vv and keeps the plain list", () =>

@@ -5,6 +5,7 @@
  */
 
 export * from "./awake";
+export * from "./chat-emoji";
 export * from "./chat-existing-plan";
 export * from "./chat-existing-rename";
 export * from "./chat-rename-patterns";
@@ -14,6 +15,7 @@ export * from "./chat-renamer-claim";
 export * from "./chat-renamer-names";
 export * from "./chat-title-numbering";
 export * from "./cursor/chat-first-prompt";
+export * from "./cursor/chat-prompts";
 export * from "./cursor/chat-rename-hooks";
 export * from "./cursor/composer-activity";
 export * from "./cursor/cursor-chat-rename";

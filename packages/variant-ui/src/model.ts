@@ -23,4 +23,8 @@ export interface Variant {
   implodeClean?: boolean;
   /** Sorted schema names when the variant has `db.multi`. Absent otherwise. */
   schemas?: string[];
+  /** The highest spec phase reported for the variant, such as `iterate-done`. Absent until one was. */
+  phase?: string;
+  /** The emoji of `phase`; the row shows it in front of the slug. */
+  phaseEmoji?: string;
 }

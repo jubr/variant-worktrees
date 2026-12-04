@@ -75,6 +75,15 @@ The standalone extension has two commands.
 
 In `variant-vscode` the same two commands are titled **Variant: Rename active chat** and **Variant: Rename Existing Chats**.
 
+### Set chat emoji
+
+`chat-renamer.setChatEmoji(chatId, emoji)` (`variant.setChatEmoji` in `variant-vscode`) puts one emoji in front of the title of a chat and returns the new title.
+It is not in the palette: it is for other extensions, scripts and the [extension socket](/vscode/socket-ipc#set-chat-emoji), which [`variant chat`](/guide/cli#variant-chat) uses to mark a chat with the phase of its variant.
+An emoji at the start of the title is replaced, with or without a space after it, and a title that already reads `<emoji> <title>` is not renamed again.
+A leading emoji does not count when titles are compared or numbered, so `🔨 demo` and `demo2` share the base `demo`.
+The command returns `false` and shows a warning when `enable` is `false`.
+It fails when the chat is not in Cursor's session catalog or has no title yet.
+
 ## Logging
 
 Activity is logged to the **Variant Worktrees** log channel, which **Developer: Show Logs…** lists.

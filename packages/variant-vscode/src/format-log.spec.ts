@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { type LogEvent, LogLevel } from "variant-api";
-import { formatVariantLog } from "./format-log.ts";
+import { formatVariantLog, isListCommandLog } from "./format-log.ts";
 
 const event = (message: string, fields?: { slug?: string; step?: string }): LogEvent => ({
   level: LogLevel.info,
@@ -23,5 +23,13 @@ describe("vscode log lines", () => {
 
   it("leaves a line with no slug unchanged", () => {
     expect(formatVariantLog(event("listed variants"))).toBe("listed variants");
+  });
+
+  it("recognises only a list invocation", () => {
+    expect(isListCommandLog("list")).toBe(true);
+    expect(isListCommandLog("list --verbose")).toBe(true);
+    expect(isListCommandLog("listed variants")).toBe(false);
+    expect(isListCommandLog("listing variants")).toBe(false);
+    expect(isListCommandLog("create")).toBe(false);
   });
 });

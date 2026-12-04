@@ -157,6 +157,24 @@ describe("client.subscribe", () => {
       }
     }));
 
+  it("delivers a set that carries the phase of a variant once its state file records one", () =>
+    withProject(async ({ client, put }) => {
+      put("_v-demo/.cache/variant/state.yaml", "slug: demo\n");
+      const received = collector();
+      const unsubscribe = client.subscribe(received.listener);
+      try {
+        await received.until(() => true);
+        put("_v-demo/.cache/variant/state.yaml", "slug: demo\nphase: wrapup\n");
+
+        const update = await received.until((candidate) =>
+          candidate.records.some((variant) => variant.slug === "demo" && variant.phase === "wrapup"),
+        );
+        expect(update.records.find((variant) => variant.slug === "demo")?.phaseEmoji).toBe("📦");
+      } finally {
+        unsubscribe();
+      }
+    }));
+
   it("delivers a set that includes a variant whose state file is added", () =>
     withProject(async ({ client, put }) => {
       const received = collector();

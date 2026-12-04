@@ -1,6 +1,7 @@
 import { isAbsolute } from "node:path";
 import { ChatRenamerConfigSchema } from "chat-renamer-config/schema";
 import { z } from "zod/v4";
+import { isSingleEmoji, SPEC_PHASES, type SpecPhaseEmojiTable } from "./spec-phase.js";
 import { parseLocalStamp } from "./stamp.js";
 
 export const DbTypeSchema = z.enum(["postgres", "mysql", "sqlite"]);
@@ -352,6 +353,22 @@ export const VariantImplodeSchema = z.strictObject({
   maxDiffLines: z.number().int().nonnegative().optional(),
 });
 
+/** The emoji of some spec phases; the phases left out keep their default. */
+const PhaseEmojiSchema = z.partialRecord(
+  z.enum(SPEC_PHASES),
+  z.string().refine(isSingleEmoji, { message: "must be exactly one emoji" }),
+);
+
+/** Settings of the spec phases of `variant chat phase`. Strict: a later setting joins `emoji` here. */
+const VariantPhaseSchema = z.strictObject({
+  /** Replaces the emoji of the named phases. */
+  emoji: PhaseEmojiSchema.optional(),
+  /** Whether the views show the phase emoji. */
+  treeEmoji: z.enum(["show", "hide"]).optional(),
+  /** Whether a phase edits chat titles; `ignore` gates every such edit. */
+  titleEmoji: z.enum(["update", "ignore"]).optional(),
+});
+
 export const VariantRuntimeSchema = z
   .strictObject({
     /** The main git checkout the worktrees are made from; default: detected. */
@@ -368,6 +385,8 @@ export const VariantRuntimeSchema = z
     baseBranch: z.string().min(1).optional(),
     /** The first prefixes a new branch; all of them are removed when a slug is derived from a branch. */
     branchPrefixes: z.array(z.string().min(2).endsWith("/")).min(1).optional(),
+    /** The spec phases of `variant chat phase`. */
+    phase: VariantPhaseSchema.optional(),
     containerEngine: z.enum(["docker", "podman"]).optional(),
     /** Whether URLs are opened in the browser. `VARIANT_OPEN=0` wins. */
     open: z.boolean().optional(),
@@ -516,6 +535,20 @@ export const RuntimeWatchSchema = z.strictObject({
 });
 export type RuntimeWatch = z.infer<typeof RuntimeWatchSchema>;
 
+/** The spec phase a chat reported, with the title of the chat when it is known. */
+export const RuntimeChatSchema = z.strictObject({
+  id: z.string().min(1),
+  title: z.string().min(1).optional(),
+  phase: z.enum(SPEC_PHASES),
+});
+export type RuntimeChat = z.infer<typeof RuntimeChatSchema>;
+
+/** The chats that reported a phase of a variant, by editor. */
+export const RuntimeChatsSchema = z.strictObject({
+  /** Cursor chats, most recently reported first. */
+  cursor: z.array(RuntimeChatSchema).optional(),
+});
+
 /** Ephemeral state of one variant, written into the variant's own worktree. */
 export const RuntimeSchema = z.strictObject({
   slug: z.string().min(1).optional(),
@@ -527,6 +560,9 @@ export const RuntimeSchema = z.strictObject({
   db: RuntimeDbSchema.optional(),
   /** Keyed by the key of the entry in `variant.watches`. */
   watches: z.record(z.string().min(1), RuntimeWatchSchema).optional(),
+  /** The highest phase of the spec skills that ran on the variant. */
+  phase: z.enum(SPEC_PHASES).optional(),
+  chats: RuntimeChatsSchema.optional(),
 });
 export type Runtime = z.infer<typeof RuntimeSchema>;
 /** The runtime state as resolved: environment templates replaced, so the database port is a number. */
@@ -545,6 +581,8 @@ export const StateFileSchema = z.strictObject({
   mode: z.enum(["up", "watch"]).optional(),
   log: z.string().min(1).optional(),
   watches: z.record(z.string().min(1), RuntimeWatchSchema).optional(),
+  phase: z.enum(SPEC_PHASES).optional(),
+  chats: RuntimeChatsSchema.optional(),
 });
 export type StateFile = z.infer<typeof StateFileSchema>;
 
@@ -569,6 +607,7 @@ export type ResolvedVariant = Omit<
   | "watches"
   | "baseBranch"
   | "branchPrefixes"
+  | "phase"
   | "open"
   | "ports"
   | "storage"
@@ -583,6 +622,14 @@ export type ResolvedVariant = Omit<
   watches: Record<string, VariantWatch>;
   baseBranch: string;
   branchPrefixes: string[];
+  phase: {
+    /** The emoji of all eight spec phases: the defaults, with `variant.phase.emoji` applied. */
+    emoji: SpecPhaseEmojiTable;
+    /** `hide` takes the phase emoji out of the views. Default `show`. */
+    treeEmoji: "show" | "hide";
+    /** `ignore` stops every edit of a chat title for a phase. Default `update`. */
+    titleEmoji: "update" | "ignore";
+  };
   open: boolean;
   ports: { range: string; low: number; high: number };
   storage?: { dir: string; envVarName: string };

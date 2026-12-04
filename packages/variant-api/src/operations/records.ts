@@ -12,6 +12,7 @@ import {
   readRuntimes,
   renderTemplate,
   STATE_FILE,
+  specPhaseEmoji,
   UI_WATCH_KEY,
 } from "variant-config";
 import { DatabaseContactError } from "../db/failure.js";
@@ -176,7 +177,7 @@ const runtimeFile = (dir: string): string => {
 };
 
 const runtimeStatus = (found: DiscoveredRuntime, watches: Record<string, WatchFacts>): RuntimeStatus => {
-  const { slug, mode, dir, log, createdAt, db, watches: _recorded } = found.runtime;
+  const { slug, mode, dir, log, createdAt, db, phase, chats, watches: _recorded } = found.runtime;
   return {
     file: runtimeFile(found.dir),
     ...(slug ? { slug } : {}),
@@ -186,6 +187,8 @@ const runtimeStatus = (found: DiscoveredRuntime, watches: Record<string, WatchFa
     ...(createdAt ? { createdAt } : {}),
     ...(db ? { db: redacted(db) as RuntimeStatus["db"] } : {}),
     ...(Object.keys(watches).length > 0 ? { watches } : {}),
+    ...(phase ? { phase } : {}),
+    ...(chats ? { chats } : {}),
   };
 };
 
@@ -313,6 +316,14 @@ export const collectRecords = async (
       ...(watches && Object.keys(watches).length > 0 ? { watches } : {}),
       ...(uptimeSeconds === undefined ? {} : { uptimeSeconds }),
       ...(found?.runtime.log ? { log: found.runtime.log } : {}),
+      ...(found?.runtime.phase
+        ? {
+            phase: found.runtime.phase,
+            ...(context.config.variant.phase.treeEmoji === "hide"
+              ? {}
+              : { phaseEmoji: specPhaseEmoji(found.runtime.phase, context.config.variant.phase.emoji) }),
+          }
+        : {}),
       ...(options.verbose && found ? { runtime: runtimeStatus(found, watches ?? {}) } : {}),
       ...(multi !== undefined ? { schemas: schemasOf.get(slug) ?? [] } : {}),
       ...(directory === undefined && slug !== "main" ? { dbOnly: true } : {}),

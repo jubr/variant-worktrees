@@ -119,6 +119,75 @@ describe("branch naming settings", () => {
   });
 });
 
+describe("phase emoji setting", () => {
+  it("resolves the default table when variant.phase.emoji is not set", () => {
+    const { emoji } = loaded("db:\n  type: sqlite\n").variant.phase;
+
+    expect(emoji.iterate).toBe("🔨");
+    expect(emoji["wrapup-done"]).toBe("🎁");
+    expect(Object.keys(emoji)).toHaveLength(8);
+  });
+
+  it("overrides the phases it names and keeps the default of the others", () => {
+    const { emoji } = loaded('variant:\n  phase:\n    emoji:\n      iterate: "🛠️"\n      pipeline-done: "✅"\n').variant
+      .phase;
+
+    expect(emoji.iterate).toBe("🛠️");
+    expect(emoji["pipeline-done"]).toBe("✅");
+    expect(emoji.pipeline).toBe("🚦");
+    expect(Object.keys(emoji)).toHaveLength(8);
+  });
+
+  it("accepts a flag, a skin tone and a zero-width-joined sequence", () => {
+    expect(variant({ phase: { emoji: { start: "🇳🇱" } } })).toBe(true);
+    expect(variant({ phase: { emoji: { start: "👍🏽" } } })).toBe(true);
+    expect(variant({ phase: { emoji: { start: "👩‍💻" } } })).toBe(true);
+  });
+
+  it("warns about an unknown phase and ignores it", () => {
+    expect(warned({ phase: { emoji: { finished: "🏁" } } })).toEqual(["phase.emoji.finished"]);
+    const { emoji } = loaded('variant:\n  phase:\n    emoji:\n      finished: "🏁"\n').variant.phase;
+    expect(Object.keys(emoji)).toHaveLength(8);
+    expect(emoji).not.toHaveProperty("finished");
+  });
+
+  it("warns about an unknown key of variant.phase, which leaves room for other settings", () => {
+    expect(warned({ phase: { other: true } })).toEqual(["phase.other"]);
+    expect(variant({ phase: {} })).toBe(true);
+  });
+
+  it("shows the emoji in the tree and updates chat titles by default", () => {
+    const { phase } = loaded("db:\n  type: sqlite\n").variant;
+
+    expect(phase.treeEmoji).toBe("show");
+    expect(phase.titleEmoji).toBe("update");
+  });
+
+  it("carries treeEmoji hide and titleEmoji ignore, beside the emoji table", () => {
+    const { phase } = loaded(
+      'variant:\n  phase:\n    treeEmoji: hide\n    titleEmoji: ignore\n    emoji:\n      iterate: "🛠️"\n',
+    ).variant;
+
+    expect(phase.treeEmoji).toBe("hide");
+    expect(phase.titleEmoji).toBe("ignore");
+    expect(phase.emoji.iterate).toBe("🛠️");
+  });
+
+  it("rejects other values of treeEmoji and titleEmoji", () => {
+    expect(variant({ phase: { treeEmoji: "off" } })).toBe(false);
+    expect(variant({ phase: { treeEmoji: true } })).toBe(false);
+    expect(variant({ phase: { titleEmoji: "no" } })).toBe(false);
+    expect(variant({ phase: { titleEmoji: false } })).toBe(false);
+    expect(variant({ phase: { treeEmoji: "show", titleEmoji: "update" } })).toBe(true);
+  });
+
+  it("rejects a value that is not exactly one emoji", () => {
+    for (const value of ["", "ok", "7", "🔨🧪", "🔨 ", " 🔨", 7]) {
+      expect(variant({ phase: { emoji: { iterate: value } } })).toBe(false);
+    }
+  });
+});
+
 describe("container engine and opening", () => {
   it("accepts docker and podman only", () => {
     expect(variant({ containerEngine: "podman" })).toBe(true);

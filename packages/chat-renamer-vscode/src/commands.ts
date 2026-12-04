@@ -9,6 +9,7 @@ import {
   readFirstPrompt as readStoredFirstPrompt,
   renameChat,
   renameChatFromPrompt,
+  setChatEmoji,
   type TitleDecision,
 } from "chat-renamer-api";
 import * as vscode from "vscode";
@@ -34,8 +35,8 @@ const logged =
   };
 
 /**
- * Registers the `renameChat(id, title)`, `renameChatFromPrompt(id, prompt)`, `renameExistingChats()` and
- * `renameActiveChat()` commands under `names`.
+ * Registers the `renameChat(id, title)`, `renameChatFromPrompt(id, prompt)`, `renameExistingChats()`,
+ * `renameActiveChat()` and `setChatEmoji(id, emoji)` commands under `names`.
  */
 export const registerRenameChatCommands = (
   context: vscode.ExtensionContext,
@@ -167,5 +168,21 @@ export const registerRenameChatCommands = (
         return true;
       }),
     ),
+    vscode.commands.registerCommand(names.setChatEmoji, async (id: string, emoji: string, source?: string) => {
+      const shown = `${JSON.stringify(id)}, ${JSON.stringify(emoji)}`;
+      const write = source === "cli" ? log.debug.bind(log) : log.trace.bind(log);
+      try {
+        if (disabled()) {
+          write(`setChatEmoji(${shown}) -> false`);
+          return false;
+        }
+        const result = await setChatEmoji(resolveChatRenameDeps(context), id, emoji);
+        write(`setChatEmoji(${shown}) -> ${JSON.stringify(result ?? null)}`);
+        return result;
+      } catch (error) {
+        log.error(`setChatEmoji(${shown}) failed`, error);
+        throw error;
+      }
+    }),
   ];
 };
