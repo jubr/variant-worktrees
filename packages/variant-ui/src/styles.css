@@ -212,20 +212,51 @@ button.url {
 }
 
 .gripper {
+  position: relative;
   flex: none;
+  align-self: stretch;
   margin: 0;
   padding: 0;
   border: 0;
   background: var(--vv-border);
+  touch-action: none;
 }
 
 .gripper[aria-orientation="vertical"] {
-  width: 4px;
+  width: 6px;
+  height: auto;
   cursor: col-resize;
 }
 
+.gripper[aria-orientation="vertical"]::after {
+  content: "";
+  position: absolute;
+  inset: 0 -6px;
+}
+
 .gripper[aria-orientation="horizontal"] {
-  height: 4px;
+  width: auto;
+  height: 6px;
+  cursor: row-resize;
+}
+
+.gripper[aria-orientation="horizontal"]::after {
+  content: "";
+  position: absolute;
+  inset: -6px 0;
+}
+
+.drag-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+}
+
+.drag-cover[data-kind="list"] {
+  cursor: col-resize;
+}
+
+.drag-cover[data-kind="split"] {
   cursor: row-resize;
 }
 

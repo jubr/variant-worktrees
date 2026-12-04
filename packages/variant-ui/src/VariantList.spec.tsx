@@ -386,6 +386,37 @@ describe("variant rows", () => {
     expect(content.style.flexBasis).toBe("65%");
   });
 
+  it("keeps resizing after the pointer leaves the gripper until release", () => {
+    renderList([{ slug: "demo" }]);
+
+    const pane = screen.getByRole("region", { name: "Variants" });
+    const listGrip = screen.getByRole("separator", { name: "Resize variants list" });
+    const start = Number.parseFloat(pane.style.width);
+    let captured: number | undefined;
+    listGrip.setPointerCapture = (id: number) => {
+      captured = id;
+    };
+    fireEvent.pointerDown(listGrip, { clientX: 10, pointerId: 4 });
+    expect(captured).toBe(4);
+    fireEvent.pointerMove(document.body, { clientX: 50, pointerId: 4 });
+    expect(Number.parseFloat(pane.style.width)).toBe(start + 40);
+    expect(document.querySelector(".drag-cover")).not.toBeNull();
+    fireEvent.pointerUp(document.body, { pointerId: 4 });
+    fireEvent.pointerMove(document.body, { clientX: 90, pointerId: 4 });
+    expect(Number.parseFloat(pane.style.width)).toBe(start + 40);
+    expect(document.querySelector(".drag-cover")).toBeNull();
+
+    const stack = document.querySelector(".stack") as HTMLElement;
+    Object.defineProperty(stack, "clientHeight", { configurable: true, value: 200 });
+    const content = document.querySelector(".content") as HTMLElement;
+    const splitGrip = screen.getByRole("separator", { name: "Resize content and log" });
+    fireEvent.pointerDown(splitGrip, { clientY: 0, pointerId: 5 });
+    fireEvent.pointerMove(document.body, { clientY: 20, pointerId: 5 });
+    expect(content.style.flexBasis).toBe("60%");
+    expect(document.querySelector(".drag-cover")?.getAttribute("data-kind")).toBe("split");
+    fireEvent.pointerUp(document.body, { pointerId: 5 });
+  });
+
   it("restores the list width, collapse and split, and uses 90/10 for one filled pane", async () => {
     localStorage.setItem("variant-ui.leftWidth", "420");
     localStorage.setItem("variant-ui.leftCollapsed", "yes");

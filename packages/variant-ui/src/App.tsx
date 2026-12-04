@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
 import pkg from "../package.json" with { type: "json" };
 import { type AnsiSpan, parseAnsi, stripAnsi } from "./ansi.js";
 import productIcon from "./favicon-32.png";
@@ -87,6 +87,13 @@ export const App = () => {
   const logRef = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   const drag = useRef<{ kind: "list" | "split"; start: number; origin: number } | undefined>(undefined);
+  const widthRef = useRef(width);
+  const collapsedRef = useRef(collapsed);
+  const splitRef = useRef(split);
+  widthRef.current = width;
+  collapsedRef.current = collapsed;
+  splitRef.current = split;
+  const [dragging, setDragging] = useState<"list" | "split" | undefined>();
 
   const follow = (slug: string): void => {
     setLogText("");
@@ -107,6 +114,61 @@ export const App = () => {
       element.scrollTop = element.scrollHeight;
     }
   }, [logText]);
+
+  // Pointer moves are listened on the window: the gripper is only a few pixels wide, and once the pointer
+  // crosses into the content frame the frame would swallow the gesture.
+  useEffect(() => {
+    const move = (event: PointerEvent): void => {
+      const current = drag.current;
+      if (current === undefined) {
+        return;
+      }
+      if (current.kind === "list") {
+        if (collapsedRef.current) {
+          return;
+        }
+        const widthNext = clamp(current.origin + event.clientX - current.start, 160, 800);
+        setWidth(widthNext);
+        writeLayout(LEFT_WIDTH, String(widthNext));
+        return;
+      }
+      const height = stackRef.current?.clientHeight ?? 0;
+      if (height <= 0) {
+        return;
+      }
+      const splitNext =
+        Math.round(clamp(current.origin + (event.clientY - current.start) / height, 0.1, 0.9) * 1000) / 1000;
+      setSplit(splitNext);
+      writeLayout(SPLIT, String(splitNext));
+    };
+    const end = (): void => {
+      if (drag.current === undefined) {
+        return;
+      }
+      drag.current = undefined;
+      setDragging(undefined);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
+    return () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+    };
+  }, []);
+
+  const startDrag = (kind: "list" | "split") => (event: ReactPointerEvent<HTMLElement>) => {
+    if (typeof event.currentTarget.setPointerCapture === "function") {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }
+    drag.current = {
+      kind,
+      start: kind === "list" ? event.clientX : event.clientY,
+      origin: kind === "list" ? widthRef.current : splitRef.current,
+    };
+    setDragging(kind);
+  };
 
   const frameFilled = selected !== undefined;
   const logFilled = logText.length > 0;
@@ -181,19 +243,7 @@ export const App = () => {
           aria-valuemin={160}
           aria-valuemax={800}
           tabIndex={0}
-          onPointerDown={(event) => {
-            drag.current = { kind: "list", start: event.clientX, origin: width };
-          }}
-          onPointerMove={(event) => {
-            const current = drag.current;
-            if (current?.kind !== "list") {
-              return;
-            }
-            resizeList(current.origin + event.clientX - current.start);
-          }}
-          onPointerUp={() => {
-            drag.current = undefined;
-          }}
+          onPointerDown={startDrag("list")}
           onKeyDown={(event) => {
             if (event.key === "ArrowRight") {
               resizeList(width + KEYBOARD_WIDTH);
@@ -214,20 +264,7 @@ export const App = () => {
             aria-valuemin={10}
             aria-valuemax={90}
             tabIndex={0}
-            onPointerDown={(event) => {
-              drag.current = { kind: "split", start: event.clientY, origin: split };
-            }}
-            onPointerMove={(event) => {
-              const current = drag.current;
-              const height = stackRef.current?.clientHeight ?? 0;
-              if (current?.kind !== "split" || height <= 0) {
-                return;
-              }
-              resizeSplit(current.origin + (event.clientY - current.start) / height);
-            }}
-            onPointerUp={() => {
-              drag.current = undefined;
-            }}
+            onPointerDown={startDrag("split")}
             onKeyDown={(event) => {
               if (event.key === "ArrowDown") {
                 resizeSplit(split + KEYBOARD_SPLIT);
@@ -270,6 +307,7 @@ export const App = () => {
             </div>
           </div>
         </div>
+        {dragging ? <div className="drag-cover" data-kind={dragging} /> : null}
       </div>
     </main>
   );
