@@ -1,4 +1,6 @@
+import { relative } from "node:path";
 import type {
+  BootstrapProgress,
   ChatPhaseResult,
   DownResult,
   ImplodeResult,
@@ -232,30 +234,97 @@ const emojiOutcome = (result: ChatPhaseResult): string =>
       ? `, chat emoji not set (${result.emoji.reason})`
       : "";
 
-const layouts: Record<string, (result: never, options: TextOptions) => string[] | string> = {
-  init: (result: InitResult) => [
-    `Initialized ${result.directory}`,
-    ...pairs([
-      ["variants.yaml", result.file === null ? "skipped" : `written to ${result.file}`],
-      [".gitignore", result.gitignore.message],
-      ["mise", result.mise.message],
-      ...(result.detected
-        ? ([
+/** What each init step did, one pair per step. */
+const initDetails = (result: InitResult, directory?: string): string[] => [
+  ...pairs([
+    [
+      "variants.yaml",
+      result.file === null
+        ? "skipped"
+        : `written to ${directory === undefined ? result.file : shownPath(directory, result.file)}`,
+    ],
+    [".gitignore", result.gitignore.message],
+    ["mise", result.mise.message],
+    ...(result.detected
+      ? ([
+          [
+            "detected",
             [
-              "detected",
-              [
-                `database ${result.detected.type}${result.detected.databaseSource === "default" ? " (default)" : ""}`,
-                `abbr ${result.detected.abbr}`,
-                ...(result.detected.baseBranch === null ? [] : [`branch ${result.detected.baseBranch}`]),
-                `watches ${result.detected.watches.length === 0 ? "none" : result.detected.watches.join(", ")}`,
-              ].join("; "),
-            ],
-          ] as [string, string][])
-        : []),
-      ["bun", result.bun.message],
-    ]),
-    ...indented(result.bun.hint),
-  ],
+              `database ${result.detected.type}${result.detected.databaseSource === "default" ? " (default)" : ""}`,
+              `abbr ${result.detected.abbr}`,
+              ...(result.detected.baseBranch === null ? [] : [`branch ${result.detected.baseBranch}`]),
+              `watches ${result.detected.watches.length === 0 ? "none" : result.detected.watches.join(", ")}`,
+            ].join("; "),
+          ],
+        ] as [string, string][])
+      : []),
+    ["bun", result.bun.message],
+  ]),
+  ...indented(result.bun.hint),
+];
+
+/** The lines of `init`: the directory and one pair per step. */
+const initLines = (result: InitResult): string[] => [`Initialized ${result.directory}`, ...initDetails(result)];
+
+/** A URL as shown: the user info of an HTTP URL, and a password of any other, is `***`. */
+const displayUrl = (url: string): string =>
+  url.replace(/^(https?:\/\/)[^/@]+@/i, "$1***@").replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/@:]+:[^/@]*@/i, "$1***@");
+
+/** A path as `bootstrap` shows it: relative to the directory it works in, unless it lies outside that. */
+const shownPath = (directory: string, path: string): string => {
+  const shown = relative(directory, path);
+  return shown === "" || shown.startsWith("..") ? path : shown;
+};
+
+/**
+ * The lines of one step of `bootstrap`, printed as the step starts, in the present tense. The root heading and the
+ * line that initializes the checkout name full paths; every other path is relative to `directory` (`{dir}`).
+ */
+export const renderBootstrapProgress = (event: BootstrapProgress, directory: string): string[] => {
+  const shown = (path: string): string => shownPath(directory, path);
+  switch (event.step) {
+    case "start":
+      return [
+        `Bootstrap ${event.root}`,
+        ...pairs([
+          ["abbr", event.abbr],
+          ["git source", displayUrl(event.url)],
+          ["git checkout", `${shown(event.main)} at ${event.branch ?? "the default branch"}`],
+        ]),
+      ];
+    case "clone":
+      return [`Cloning ${displayUrl(event.url)} into ${shown(event.main)}`];
+    case "symlink":
+      return [
+        event.status === "created"
+          ? `Linking ${shown(event.path)} to ${event.target}`
+          : event.status === "missing"
+            ? `Skipping ${event.name}: not in the checkout`
+            : `Skipping ${event.name}: ${shown(event.path)} exists`,
+      ];
+    case "mise-local":
+      return [
+        event.status === "created"
+          ? `Writing ${shown(event.file)} with placeholders to replace`
+          : `Keeping ${shown(event.file)}: it exists`,
+      ];
+    case "mise-trust-file":
+      return [`Trusting ${shown(event.file)}`];
+    case "mise-trust-clone":
+      return [
+        event.status === "trusted"
+          ? `Trusting the Mise configuration of ${shown(event.main)}`
+          : `Not trusting the Mise configuration of ${shown(event.main)} (--mise-trust=no)`,
+      ];
+    case "init":
+      return [`Initializing ${event.main}`];
+    case "init-result":
+      return initDetails(event.result, directory);
+  }
+};
+
+const layouts: Record<string, (result: never, options: TextOptions) => string[] | string> = {
+  init: initLines,
   list: (records: VariantRecord[], { variantRoot, verbose }) =>
     verbose ? records.map((record) => statusBlock(record).join("\n")).join("\n\n") : formatTable(records, variantRoot),
   status: (record: VariantRecord) => statusBlock(record),

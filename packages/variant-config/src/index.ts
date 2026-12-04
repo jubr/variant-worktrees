@@ -665,6 +665,7 @@ export type {
   WatchOutputMode,
 } from "./schema.js";
 export {
+  ABBR_PATTERN,
   DEFAULT_PORT_RANGE,
   DEFAULT_PREFIX,
   DEFAULT_SQLITE_DATABASE,

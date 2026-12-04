@@ -29,7 +29,7 @@
     }
   },
   "config": {
-    "slow_tests": "src/mise-bun.spec.ts src/operations/watch.spec.ts src/operations/implode.spec.ts src/mise-install.spec.ts src/operations/init.spec.ts"
+    "slow_tests": "src/mise-bun.spec.ts src/operations/watch.spec.ts src/operations/implode.spec.ts src/mise-install.spec.ts src/operations/init.spec.ts src/operations/bootstrap.spec.ts"
   },
   "scripts": {
     "build": "bun run build:js && bun run build:types",

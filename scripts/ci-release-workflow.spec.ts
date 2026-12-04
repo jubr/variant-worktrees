@@ -21,6 +21,9 @@ type Step = {
 type Job = {
   name?: string;
   needs?: string | string[];
+  if?: string;
+  permissions?: Record<string, string>;
+  env?: Record<string, string>;
   "runs-on"?: string;
   uses?: string;
   with?: Record<string, unknown>;
@@ -67,6 +70,28 @@ describe("release workflow executables", () => {
     expect(text).toContain("release-assets");
     expect(JSON.stringify(jobs.vsix?.steps)).toContain("task package:vsix");
     expect(needsOf(jobs.release)).toContain("build");
+  });
+});
+
+describe("release workflow docs deploy", () => {
+  const docs = (): Job | undefined => release().jobs?.docs;
+
+  test("dispatches the docs workflow for the new tag, only after this run created the release", () => {
+    const jobs = release().jobs ?? {};
+    const dispatch = docs()?.steps?.find((step) => step.run?.includes("gh workflow run docs.yml"));
+
+    expect(needsOf(docs()).sort()).toEqual(["release", "version"]);
+    expect(docs()?.if).toBe(jobs.packslip?.if);
+    expect(dispatch?.run).toContain('-f ref="v${VERSION}"');
+    expect(docs()?.env?.VERSION).toBe("${{ needs.version.outputs.version }}");
+    expect(docs()?.env?.GH_TOKEN).toBe("${{ github.token }}");
+  });
+
+  test("holds actions: write and nothing else, and does not fail the release run when the dispatch fails", () => {
+    const dispatch = docs()?.steps?.find((step) => step.run?.includes("gh workflow run docs.yml"));
+
+    expect(docs()?.permissions).toEqual({ actions: "write" });
+    expect(dispatch?.["continue-on-error"]).toBe(true);
   });
 });
 

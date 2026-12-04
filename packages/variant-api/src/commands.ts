@@ -1,5 +1,5 @@
 import { LOG_LEVELS } from "variant-log";
-import type { VariantClient, WatchResult } from "./types.js";
+import type { BootstrapProgress, VariantClient, WatchResult } from "./types.js";
 
 /** Command names the extension socket refuses. The views call these in-process. */
 export const LIFECYCLE_COMMANDS = new Set(["config", "create", "list", "provision", "up", "down", "watch", "implode"]);
@@ -102,31 +102,100 @@ const stepArg = (name: string, description: string): ArgDefinition => ({
 
 const initSteps = ["file", "gitignore", "mise"] as const;
 
+/** The options of `init`, which `bootstrap` takes over for the init steps in the clone. */
+const initArgs: ArgDefinition[] = [
+  { name: "prefix", description: "Worktree directory prefix, default _v-", type: "string", required: false },
+  stepArg("file", "Write variants.yaml"),
+  stepArg("gitignore", "Add the worktree pattern to .gitignore"),
+  stepArg("mise", "Add the variant CLI to the Mise configuration"),
+  {
+    name: "force",
+    description: "Replace the variants.yaml of this directory when it exists",
+    type: "boolean",
+    required: false,
+  },
+];
+
+const initOptionsOf = (args: Record<string, unknown>) => ({
+  ...(args.prefix === undefined ? {} : { prefix: args.prefix as string }),
+  ...Object.fromEntries(
+    initSteps.filter((step) => args[step] !== undefined).map((step) => [step, args[step] === true]),
+  ),
+  ...(args.force === undefined ? {} : { force: args.force === true }),
+});
+
+const stringOf = (args: Record<string, unknown>, name: string): Record<string, string> =>
+  typeof args[name] === "string" ? { [name]: args[name] } : {};
+
 export const commands: CommandDefinition[] = [
+  {
+    name: "bootstrap",
+    section: "basic",
+    description:
+      "Set up the workspace layout for a git URL: clone it into a root folder, link the shared files, write the Mise placeholders and run the init steps",
+    args: [
+      { name: "url", description: "Git URL to clone", type: "string", required: true },
+      {
+        name: "branch",
+        description: "Branch or tag to check out; default is the default branch of the remote",
+        type: "string",
+        required: false,
+      },
+      {
+        name: "root",
+        description: "Root folder, relative to the working directory; default is the abbreviation of the checkout name",
+        type: "string",
+        required: false,
+      },
+      {
+        name: "mainDir",
+        description: "Directory name of the checkout in the root; default is the last segment of the URL",
+        type: "string",
+        required: false,
+      },
+      {
+        name: "abbr",
+        description: "Project abbreviation (variant.abbr); default is derived from the checkout name",
+        type: "string",
+        required: false,
+      },
+      {
+        name: "symlinks",
+        description:
+          "Comma-separated names linked from the root into the checkout; default .agents,.vscode,AGENTS.md,CONTRIBUTING.md,CLAUDE.md",
+        type: "string",
+        required: false,
+      },
+      {
+        name: "miseTrust",
+        description: "Run mise trust --all in the clone before the init steps: yes or no. Default no",
+        type: "choice",
+        values: ["yes", "no"],
+        required: false,
+      },
+      ...initArgs,
+    ],
+    execute: (client, args) =>
+      client.bootstrap({
+        url: args.url as string,
+        ...stringOf(args, "branch"),
+        ...stringOf(args, "root"),
+        ...stringOf(args, "mainDir"),
+        ...stringOf(args, "abbr"),
+        ...stringOf(args, "symlinks"),
+        ...(args.miseTrust === undefined ? {} : { miseTrust: args.miseTrust as "yes" | "no" }),
+        ...initOptionsOf(args),
+        ...(typeof args.onProgress === "function"
+          ? { onProgress: args.onProgress as (event: BootstrapProgress) => void }
+          : {}),
+      }),
+  },
   {
     name: "init",
     section: "basic",
     description: "Bootstrap the directory: variants.yaml from autodetection, the .gitignore line and the Mise entry",
-    args: [
-      { name: "prefix", description: "Worktree directory prefix, default _v-", type: "string", required: false },
-      stepArg("file", "Write variants.yaml"),
-      stepArg("gitignore", "Add the worktree pattern to .gitignore"),
-      stepArg("mise", "Add the variant CLI to the Mise configuration"),
-      {
-        name: "force",
-        description: "Replace the variants.yaml of this directory when it exists",
-        type: "boolean",
-        required: false,
-      },
-    ],
-    execute: (client, args) =>
-      client.init({
-        ...(args.prefix === undefined ? {} : { prefix: args.prefix as string }),
-        ...Object.fromEntries(
-          initSteps.filter((step) => args[step] !== undefined).map((step) => [step, args[step] === true]),
-        ),
-        ...(args.force === undefined ? {} : { force: args.force === true }),
-      }),
+    args: initArgs,
+    execute: (client, args) => client.init(initOptionsOf(args)),
   },
   {
     name: "config",

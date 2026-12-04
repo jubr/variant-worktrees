@@ -7,6 +7,68 @@ The CLI-only commands (`ui`, `mcp`, `completions`) are on the [CLI](./cli) page.
 
 ## Basic commands
 
+### `variant bootstrap`
+
+Set up the [workspace layout](./workspace#starting-from-this-layout) for a project from its git URL, so you do not repeat the steps of that section by hand:
+
+```bash
+variant bootstrap --url https://github.com/acme/shop-api.git
+variant bootstrap --url git@github.com:acme/shop-api.git --abbr shop --root work/shop
+variant -C ~/work bootstrap --url https://github.com/acme/shop-api.git --mise-trust yes
+variant -C ~/work bootstrap --url https://github.com/oven-sh/bun --abbr bs --main-dir bun-slim --mise-trust yes
+```
+
+`--url` is required and the command takes no positional argument.
+`--branch` checks out that branch or tag instead of the default branch of the remote.
+`{main}` is `--main-dir`, a plain directory name, or else the last segment of the URL without a trailing `/` and without `.git` (`shop-api` above; `bun-slim` in the last example, which ends up in `~/work/bs/bun-slim`), and `{abbr}` is `--abbr` or the abbreviation of `{main}` (`sa`; see [`variant.abbr`](./configuration#variant-abbr)).
+`{root}` is `--root` or `{abbr}`, relative to the working directory (`-C` sets it).
+Everything is checked before anything is written: an invalid `--abbr`, an unsafe `--symlinks` entry, a URL without a last segment, a `--mise-trust` that is not `yes` or `no`, an existing `{root}/{main}` and a `{root}` that is not a directory all stop it with nothing created.
+
+The steps, in this order:
+
+1. Create `{root}` and run `git clone` into `{root}/{main}`.
+   Git never asks for credentials; a failing clone removes a `{root}` that this run created.
+2. Link each name of `--symlinks` from `{root}/<name>` to `{main}/<name>`, as a relative link.
+   The default is `.agents,.vscode,AGENTS.md,CONTRIBUTING.md,CLAUDE.md`, and an empty value links nothing.
+   A name that the clone does not have is `missing` and one that already exists in `{root}` is `exists`; neither is an error.
+   A missing name from the default list is logged at `debug`, and from an explicit `--symlinks` at `warn`.
+   Because `AGENTS.md` is linked, [`variant.root`](./configuration#variant-root) resolves to `{root}`.
+3. Write `{root}/mise.local.toml` with placeholders for the database (`POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB` set to `{abbr}`, `POSTGRES_USER` and `POSTGRES_PASSWORD`) and run `mise trust` on that file.
+   An existing file is kept. Replace the placeholders with the values of your database.
+4. With `--mise-trust yes`, run `mise trust --all` in the clone, so the Mise files of the repository are trusted.
+   With `no` (the default) nothing of the clone is trusted and nothing is installed; when a later step needs the trust, the command fails after the earlier steps, keeps what they made, and says to run `variant bootstrap … --mise-trust yes` or `mise trust` and [`variant init`](#variant-init) in `{main}`.
+5. Run the steps of [`variant init`](#variant-init) in `{root}/{main}`: `variants.yaml`, `.gitignore` and the Mise entry.
+   The `variants.yaml` refers to the variables of the `mise.local.toml` of the root, and has [`variant.abbr`](./configuration#variant-abbr) set to `{abbr}`.
+   A clone that has its own `variants.yaml` keeps it unless you pass `--force`.
+
+`mise trust` does not work in a temporary directory (`/tmp`, `/var/folders` and the like).
+When `{root}` is in one, `bootstrap` logs one warning that names it and carries on; the Mise files stay untrusted, so bootstrap in another directory or trust them there by hand.
+`--prefix`, `--file`, `--gitignore`, `--mise` and `--force` mean what they mean for `init`.
+Text output is printed as each step starts, in the present tense, and ends with the lines of the init steps:
+
+```text
+Bootstrap /work/bs
+abbr:          bs
+git source:    https://github.com/oven-sh/bun
+git checkout:  bs/bun-slim at main
+Cloning https://github.com/oven-sh/bun into bs/bun-slim
+Skipping .agents: not in the checkout
+Linking bs/AGENTS.md to bun-slim/AGENTS.md
+Writing bs/mise.local.toml with placeholders to replace
+Trusting bs/mise.local.toml
+Trusting the Mise configuration of bs/bun-slim
+Initializing /work/bs/bun-slim
+variants.yaml:  written to bs/bun-slim/variants.yaml
+```
+
+Without `--branch` the checkout line names the default branch of the remote (`at the default branch` when the remote does not say).
+From that line on, paths are relative to the working directory, except for the `Initializing` line, which has the full path of the checkout.
+A password in the URL is shown as `***`.
+With `--json` or `--yaml` nothing is printed while it runs and the result is the returned object at the end.
+The result names `root`, `main`, `abbr`, each symlink with its status (`created`, `missing` or `exists`), the Mise file, the trust and the `init` result.
+The MCP tool is `variant_bootstrap`.
+The command runs in-process in the CLI, the MCP server and the library; the editor does not take it.
+
 ### `variant init`
 
 Bootstrap the current directory for Variant in up to three steps, each of which `--<step>=false` turns off:

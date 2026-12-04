@@ -27,6 +27,8 @@ export interface RenderInitConfigOptions {
   environment?: EnvironmentProvider;
   /** Where each variable is defined: its name to the absolute path of the file (see `readVariableSources` of variant-api). */
   sources?: Readonly<Record<string, string>>;
+  /** The `variant.abbr` to write; the abbreviation of the checkout name by default. */
+  abbr?: string;
 }
 
 export interface RenderedInitConfig {
@@ -70,7 +72,7 @@ export const renderInitConfig = (directory: string, options: RenderInitConfigOpt
   const prefix = options.prefix ?? DEFAULT_PREFIX;
   const sources = options.sources ?? {};
   const detectedConnection = detectConnection(dir, options.environment);
-  const abbr = abbreviate(basename(detectVariantMain(dir)));
+  const abbr = options.abbr ?? abbreviate(basename(detectVariantMain(dir)));
   const watches = detectWatchesForInit(dir);
   const defaultBranch = detectDefaultBranch(dir);
 

@@ -19,15 +19,14 @@ const under = (directory: string, root: string): boolean => {
   return dir === base || dir.startsWith(`${base}/`);
 };
 
-/** Trace when `directory` is a known temporary directory or a child of one, including through a symlink. */
-export const levelForDirectory = (level: LogLevel, directory: string): LogLevel => {
-  const given = directory;
+/** Whether `directory` is a known temporary directory or a child of one, including through a symlink. */
+export const isTemporaryDirectory = (directory: string): boolean => {
   const real = resolved(directory);
-  for (const root of KNOWN_TEMPORARY_DIRECTORIES) {
-    const roots = [root, resolved(root)];
-    if (roots.some((entry) => under(given, entry) || under(real, entry))) {
-      return LogLevel.trace;
-    }
-  }
-  return level;
+  return KNOWN_TEMPORARY_DIRECTORIES.some((root) =>
+    [root, resolved(root)].some((entry) => under(directory, entry) || under(real, entry)),
+  );
 };
+
+/** Trace when `directory` is a known temporary directory or a child of one, including through a symlink. */
+export const levelForDirectory = (level: LogLevel, directory: string): LogLevel =>
+  isTemporaryDirectory(directory) ? LogLevel.trace : level;

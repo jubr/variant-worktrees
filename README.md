@@ -104,6 +104,15 @@ Every string setting, `db` included, takes `${NAME}` (an environment variable, a
 
 `db.multi` (PostgreSQL only) is one schema per tenant: `schemaPrefix` (default `v_${slug}-`), and exactly one of `tenants` (`east,west`) and `tenantsCmd` (a shell command, run lazily). `${multi.tenants}` and `${multi.schemaPrefix}` fill a step's `env`. `variant.steps` is a map keyed by step name. A step has `cmd`, and a custom step has exactly one of `runBefore` and `runAfter`. A step named `provision`, `seed` or `deprovision` fills that phase. The flow is in the [overview](https://jubr.github.io/variant-worktrees/guide/overview#flow-of-steps), not repeated here.
 
+### Start a workspace with `variant bootstrap`
+
+`variant bootstrap --url <git-url>` sets up the [workspace layout](https://jubr.github.io/variant-worktrees/guide/workspace#starting-from-this-layout) for a project: it creates `{root}` (`--root`, default the abbreviation of the checkout name, such as `sa` for `shop-api`), clones the URL into `{root}/{main}`, links `.agents,.vscode,AGENTS.md,CONTRIBUTING.md,CLAUDE.md` (or `--symlinks`) from the root into the checkout, writes `{root}/mise.local.toml` with PostgreSQL placeholders and runs the steps of `variant init` in the clone. A name that the clone does not have is skipped. `--mise-trust yes` also runs `mise trust --all` in the clone; the default is `no`. `--branch` checks out a branch or tag other than the default branch. The command prints each step as it starts. `--main-dir` names the checkout directory when it should not be the last segment of the URL, such as `--abbr bs --main-dir bun-slim` for `https://github.com/oven-sh/bun`, which ends up in `bs/bun-slim`. `--abbr` sets `variant.abbr`, and `-C <dir>` sets the directory it works in. The MCP tool is `variant_bootstrap`. The [Commands page](https://jubr.github.io/variant-worktrees/guide/commands#variant-bootstrap) explains each step.
+
+```bash
+variant bootstrap --url https://github.com/acme/shop-api.git
+variant -C ~/work bootstrap --url git@github.com:acme/shop-api.git --abbr shop --mise-trust yes
+```
+
 ### Bootstrap with `variant init`
 
 `variant init` writes a `variants.yaml` that holds every value that `variant config` autodetection finds (the database, `variant.abbr`, `variant.prefix`, the default git branch as `variant.baseBranch` and one watch per Vite or NestJS app, plus a watch for a package with a `watch` script), adds `<prefix>*` to `.gitignore` and adds `packslip:jubr/variant-worktrees` to the Mise configuration. The file starts with the schema header and has no `db` key when no database is detected. The other accepted values of a setting follow `#` on the same line. A password or a connection URL with credentials is never written: it becomes a reference such as `password: ${POSTGRES_PASSWORD} # from ../mise.local.toml`. For Postgres, `host`, `port`, `user` and `password` are written as `${NAME}` the same way, and `database` is the detected name.
@@ -152,6 +161,7 @@ The `VARIANT_*` variables map to `variants.yaml` settings and template placehold
 ## CLI
 
 ```bash
+variant bootstrap --url <git-url>      # root folder, clone, symlinks, mise.local.toml, then the init steps in the clone
 variant init                           # write variants.yaml, .gitignore and the mise entry from autodetection
 variant config
 variant create -s preview-one
@@ -262,7 +272,7 @@ Configure an MCP client to run `variant mcp`, the same executable as the command
 }
 ```
 
-Tools: `variant_init`, `variant_config`, `variant_create`, `variant_list`, `variant_status`,
+Tools: `variant_bootstrap`, `variant_init`, `variant_config`, `variant_create`, `variant_list`, `variant_status`,
 `variant_provision`, `variant_up`, `variant_down`, `variant_deprovision`, `variant_watch` (always
 detached), and `variant_implode`. See the [MCP guide](https://jubr.github.io/variant-worktrees/vscode/mcp).
 

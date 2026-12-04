@@ -1096,6 +1096,23 @@ describe("follow-up edits of the pages", () => {
     expect(linksOf(intro, "guide/commands.html").some((link) => link.path === "/guide/cli")).toBe(true);
   });
 
+  test("the bootstrap section explains its steps and links to the Workspace page and to init", () => {
+    const section = sectionOf(page("guide/commands.html"), "variant-bootstrap");
+    const plain = decodeEntities(section.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ");
+    for (const word of ["git clone", "--root", "--abbr", "--symlinks", "--url", "--mise-trust", "mise.local.toml"]) {
+      expect(plain, word).toContain(word);
+    }
+    const links = linksOf(section, "guide/commands.html").map((link) => `${link.path}#${link.hash}`);
+    expect(links).toContain("/guide/workspace#starting-from-this-layout");
+    expect(links.some((link) => link.endsWith("#variant-init"))).toBe(true);
+  });
+
+  test("the Workspace page offers variant bootstrap and links to it", () => {
+    const section = sectionOf(page("guide/workspace.html"), "starting-from-this-layout");
+    expect(decodeEntities(section.replace(/<[^>]+>/g, " "))).toMatch(/variant\s+bootstrap\s+--url/);
+    expect(linksOf(section, "guide/workspace.html")).toContainEqual({ path: "/guide/commands", hash: "variant-bootstrap" });
+  });
+
   test("the CLI page ends with the command lists, CLI-only commands and Global flags, and has no Slug section", () => {
     const h2 = headingsOf(page("guide/cli.html"))
       .filter((heading) => heading.level === 2)
@@ -1197,7 +1214,7 @@ describe("follow-up edits of the pages", () => {
 
   test("no tracked doc or README links a bare command anchor", () => {
     const bare =
-      /\bcommands#(init|config|create|list|status|provision|up|down|deprovision|watch|implode|ui|mcp|completions)\b|\bcli#(mcp-server|completions)\b/;
+      /\bcommands#(bootstrap|init|config|create|list|status|provision|up|down|deprovision|watch|implode|ui|mcp|completions)\b|\bcli#(mcp-server|completions)\b/;
     const hits = [...trackedDocs(), "README.md"].filter((file) => file.endsWith(".md") && bare.test(readFileSync(join(root, file), "utf8")));
     expect(hits).toEqual([]);
   });

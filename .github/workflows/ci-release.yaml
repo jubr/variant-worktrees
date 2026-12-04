@@ -170,6 +170,35 @@ jobs:
       id-token: write
       attestations: write
 
+  # Specification: openspec/specs/meta/release-artifacts/spec.md (Docs deploy on release)
+  # AIDEV-NOTE: docs.yml starts only by dispatch (a release made with GITHUB_TOKEN starts no `release` event). A failed
+  # dispatch must not fail this run, since publish-extensions.yaml runs only after a successful one.
+  docs:
+    name: Deploy docs
+    needs: [version, release]
+    if: >-
+      needs.release.result == 'success'
+      && github.ref == 'refs/heads/main'
+      && needs.version.outputs.exists == 'false'
+      && !(github.event_name == 'workflow_dispatch' && inputs.dry-run)
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - name: Dispatch the docs workflow for the new tag
+        continue-on-error: true
+        run: |
+          if gh workflow run docs.yml --ref "$GITHUB_REF_NAME" -f ref="v${VERSION}"; then
+            echo "Dispatched Deploy Docs for v${VERSION}." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::Dispatching Deploy Docs for v${VERSION} failed; dispatch it by hand with ref v${VERSION}."
+            exit 1
+          fi
+
   # AIDEV-NOTE: registry publication is not a job here. publish-extensions.yaml is a separate
   # workflow triggered by workflow_run after this "Release" workflow completes, so the Open VSX
   # trusted publisher (OIDC) sees publish-extensions.yaml, not a workflow called from this one.

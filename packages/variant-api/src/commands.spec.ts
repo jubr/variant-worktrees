@@ -46,10 +46,10 @@ describe("command sections", () => {
     expect([...COMMAND_SECTIONS]).toEqual(["basic", "lifecycle", "cli"]);
   });
 
-  it("puts init, config, list and status in basic and the flow of steps in lifecycle", () => {
+  it("puts bootstrap, init, config, list and status in basic and the flow of steps in lifecycle", () => {
     const names = (section: string) => commands.filter((command) => command.section === section).map((c) => c.name);
 
-    expect(names("basic")).toEqual(["init", "config", "list", "status"]);
+    expect(names("basic")).toEqual(["bootstrap", "init", "config", "list", "status"]);
     expect(names("lifecycle")).toEqual(["create", "provision", "up", "down", "deprovision", "watch", "implode"]);
     expect(commands.every((command) => command.section === "basic" || command.section === "lifecycle")).toBe(true);
   });
@@ -58,6 +58,7 @@ describe("command sections", () => {
 describe("command registry", () => {
   it("contains the lifecycle, runtime and config commands and no destroy or switch", () => {
     expect(commands.map((command) => command.name)).toEqual([
+      "bootstrap",
       "init",
       "config",
       "create",
@@ -76,7 +77,8 @@ describe("command registry", () => {
 
   it("declares an optional short slug flag for slug commands", () => {
     for (const command of commands.filter(
-      (entry) => entry.name !== "init" && entry.name !== "config" && entry.name !== "list",
+      (entry) =>
+        entry.name !== "bootstrap" && entry.name !== "init" && entry.name !== "config" && entry.name !== "list",
     )) {
       expect(command.args[0]).toMatchObject({
         name: "slug",
@@ -86,8 +88,8 @@ describe("command registry", () => {
     }
   });
 
-  it("gives every command but init an optional boolean verbose argument", () => {
-    for (const command of commands.filter((entry) => entry.name !== "init")) {
+  it("gives every command but bootstrap and init an optional boolean verbose argument", () => {
+    for (const command of commands.filter((entry) => entry.name !== "bootstrap" && entry.name !== "init")) {
       expect(command.args).toContainEqual(
         expect.objectContaining({ name: "verbose", type: "boolean", required: false }),
       );
@@ -99,6 +101,80 @@ describe("command registry", () => {
     expect(definition("watch").args).toContainEqual(expect.objectContaining({ name: "reprovision", type: "boolean" }));
     expect(definition("deprovision").args[0]).toMatchObject({ name: "slug", required: false });
     expect(definition("implode").args).toContainEqual(expect.objectContaining({ name: "force", type: "boolean" }));
+  });
+
+  it("declares bootstrap with a required url, the layout options, the trust choice and the options of init", () => {
+    const args = definition("bootstrap").args;
+
+    expect(args.map((arg) => arg.name)).toEqual([
+      "url",
+      "branch",
+      "root",
+      "mainDir",
+      "abbr",
+      "symlinks",
+      "miseTrust",
+      "prefix",
+      "file",
+      "gitignore",
+      "mise",
+      "force",
+    ]);
+    expect(args[0]).toMatchObject({ name: "url", type: "string", required: true });
+    expect(args.slice(1).every((arg) => !arg.required)).toBe(true);
+    expect(args.find((arg) => arg.name === "miseTrust")).toMatchObject({ type: "choice", values: ["yes", "no"] });
+    expect(args.some((arg) => arg.short !== undefined)).toBe(false);
+    expect(args.map((arg) => arg.name)).not.toContain("slug");
+  });
+
+  it("hands the given arguments of bootstrap to the client and leaves out the rest", async () => {
+    const { client, calls } = recordingClient();
+
+    await definition("bootstrap").execute(client, { url: "https://example.test/a.git" });
+    await definition("bootstrap").execute(client, {
+      url: "https://example.test/a.git",
+      branch: "dev",
+      root: "r",
+      mainDir: "m",
+      abbr: "ab",
+      symlinks: "AGENTS.md",
+      miseTrust: "yes",
+      prefix: "wt-",
+      file: false,
+      gitignore: true,
+      mise: false,
+      force: true,
+    });
+
+    expect(calls).toEqual([
+      ["bootstrap", { url: "https://example.test/a.git" }],
+      [
+        "bootstrap",
+        {
+          url: "https://example.test/a.git",
+          branch: "dev",
+          root: "r",
+          mainDir: "m",
+          abbr: "ab",
+          symlinks: "AGENTS.md",
+          miseTrust: "yes",
+          prefix: "wt-",
+          file: false,
+          gitignore: true,
+          mise: false,
+          force: true,
+        },
+      ],
+    ]);
+  });
+
+  it("hands the progress callback of bootstrap to the client", async () => {
+    const { client, calls } = recordingClient();
+    const onProgress = () => {};
+
+    await definition("bootstrap").execute(client, { url: "https://example.test/a.git", onProgress });
+
+    expect(calls).toEqual([["bootstrap", { url: "https://example.test/a.git", onProgress }]]);
   });
 
   it("routes list through the client with the verbose option", async () => {

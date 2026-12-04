@@ -298,6 +298,8 @@ export interface InitOptions {
   mise?: boolean;
   /** Replace the `variants.yaml` of the directory when one exists. */
   force?: boolean;
+  /** The `variant.abbr` to write; derived from the directory name by default. `bootstrap` sets it, the command `init` does not offer it. */
+  abbr?: string;
 }
 
 /** What `init` did, step by step. */
@@ -336,9 +338,60 @@ export interface InitResult {
   } | null;
 }
 
+/** What `bootstrap` does: the layout options, and the options of `init` for the steps in the clone. */
+export interface BootstrapOptions extends InitOptions {
+  /** The git URL to clone. */
+  url: string;
+  /** The branch or tag to check out; the default branch of the remote when omitted. */
+  branch?: string;
+  /** The root folder, resolved against the working directory; the abbreviation by default. */
+  root?: string;
+  /** The directory name of the checkout in the root; the last segment of the URL by default. */
+  mainDir?: string;
+  /** Comma-separated names linked from the root into the checkout. */
+  symlinks?: string;
+  /** `yes` runs `mise trust --all` in the clone before the init steps; `no` (the default) trusts nothing of it. */
+  miseTrust?: "yes" | "no";
+  /** Called with each step just before it runs. Nothing is reported when `bootstrap` refuses. */
+  onProgress?: (event: BootstrapProgress) => void;
+}
+
+/** One step of `bootstrap`, reported before it runs. */
+export type BootstrapProgress =
+  | { step: "start"; directory: string; root: string; abbr: string; url: string; main: string; branch?: string }
+  | { step: "clone"; url: string; main: string; branch?: string }
+  | { step: "symlink"; name: string; status: "created" | "missing" | "exists"; path: string; target: string }
+  | { step: "mise-local"; status: "created" | "exists"; file: string }
+  | { step: "mise-trust-file"; file: string }
+  | { step: "mise-trust-clone"; status: "trusted" | "skipped"; main: string }
+  | { step: "init"; main: string }
+  | { step: "init-result"; result: InitResult };
+
+/** What `bootstrap` did, step by step. */
+export interface BootstrapResult {
+  /** The directory `bootstrap` acted in. */
+  directory: string;
+  url: string;
+  abbr: string;
+  /** The root folder, absolute. */
+  root: string;
+  /** The clone, absolute: `<root>/<name of the repository>`. */
+  main: string;
+  /** One entry per name of the link list: `created`, `missing` (not in the clone) or `exists` (left as it was). */
+  symlinks: { name: string; status: "created" | "missing" | "exists"; path: string }[];
+  /** `<root>/mise.local.toml` with the database placeholders: `created`, or `exists` and left as it was. */
+  miseLocal: { status: "created" | "exists"; file: string };
+  /** Whether the Mise configuration of the clone was trusted (`trusted`) or left alone (`skipped`). */
+  miseTrust: { status: "trusted" | "skipped"; message: string };
+  /** The init steps in the clone; `file` is null when the step was off or the clone kept its own `variants.yaml`. */
+  init: InitResult;
+}
+
 export interface VariantClient {
   /** Bootstraps the directory: `variants.yaml` from autodetection, the `.gitignore` line and the Mise entry. */
   init(options?: InitOptions): Promise<InitResult>;
+  /** Sets up the workspace layout for a git URL: the root folder, the clone, the links, the Mise file and the init steps. */
+  bootstrap(options: BootstrapOptions): Promise<BootstrapResult>;
   create(
     slug?: string,
     options?: { from?: string; pullFf?: boolean; miseInstall?: "bg" | "sync" | "no" },

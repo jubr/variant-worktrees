@@ -6,6 +6,7 @@ This page holds what belongs to the command line itself: the commands only it of
 
 ## Basic commands
 
+- [`variant bootstrap`](./commands#variant-bootstrap)
 - [`variant init`](./commands#variant-init)
 - [`variant config`](./commands#variant-config)
 - [`variant list`](./commands#variant-list)
