@@ -35,6 +35,7 @@ export const CONTENT_SECURITY_POLICY = [
   "font-src 'self' data:",
   "img-src 'self' data:",
   "connect-src 'self'",
+  "frame-src http: https:",
   "base-uri 'none'",
   "form-action 'none'",
   "frame-ancestors 'none'",
