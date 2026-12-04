@@ -118,7 +118,7 @@ Its options are [`variant.phase.emoji`](#variant-phase-emoji), [`variant.phase.t
 
 ### `variant.phase.emoji`
 
-Replaces the emoji of a spec phase: before the slug of a variant in the Variant Worktrees view and the app, and in front of a chat title.
+Replaces the emoji of a spec phase: the row icon of the Variant Worktrees view, before the slug in the app, and in front of a chat title.
 Name only the phases you change, each with one emoji; the others keep the default table of that command.
 The keys are `start`, `start-done`, `iterate`, `iterate-done`, `pipeline`, `pipeline-done`, `wrapup` and `wrapup-done`.
 A value that is not exactly one emoji fails the load, and an unknown key is reported and ignored.
@@ -153,7 +153,7 @@ variant:
 ### `variant.phase.treeEmoji`
 
 `show` (default) or `hide`.
-`hide` takes the phase emoji out of the Variant Worktrees view and the app; the phase is still recorded and shown as text.
+`hide` takes the phase emoji out of the Variant Worktrees view and the app. The view then uses the monochrome mark `vw-mini-icon.svg`. The phase is still recorded and shown as text.
 
 ```yaml
 variant:
