@@ -177,15 +177,37 @@ describe("client.chatPhase", () => {
         expect(readRuntime(directory, {})?.chats?.cursor).toEqual([{ id: "c1", title: "⏯️ demo", phase: "start-done" }]);
       }));
 
-    it("is not asked when the phase does not raise the state", () =>
+    it("is not asked when the reported phase is below the chat's phase", () =>
       withProject(async ({ client }) => {
         const { calls, answering } = hook();
         await client().chatPhase("demo", { phase: "iterate", chatId: "c1" });
 
-        const result = await client().chatPhase("demo", { phase: "start", chatId: "c2", setEmoji: answering() });
+        const result = await client().chatPhase("demo", { phase: "start", chatId: "c1", setEmoji: answering() });
 
         expect(calls).toEqual([]);
         expect(result.emoji).toEqual({ status: "skipped" });
+      }));
+
+    it("asks for the chat's emoji when the reported phase lands and the variant phase does not rise", () =>
+      withProject(async ({ client, directory }) => {
+        const { calls, answering } = hook();
+        await client().chatPhase("demo", { phase: "pipeline", chatId: "c1" });
+        await client().chatPhase("demo", { phase: "iterate", chatId: "c2", title: "🔨 variant-bootstrap" });
+
+        const result = await client().chatPhase("demo", {
+          phase: "pipeline",
+          chatId: "c2",
+          setEmoji: answering("🚦 variant-bootstrap"),
+        });
+
+        expect(calls).toEqual([{ chatId: "c2", emoji: "🚦" }]);
+        expect(result.changed).toBe(false);
+        expect(result.emoji).toEqual({ status: "set" });
+        expect(readRuntime(directory, {})?.chats?.cursor?.find((chat) => chat.id === "c2")).toEqual({
+          id: "c2",
+          title: "🚦 variant-bootstrap",
+          phase: "pipeline",
+        });
       }));
 
     it("is not asked without a chat", () =>

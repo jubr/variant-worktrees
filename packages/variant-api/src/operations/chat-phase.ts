@@ -49,9 +49,10 @@ const withChat = (
 /**
  * Records a phase of the spec workflow for a variant: `runtime.phase` becomes the highest of its value and `reported`,
  * and the chat that reported it moves to the front of `runtime.chats.cursor`; with `options.backfill` the chat keeps
- * its place or goes last, and the emoji of its own phase is asked for even when `runtime.phase` did not change. When the phase raised `runtime.phase`
- * and a chat is known, `options.setEmoji` is asked once to put the emoji of the new phase on the chat's title; its
- * failure never undoes what was recorded.
+ * its place or goes last, and the emoji of its own phase is asked for even when `runtime.phase` did not change. When the
+ * reported phase is the chat's phase (it landed) and `variant.phase.titleEmoji` is `update`, `options.setEmoji` is
+ * asked once to put that phase's emoji on the chat's title, also when `runtime.phase` did not change. A report below
+ * the chat's phase asks for nothing. A failure of the hook never undoes what was recorded.
  * Specification: openspec/specs/variant-api/chat-phase/spec.md
  */
 export const chatPhaseVariant = async (
@@ -89,16 +90,18 @@ export const chatPhaseVariant = async (
   write(recorded?.cursor);
 
   const emoji = specPhaseEmoji(phase, config.variant.phase.emoji);
-  // AIDEV-NOTE: a backfilled chat gets the emoji of its own phase, which may be lower than `runtime.phase`.
-  const chatEmoji =
-    backfill && recorded !== undefined
-      ? specPhaseEmoji(recorded.entry.phase as SpecPhase, config.variant.phase.emoji)
-      : emoji;
+  // AIDEV-NOTE: the title gets the emoji of the chat's own phase. A backfill may be below `runtime.phase`; a report
+  // that landed is equal to the chat's phase, so the title is updated even when `runtime.phase` did not change.
+  const chatEmoji = specPhaseEmoji(
+    (recorded?.entry.phase as SpecPhase | undefined) ?? phase,
+    config.variant.phase.emoji,
+  );
+  const reportLanded = recorded !== undefined && reported === recorded.entry.phase;
   let outcome: ChatEmojiOutcome = { status: "skipped" };
   let title = recorded?.entry.title;
   if (
     config.variant.phase.titleEmoji === "update" &&
-    (changed || backfill) &&
+    (reportLanded || backfill) &&
     chatId !== undefined &&
     recorded !== undefined &&
     options.setEmoji !== undefined
