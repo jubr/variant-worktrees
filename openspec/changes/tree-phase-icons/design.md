@@ -9,13 +9,13 @@ A file decoration is the workbench's annotation slot. Its badge is a `::after` o
 **Goals:**
 
 - One icon document per row state the tree can hash: the phase emoji at 25% saturation, or the packaged monochrome mark when there is no emoji, drawn a little smaller and shifted left inside a half-transparent hairline box. The outline is the text color when down and green while the variant is running.
-- The dot's green is the workbench default of `charts.green` for the active theme kind.
+- The running outline is the workbench default of `charts.green` for the active theme kind. The down outline and the fallback mark are the workbench default of `foreground`.
 - Tests can read the icon document. They do not need a workbench.
 
 **Non-Goals:**
 
 - A second icon, a decoration badge, or a character in the description. The description stays the uptime.
-- Following a theme's customized `charts.green`. The extension host cannot resolve a `ThemeColor` to a fill inside an image.
+- Following a theme's customized `charts.green` or `foreground`. The extension host cannot resolve a `ThemeColor` to a fill inside an image.
 - Changing the app, chat titles, or the activity-bar container icon.
 
 ## Decisions
@@ -30,17 +30,28 @@ Alternative: keep `circle-filled` as `iconPath` and leave the emoji in the label
 
 ### 2. The emoji icon is an SVG with the filter on the glyph only
 
-A pure function builds the SVG. The emoji is the text of a `<text>` node, a size smaller than the slot and shifted left. A filter `feColorMatrix` with `type="saturate"` and `values="0.25"` applies to that node and not to the box. The document uses a 16×16 view box. A hairline rectangle, width half a unit and `stroke-opacity` `0.5`, frames every row icon. Down uses `currentColor`, so the outline follows the text foreground. Running uses the theme's `charts.green`. The packaged mark is nested in that frame at 14 of the 16 units, flush to the left edge. No new dependency.
+A pure function builds the SVG. The emoji is the text of a `<text>` node, a size smaller than the slot and shifted left. A filter `feColorMatrix` with `type="saturate"` and `values="0.25"` applies to that node and not to the box. The document uses a 16×16 view box. A hairline rectangle, width half a unit and `stroke-opacity` `0.5`, frames every row icon. Down uses the workbench default of `foreground` for the theme kind. Running uses the theme's `charts.green`. The packaged mark is nested in that frame at 14 of the 16 units, flush to the left edge. No new dependency.
 
-A down row with no `phaseEmoji` uses this same document: the packaged mark, scaled a little smaller and shifted left, inside the half-transparent text-color box. `currentColor` in that document still follows the theme foreground.
+A file icon is painted as an image, so `currentColor` stays black. The down outline and the nested mark therefore use the hex, not `currentColor`. The activity-bar file keeps `currentColor`, because the workbench masks that icon.
+
+| Theme kind | Foreground |
+| --- | --- |
+| Dark | `#CCCCCC` |
+| Light | `#616161` |
+| High contrast | `#FFFFFF` |
+| High contrast light | `#292929` |
+
+These are the workbench defaults of `foreground`. A customized foreground stays the default hex.
+
+A down row with no `phaseEmoji` uses this same document: the packaged mark, scaled a little smaller and shifted left, inside the half-transparent text-color box. The mark's `currentColor` is rewritten to that foreground when the document is built.
 
 A running row with no `phaseEmoji` is that framed mark with the green outline. The artwork is not copied into a second static file.
 
-The tree writes each distinct document once under the extension global storage and sets `iconPath` to that file. The file name is a hash of the document, so a new drawing does not reuse an older file. A theme change refreshes the tree so a running dot is rewritten. `loading~spin` does not write a file.
+The tree writes each distinct document once under the extension global storage and sets `iconPath` to that file. The file name is a hash of the document, so a new drawing does not reuse an older file. A theme change refreshes the tree so a running outline and a down foreground are rewritten. `loading~spin` does not write a file.
 
 Alternative: a `ThemeIcon` for the dot on top of a custom icon. `iconPath` holds one value. Rejected.
 
-### 3. The dot uses the default `charts.green` for the theme kind
+### 3. The running outline uses the default `charts.green` for the theme kind
 
 | Theme kind | Fill |
 | --- | --- |
@@ -51,13 +62,13 @@ Alternative: a `ThemeIcon` for the dot on top of a custom icon. `iconPath` holds
 
 These are the workbench defaults of `charts.green`. The tree reads `ColorThemeKind` and picks the row. A customized `charts.green` stays the default hex.
 
-Alternative: `currentColor` for the dot. It would match the slug and not read as running. Rejected.
+Alternative: `currentColor` for the outline. It would match the slug and not read as running, and a file icon paints it black. Rejected.
 
 ## Risks / Trade-offs
 
 - [A color-emoji glyph ignores `feColorMatrix` when the workbench paints the SVG as an image, so the emoji stays fully saturated] → The filter is on the glyph in the document the tests lock. If a host shows full saturation, rasterize that same document to PNG in this module and point `iconPath` at the PNG. No native dependency until that shows up.
 - [The generated files accumulate in global storage] → They are a cache keyed by content. Deleting the directory just rebuilds it. They are not variant state.
-- [The monochrome mark plus a circle no longer matches a future edit of `vw-mini-icon.svg` until the next run] → The running fallback reads the packaged file when it builds the document, so a rebuilt extension picks up the new mark.
+- [A cached framed mark lags a future edit of `vw-mini-icon.svg`] → The tree reads the packaged file when it builds the document, so the next refresh after an extension rebuild picks up the new mark.
 
 ## Migration Plan
 
