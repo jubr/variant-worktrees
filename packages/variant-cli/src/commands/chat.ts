@@ -73,6 +73,7 @@ export const chatCommand = (format: OutputFormat, slug?: string) =>
       if (result.emoji.status === "failed") {
         logI(`chat emoji not set: ${result.emoji.reason}`, { step: "chat", slug: result.slug });
       }
+      printWarnings(client.config().warnings);
       console.log(
         renderOutput("chat", result, {
           format,

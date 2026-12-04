@@ -39,7 +39,7 @@ The system SHALL let environment variables override the runtime state of the var
 - **THEN** the discovered port is 62060
 
 ### Requirement: Runtime state discovery
-The system SHALL offer a function that finds the local runtime states of all variants of a workspace. It SHALL read exactly `<root>/<prefix>*/.cache/variant/state.yaml`, where `<root>` is the resolved variant root and `<prefix>` the resolved `variant.prefix`, and `<main>/.cache/variant/state.yaml`, where `<main>` is the directory of the primary git worktree (a sibling of the prefixed directories, or the root itself when the root holds the main checkout). It SHALL search no other directories. It SHALL return the directory and the operational state of each file that has one. A file that cannot be read or is invalid SHALL be skipped and reported by directory, without failing the search. Environment overrides SHALL NOT apply to the returned states. When `state.yaml` is absent in a directory that would otherwise be searched, the function SHALL use the legacy read of `variants.local.yaml` in that same directory, and SHALL NOT search `.cache/variants/` as a directory of its own.
+The system SHALL offer a function that finds the local runtime states of all variants of a workspace. It SHALL read exactly `<root>/<prefix>*/.cache/variant/state.yaml`, where `<root>` is the resolved variant root and `<prefix>` the resolved `variant.prefix`, and `<main>/.cache/variant/state.yaml`, where `<main>` is the directory of the primary git worktree (a sibling of the prefixed directories, or the root itself when the root holds the main checkout). It SHALL search no other directories. It SHALL return the directory and the operational state of each file that has one. A recoverable problem in a searched file (an unknown key, a value that fails validation, or a file that cannot be read or is not YAML) SHALL follow [variant-config/core | Local runtime state](../../../../../specs/variant-config/core/spec.md#requirement-local-runtime-state): the valid remainder is returned, a file that cannot be used is not returned, and the problem is a warning rather than a skipped variant or a failed search. Environment overrides SHALL NOT apply to the returned states. When `state.yaml` is absent in a directory that would otherwise be searched, the function SHALL use the legacy read of `variants.local.yaml` in that same directory, and SHALL NOT search `.cache/variants/` as a directory of its own. A `state.yaml` that exists but cannot be used SHALL NOT fall through to that legacy read.
 
 #### Scenario: Prefixed worktrees
 
@@ -68,8 +68,13 @@ The system SHALL offer a function that finds the local runtime states of all var
 
 #### Scenario: Invalid file
 
-- **WHEN** one `state.yaml` holds an unknown key and another is valid
-- **THEN** the valid one is returned and the invalid one is reported with its directory
+- **WHEN** one `state.yaml` holds `slug: demo` and an unknown key, and another file is valid
+- **THEN** both are returned, the first still carries slug `demo` and not the unknown key, and one warning names that file and that key
+
+#### Scenario: Unreadable file
+
+- **WHEN** one `state.yaml` is not YAML and another is valid
+- **THEN** only the valid one is returned, one warning names the unreadable file, and the search does not fail
 
 #### Scenario: Legacy file
 
@@ -78,8 +83,8 @@ The system SHALL offer a function that finds the local runtime states of all var
 
 #### Scenario: File without runtime
 
-- **WHEN** a searched `state.yaml` has no `slug`
-- **THEN** it is not returned
+- **WHEN** a searched `state.yaml` has watches and no `slug`
+- **THEN** it is returned with those watches
 
 ### Requirement: Watch port resolution
 The system SHALL resolve the port of a watch, by its key, from the first of: the environment variable `VARIANT_<K>_PORT`, `watches.<key>.port` in `.cache/variant/state.yaml`, and a free port of `variant.ports.range`. The free port SHALL be found by trying the ports of the range in order, starting at a random offset and wrapping around, and taking the first that the operating system reports as free. When no port of the range is free the system SHALL fail with an error that names the range. A port that is assigned through the environment or the state file SHALL be kept even when it lies outside the range, and no port is otherwise excluded. The system SHALL NOT write the state when resolving.

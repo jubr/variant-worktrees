@@ -661,7 +661,8 @@ A `${` that was already in a value is not touched: write `$${` where a shell mus
 ## Unknown keys and migration
 
 A key `variants.yaml` does not know is a warning, not an error: the command prints `<file>: unknown key <path>` on standard error, one line per key, and runs without it.
-A value of the wrong type or a missing required value is still an error.
+A recoverable problem in `.cache/variant/state.yaml`, `.cache/variant/runtime.yaml`, or a legacy local file is the same kind of `warning:`: the bad key or value is dropped, the rest is kept, and the command runs.
+A value of the wrong type or a missing required value in `variants.yaml` is still an error.
 
 When the working directory is inside a variant worktree that contains `variants.yaml` or `variants.yml`, that file is the configuration.
 An ancestor file and an `AGENTS.md` symlink do not replace it.

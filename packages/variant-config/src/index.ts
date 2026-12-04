@@ -472,7 +472,7 @@ export const loadConfig = (options: LoadConfigOptions = {}): ResolvedConfig => {
   });
   const env = options.env ?? process.env;
   const variant = resolveVariant(config, configDir, env, environment);
-  const { runtime, migrations } = readRuntimeState(configDir, env, Object.keys(variant.watches));
+  const { runtime, migrations, warnings: operational } = readRuntimeState(configDir, env, Object.keys(variant.watches));
 
   const resolved = {
     ...config,
@@ -480,7 +480,7 @@ export const loadConfig = (options: LoadConfigOptions = {}): ResolvedConfig => {
     ...(runtime ? { runtime } : {}),
     configPath,
     configDir,
-    warnings: [...discovered.warnings, ...read.warnings],
+    warnings: [...discovered.warnings, ...read.warnings, ...operational],
   };
   // The database and its source are read lazily: detecting them is what asks the environment provider.
   // `environment` is a function and stays out of enumeration so a resolved configuration still prints and clones.

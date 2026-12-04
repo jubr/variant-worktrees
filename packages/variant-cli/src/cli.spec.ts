@@ -312,6 +312,33 @@ describe("variant CLI", () => {
         expect(JSON.parse(result.stdout)).toBeArray();
       }));
 
+    it("warns about an unknown key in state.yaml and still lists the worktree", () =>
+      withVariants(
+        async (environment, directory) => {
+          const mainState = join(directory, ".cache/variant/state.yaml");
+          const gammaState = join(directory, "_v-gamma/.cache/variant/state.yaml");
+          const warningLines = (stderr: string): string[] =>
+            stderr.split("\n").filter((line) => line.startsWith("warning:"));
+
+          const config = await runCli(["config", "--json"], environment);
+          const listed = await runCli(["list", "--json"], environment);
+
+          expect(config.exitCode).toBe(0);
+          expect(warningLines(config.stderr)).toEqual([`warning: ${mainState}: unknown key colour`]);
+          expect(config.stdout).not.toContain("warning:");
+          expect(listed.exitCode).toBe(0);
+          expect(listed.stdout).not.toContain("warning:");
+          expect(JSON.parse(listed.stdout).map((record: { slug: string }) => record.slug)).toContain("gamma");
+          expect(warningLines(listed.stderr).sort()).toEqual(
+            [`warning: ${mainState}: unknown key colour`, `warning: ${gammaState}: unknown key tint`].sort(),
+          );
+        },
+        {
+          ".cache/variant/state.yaml": "slug: main\ncolour: blue\n",
+          "_v-gamma/.cache/variant/state.yaml": "slug: gamma\ntint: red\n",
+        },
+      ));
+
     it("prints nothing for a configuration without extra keys", async () => {
       const directory = mkdtempSync(join("/tmp", "variant-cli-warn-"));
       const configPath = join(directory, "variants.yaml");

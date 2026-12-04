@@ -4,6 +4,7 @@ import * as vscode from "vscode";
 import { registerCursorMcp, unregisterCursorMcp } from "./cursor/cursor-mcp-server.ts";
 
 const SERVER_NAME = "variant";
+const CURSOR_SERVER_NAME = "mcp";
 
 const launch = (
   extensionPath: string,
@@ -23,7 +24,7 @@ const extensionVersion = (extensionPath: string): string => {
  * Specification: openspec/specs/variant-vscode/mcp-registration/spec.md
  */
 export const registerExtensionMcp = (context: vscode.ExtensionContext, folder: string): void => {
-  if (registerCursorMcp(SERVER_NAME, () => launch(context.extensionPath, folder))) {
+  if (registerCursorMcp(CURSOR_SERVER_NAME, () => launch(context.extensionPath, folder))) {
     return;
   }
   const registerProvider = vscode.lm?.registerMcpServerDefinitionProvider;

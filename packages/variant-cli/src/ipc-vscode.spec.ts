@@ -47,8 +47,8 @@ describe("vscode log stream", () => {
     try {
       attachLogLevel(LogLevel.warn, { directory });
       log(LogLevel.info, "+ mise install", { step: "create", slug: "add-auth" });
-      await finishCliLog();
       await waitFor(() => seen.length > 0);
+      await finishCliLog();
     } finally {
       process.stdout.write = write;
       setLogSink(undefined);
@@ -85,8 +85,8 @@ describe("vscode log stream", () => {
       attachLogLevel(LogLevel.debug, { directory });
       log(LogLevel.info, "listed variants");
       log(LogLevel.info, "+ mise install", { step: "create", slug: "add-auth" });
-      await finishCliLog();
       await waitFor(() => seen.some((request) => request.args.message === "listed variants"));
+      await finishCliLog();
     } finally {
       process.stderr.write = write;
       setLogSink(undefined);
@@ -98,7 +98,7 @@ describe("vscode log stream", () => {
       args: { level: "info", message: "listed variants", origin: "cli", slug: "main" },
     });
     expect(seen.some((request) => request.args.step === "cli" || request.args.step === "ipc")).toBe(false);
-    expect(stderr.join("")).toContain("[debug] cli end");
+    expect(stderr.join("")).not.toContain("[debug] cli end");
     expect(seen).toContainEqual({
       name: "log",
       args: { level: "info", message: "+ mise install", step: "create", slug: "add-auth", origin: "cli" },
@@ -119,8 +119,8 @@ describe("vscode log stream", () => {
     try {
       attachLogLevel(LogLevel.debug, { directory, slug: "release-smoke" });
       log(LogLevel.debug, "ready");
-      await finishCliLog();
       await waitFor(() => seen.some((request) => request.args.message === "ready"));
+      await finishCliLog();
       expect(seen).toContainEqual({
         name: "log",
         args: { level: "debug", message: "ready", origin: "cli", slug: "release-smoke" },
@@ -133,7 +133,7 @@ describe("vscode log stream", () => {
     }
   });
 
-  it("logs connect failure once at debug and does not create the socket", async () => {
+  it("hides connect failure at debug and does not create the socket", async () => {
     const directory = realpathSync(mkdtempSync(join("/tmp", "variant-vscode-log-")));
     roots.push(directory);
     const lines: string[] = [];
@@ -152,8 +152,32 @@ describe("vscode log stream", () => {
       setLogSink(undefined);
     }
 
+    expect(lines.join("")).not.toContain("connect failed");
+    expect(lines.join("")).not.toContain("[debug] cli end");
+    expect(existsSync(socketPath(directory))).toBe(false);
+  });
+
+  it("logs connect failure once at trace and does not send that line", async () => {
+    const directory = realpathSync(mkdtempSync(join("/tmp", "variant-vscode-log-")));
+    roots.push(directory);
+    const lines: string[] = [];
+    const write = process.stderr.write.bind(process.stderr);
+    process.stderr.write = ((chunk: string | Uint8Array) => {
+      lines.push(typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8"));
+      return true;
+    }) as typeof process.stderr.write;
+    try {
+      attachLogLevel(LogLevel.trace, { directory });
+      log(LogLevel.info, "listed variants");
+      await Bun.sleep(50);
+      await finishCliLog();
+    } finally {
+      process.stderr.write = write;
+      setLogSink(undefined);
+    }
+
     expect(lines.filter((line) => line.includes("connect failed"))).toEqual([
-      "[debug] ipc connect failed: file not found\n",
+      "[trace] ipc connect failed: file not found\n",
     ]);
     expect(existsSync(socketPath(directory))).toBe(false);
   });
@@ -184,26 +208,40 @@ describe("vscode log stream", () => {
       await listener.stop();
     }
 
-    expect(lines.filter((line) => line.includes("ipc connected"))).toEqual(["[debug] ipc connected\n"]);
+    expect(lines.join("")).not.toContain("[debug] ipc connected");
+    expect(lines.join("")).not.toContain("[debug] cli end");
     expect(lines.join("")).not.toContain("connect failed");
     expect(seen.filter((request) => request.args.step === "ipc" || request.args.step === "cli")).toHaveLength(0);
   });
 
-  it("prints one connect-failure debug and one cli-end debug when list finds no vscode", () =>
+  it("prints no socket debug when list finds no vscode", () =>
     withVariants(async (environment, directory) => {
       const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
+      const started = Date.now();
       const result = await runCommand(["bun", cli], ["list", "--log-level=debug"], environment, directory);
 
       expect(result.exitCode).toBe(0);
+      expect(Date.now() - started).toBeLessThan(1500);
       expect(result.stdout).toContain("alpha");
-      expect(result.stderr.split("\n").filter((line) => line.startsWith("[debug] ipc connect failed"))).toEqual([
-        "[debug] ipc connect failed: file not found",
-      ]);
-      expect(result.stderr.split("\n").filter((line) => line === "[debug] cli end")).toEqual(["[debug] cli end"]);
+      expect(result.stderr).not.toContain("connect failed");
+      expect(result.stderr).not.toContain("[debug] cli end");
+      expect(result.stderr).not.toContain("[debug] ipc connected");
+      expect(result.stderr).not.toContain("[debug] ipc write failed");
       expect(existsSync(socketPath(directory))).toBe(false);
     }));
 
-  it("prints one connect-success debug and one cli-end debug when vscode is listening", () =>
+  it("prints one trace line when list finds no vscode", () =>
+    withVariants(async (environment, directory) => {
+      const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
+      const result = await runCommand(["bun", cli], ["list", "--log-level=trace"], environment, directory);
+
+      expect(result.exitCode).toBe(0);
+      expect(result.stderr.split("\n").filter((line) => line.includes("connect failed"))).toEqual([
+        "[trace] ipc connect failed: file not found",
+      ]);
+    }));
+
+  it("prints no socket debug when vscode is listening", () =>
     withVariants(async (environment, directory) => {
       const seen: IpcRequest[] = [];
       const listener = createListener(socketPath(directory), (request) => {
@@ -216,10 +254,8 @@ describe("vscode log stream", () => {
         const result = await runCommand(["bun", cli], ["list", "--log-level=debug"], environment, directory);
         expect(result.exitCode).toBe(0);
         expect(result.stdout).toContain("alpha");
-        expect(result.stderr.split("\n").filter((line) => line === "[debug] ipc connected")).toEqual([
-          "[debug] ipc connected",
-        ]);
-        expect(result.stderr.split("\n").filter((line) => line === "[debug] cli end")).toEqual(["[debug] cli end"]);
+        expect(result.stderr).not.toContain("[debug] ipc connected");
+        expect(result.stderr).not.toContain("[debug] cli end");
         expect(result.stderr).not.toContain("connect failed");
         expect(seen.some((request) => request.args.step === "cli" || request.args.step === "ipc")).toBe(false);
       } finally {
@@ -265,8 +301,9 @@ describe("vscode log stream", () => {
       expect(accepts).toBe(0);
       log(LogLevel.info, "listed variants");
       log(LogLevel.warn, "still going");
-      await finishCliLog();
+      await waitFor(() => accepts === 1);
       expect(accepts).toBe(1);
+      await finishCliLog();
     } finally {
       process.stderr.write = write;
       setLogSink(undefined);
@@ -295,6 +332,7 @@ describe("vscode log stream", () => {
     try {
       attachLogLevel(LogLevel.warn, { directory });
       log(LogLevel.info, "listed variants");
+      await waitFor(() => seen.length > 0);
       await finishCliLog();
     } finally {
       process.stderr.write = write;
@@ -333,6 +371,7 @@ describe("vscode log stream", () => {
       attachLogLevel(LogLevel.debug, { directory });
       log(LogLevel.info, "one");
       log(LogLevel.warn, "two");
+      await waitFor(() => accepts === 1);
       await finishCliLog();
       expect(accepts).toBe(1);
     } finally {
@@ -382,9 +421,10 @@ describe("vscode log stream", () => {
     }
   };
 
-  it("emits one debug line and stops when a write is not answered within one second", async () => {
+  it("stops without a write-failed line when a write is not answered within one second", async () => {
     const lines = await stalledWriteLines(LogLevel.debug);
-    expect(lines.filter((line) => line.includes("write failed"))).toEqual(["[debug] ipc write failed\n"]);
+    expect(lines.join("")).not.toContain("write failed");
+    expect(lines.join("")).not.toContain("[debug] cli end");
   });
 
   it("exits the process when the editor accepts the connection but never answers or closes", async () => {
@@ -411,7 +451,9 @@ describe("vscode log stream", () => {
         proc.kill();
       }
       expect(outcome).toBe("exited");
-      expect(await new Response(proc.stderr).text()).toContain("[debug] ipc write failed");
+      const stderr = await new Response(proc.stderr).text();
+      expect(stderr).not.toContain("write failed");
+      expect(stderr).not.toContain("[debug] cli end");
     } finally {
       for (const socket of sockets) {
         socket.destroy();
@@ -419,6 +461,38 @@ describe("vscode log stream", () => {
       await closeServer(server);
     }
   }, 15000);
+
+  it("delivers queued logs when a later connect succeeds while the process is alive", async () => {
+    const directory = realpathSync(mkdtempSync(join("/tmp", "variant-vscode-log-")));
+    roots.push(directory);
+    const seen: IpcRequest[] = [];
+    const lines: string[] = [];
+    const write = process.stderr.write.bind(process.stderr);
+    process.stderr.write = ((chunk: string | Uint8Array) => {
+      lines.push(typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8"));
+      return true;
+    }) as typeof process.stderr.write;
+    attachLogLevel(LogLevel.trace, { directory, slug: "demo" });
+    log(LogLevel.info, "one", { step: "create" });
+    log(LogLevel.info, "two", { step: "create" });
+    await Bun.sleep(40);
+    const listener = createListener(socketPath(directory), (request) => {
+      seen.push(request);
+      return {};
+    });
+    await listener.start();
+    try {
+      await waitFor(() => seen.length >= 2);
+      expect(seen.map((request) => request.args.message)).toEqual(["one", "two"]);
+      expect(lines.filter((line) => line.includes("connect failed"))).toHaveLength(1);
+      expect(seen.some((request) => String(request.args.message).includes("connect failed"))).toBe(false);
+    } finally {
+      await finishCliLog();
+      process.stderr.write = write;
+      setLogSink(undefined);
+      await listener.stop();
+    }
+  });
 
   it("hides the stalled write at the default threshold", async () => {
     const lines = await stalledWriteLines(LogLevel.warn);

@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
-import { clearRuntime, loadConfig, readRuntime, writeRuntime } from "./index.js";
+import { clearRuntime, loadConfig, readRuntime, readRuntimeState, writeRuntime } from "./index.js";
 import { VariantsLocalSchema } from "./schema.js";
 
 const withProject = (local: string | undefined, run: (directory: string) => void): void => {
@@ -97,6 +97,9 @@ describe("readRuntime and loadConfig", () => {
   it("leaves db.port out when the variable is unset", () =>
     withProject("runtime:\n  db:\n    port: '${POSTGRES_PORT}'\n    schema: v_demo\n", (directory) => {
       expect(readRuntime(directory, {})).toEqual({ db: { schema: "v_demo" } });
+      expect(readRuntimeState(directory, {}).warnings).toEqual([
+        `${join(directory, "variants.local.yaml")}: invalid runtime.db.port`,
+      ]);
     }));
 
   it("carries createdAt and a watch startedAt", () =>
@@ -110,14 +113,28 @@ describe("readRuntime and loadConfig", () => {
       },
     ));
 
-  it("fails validation on an invalid local file", () =>
-    withProject("runtime:\n  watches:\n    fe:\n      pid: 0\n", (directory) => {
-      expect(() => loadConfig({ cwd: directory })).toThrow();
+  it("drops a pid of 0 in a legacy file and warns", () =>
+    withProject("runtime:\n  slug: demo\n  watches:\n    fe:\n      pid: 0\n", (directory) => {
+      const state = readRuntimeState(directory);
+
+      expect(state.runtime).toEqual({ slug: "demo", watches: { fe: {} } });
+      expect(state.warnings).toEqual([`${join(directory, "variants.local.yaml")}: invalid runtime.watches.fe.pid`]);
     }));
 
-  it("fails validation when createdAt is not a local stamp", () =>
+  it("drops a legacy createdAt that is not a local stamp and warns", () =>
     withProject("runtime:\n  createdAt: yesterday\n", (directory) => {
-      expect(() => loadConfig({ cwd: directory })).toThrow();
+      const state = readRuntimeState(directory);
+
+      expect(state.runtime).toEqual({});
+      expect(state.warnings).toEqual([`${join(directory, "variants.local.yaml")}: invalid runtime.createdAt`]);
+    }));
+
+  it("drops a legacy database port of -1, keeps the rest, and warns", () =>
+    withProject("runtime:\n  db:\n    type: postgres\n    schema: v_demo\n    port: -1\n", (directory) => {
+      const state = readRuntimeState(directory);
+
+      expect(state.runtime).toEqual({ db: { type: "postgres", schema: "v_demo" } });
+      expect(state.warnings).toEqual([`${join(directory, "variants.local.yaml")}: invalid runtime.db.port`]);
     }));
 });
 
@@ -198,12 +215,15 @@ describe("writeRuntime", () => {
       expect(() => writeRuntime(directory, { chats: { cursor: [{ id: "c1", phase: "nope" as never }] } })).toThrow();
     }));
 
-  it("refuses a state.yaml that holds an unknown phase", () =>
+  it("drops phase: finished, keeps the slug, and warns", () =>
     withProject(undefined, (directory) => {
       mkdirSync(join(directory, ".cache", "variant"), { recursive: true });
-      writeFileSync(statePath(directory), "phase: finished\n");
+      writeFileSync(statePath(directory), "slug: demo\nphase: finished\n");
 
-      expect(() => readRuntime(directory)).toThrow();
+      const state = readRuntimeState(directory);
+
+      expect(state.runtime).toEqual({ slug: "demo" });
+      expect(state.warnings).toEqual([`${statePath(directory)}: invalid phase`]);
     }));
 });
 
@@ -251,5 +271,73 @@ describe("clearRuntime", () => {
 
       expect(existsSync(join(directory, "variants.local.yaml"))).toBe(false);
       expect(existsSync(statePath(directory))).toBe(false);
+    }));
+});
+
+describe("recoverable operational reads", () => {
+  const writeState = (directory: string, text: string): void => {
+    mkdirSync(join(directory, ".cache", "variant"), { recursive: true });
+    writeFileSync(statePath(directory), text);
+  };
+
+  it("drops an unknown key in state.yaml, keeps the rest, and warns", () =>
+    withProject(undefined, (directory) => {
+      writeState(directory, "slug: demo\nwatches:\n  fe:\n    port: 62060\ncolour: blue\n");
+
+      const state = readRuntimeState(directory);
+
+      expect(state.runtime).toEqual({ slug: "demo", watches: { fe: { port: 62060 } } });
+      expect(state.warnings).toEqual([`${statePath(directory)}: unknown key colour`]);
+    }));
+
+  it("drops a pid of 0 and keeps the rest of state.yaml", () =>
+    withProject(undefined, (directory) => {
+      writeState(directory, "slug: demo\nwatches:\n  fe:\n    port: 62060\n    pid: 0\n");
+
+      const state = readRuntimeState(directory);
+
+      expect(state.runtime).toEqual({ slug: "demo", watches: { fe: { port: 62060 } } });
+      expect(state.warnings).toEqual([`${statePath(directory)}: invalid watches.fe.pid`]);
+    }));
+
+  it("drops a timestamp that is not YYYY-MM-DD_HH:MM:SS", () =>
+    withProject(undefined, (directory) => {
+      writeState(directory, "slug: demo\nwatches:\n  fe:\n    pid: 123\n    startedAt: noon\n");
+
+      const state = readRuntimeState(directory);
+
+      expect(state.runtime).toEqual({ slug: "demo", watches: { fe: { pid: 123 } } });
+      expect(state.warnings).toEqual([`${statePath(directory)}: invalid watches.fe.startedAt`]);
+    }));
+
+  it("drops an unknown key on a chat and keeps id and phase", () =>
+    withProject(undefined, (directory) => {
+      writeState(directory, "slug: demo\nchats:\n  cursor:\n    - id: c1\n      phase: iterate\n      colour: blue\n");
+
+      const state = readRuntimeState(directory);
+
+      expect(state.runtime).toEqual({ slug: "demo", chats: { cursor: [{ id: "c1", phase: "iterate" }] } });
+      expect(state.warnings).toEqual([`${statePath(directory)}: unknown key chats.cursor.0.colour`]);
+    }));
+
+  it("treats a non-YAML state.yaml as absent and does not read the legacy file", () =>
+    withProject("runtime:\n  slug: legacy\n", (directory) => {
+      writeState(directory, "slug: [broken\n");
+
+      const state = readRuntimeState(directory);
+
+      expect(state.runtime).toBeUndefined();
+      expect(state.warnings).toEqual([`${statePath(directory)}: unreadable`]);
+    }));
+
+  it("warns about an unknown key in runtime.yaml and keeps state.yaml", () =>
+    withProject(undefined, (directory) => {
+      writeState(directory, "slug: demo\nwatches:\n  fe:\n    port: 62060\n");
+      writeFileSync(join(directory, ".cache", "variant", "runtime.yaml"), "db:\n  type: sqlite\ncolour: blue\n");
+
+      const state = readRuntimeState(directory);
+
+      expect(state.runtime).toEqual({ slug: "demo", watches: { fe: { port: 62060 } }, db: { type: "sqlite" } });
+      expect(state.warnings).toEqual([`${join(directory, ".cache", "variant", "runtime.yaml")}: unknown key colour`]);
     }));
 });

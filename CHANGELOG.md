@@ -14,6 +14,7 @@
 
 ### Changed
 
+- A recoverable problem in `.cache/variant/state.yaml`, `.cache/variant/runtime.yaml`, or a legacy local file is a `warning:` and the command still runs: the bad key or value is dropped and the rest is kept. A missing editor is one `[trace] ipc connect failed` line, and a connect that has not succeeded does not delay the command. Standard error no longer prints `[debug] cli end`, `[debug] ipc connected`, or `[debug] ipc write failed`.
 - `variant list` is not logged, on the CLI or on the Variant Worktrees channel, from any origin. `[phase]` lines are at trace, and a title that names no active variant is not logged. `setChatEmoji` is a debug line when the CLI calls it and a trace line otherwise.
 - `variant chat phase` puts the phase emoji on the chat title when the reported phase is that chat's phase, also when the variant's phase did not rise. `variant.phase.titleEmoji: ignore` still leaves the title alone, and a report below the chat's phase does too.
 - The documentation site is deployed when a release is created, not on every push to `main`. The release workflow dispatches `Deploy Docs` for the new tag, which builds that tag; `Deploy Docs` has no `push` trigger and takes an optional `ref` input when dispatched by hand.

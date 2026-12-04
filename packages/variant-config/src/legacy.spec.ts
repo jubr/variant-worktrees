@@ -1,7 +1,14 @@
 import { describe, expect, it } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { findFormerSqliteDatabase, loadConfig, migrateLegacy, migrateText, readRuntime } from "./index.js";
+import {
+  findFormerSqliteDatabase,
+  loadConfig,
+  migrateLegacy,
+  migrateText,
+  readRuntime,
+  readRuntimeState,
+} from "./index.js";
 
 const withProject = (files: Record<string, string>, run: (directory: string) => void): void => {
   const directory = mkdtempSync(join("/tmp", "variant-legacy-"));
@@ -159,9 +166,12 @@ describe("legacy names in variants.local.yaml", () => {
       expect(readRuntime(directory, {})?.db).toEqual({ type: "postgres", schema: "v_demo", host: "h" });
     }));
 
-  it("stays strict about any other unknown key", () =>
+  it("drops any other unknown key and warns", () =>
     withProject({ [LOCAL]: "runtime:\n  slug: demo\n  colour: red\n" }, (directory) => {
-      expect(() => readRuntime(directory, {})).toThrow();
+      const state = readRuntimeState(directory, {});
+
+      expect(state.runtime).toEqual({ slug: "demo" });
+      expect(state.warnings).toEqual([`${join(directory, LOCAL)}: unknown key runtime.colour`]);
     }));
 });
 
