@@ -161,6 +161,41 @@ describe("Variants view registration", () => {
     expect(provider.provideFileDecoration(vscode.Uri.from({ scheme: "variant-row", path: "/idle" }))).toBeUndefined();
   });
 
+  it("repaints the square when the color theme changes", async () => {
+    await open([record("demo")]);
+    const tree = createTreeView.mock.calls[0]?.[1] as {
+      treeDataProvider: {
+        onDidChangeTreeData: (listener: () => void) => void;
+        getChildren: () => VariantNode[];
+        getTreeItem: (node: VariantNode) => vscode.TreeItem;
+      };
+    };
+    let refreshed = 0;
+    tree.treeDataProvider.onDidChangeTreeData(() => {
+      refreshed += 1;
+    });
+    const svg = (): string => {
+      const found = tree.treeDataProvider
+        .getChildren()
+        .find((entry) => entry.kind === "variant" && entry.record.slug === "demo");
+      if (!found) {
+        throw new Error("no demo");
+      }
+      const iconPath = tree.treeDataProvider.getTreeItem(found).iconPath;
+      if (iconPath === undefined || !("fsPath" in iconPath)) {
+        return "";
+      }
+      return readFileSync(iconPath.fsPath, "utf8");
+    };
+
+    expect(svg()).toBe(treeIconSvg({ mark: markSvg, theme: "dark" }));
+    vscode.window.changeActiveColorTheme(vscode.ColorThemeKind.Light);
+
+    expect(refreshed).toBe(1);
+    expect(svg()).toBe(treeIconSvg({ mark: markSvg, theme: "light" }));
+    expect(svg()).toContain('fill="#D4D4D4"');
+  });
+
   it("shows the same tree in the activity-bar view", async () => {
     await open();
 

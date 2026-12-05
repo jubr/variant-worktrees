@@ -7,29 +7,36 @@ const SIZE = 16;
 const INSET = 1;
 const GLYPH = SIZE - INSET * 2;
 
-/** Very light gray. It reads on a dark sidebar. A file icon cannot inherit the theme. */
-const FILL = "#E8E8E8";
+/** Baked fills. A file icon cannot inherit the theme. */
+export type TreeIconTheme = "dark" | "light" | "high-contrast" | "high-contrast-light";
 
-/** Dark enough to read on `FILL`. The packaged mark's `currentColor` would paint light-on-light. */
-const MARK = "#333333";
+const PALETTE: Record<TreeIconTheme, { fill: string; mark: string }> = {
+  /** Dark gray. It reads on a dark sidebar. The mark is light so the wheel stays visible. */
+  dark: { fill: "#3C3C3C", mark: "#E6E6E6" },
+  /** Darker than a light sidebar, still a light gray. */
+  light: { fill: "#D4D4D4", mark: "#333333" },
+  "high-contrast": { fill: "#3C3C3C", mark: "#FFFFFF" },
+  "high-contrast-light": { fill: "#C4C4C4", mark: "#292929" },
+};
 
 const escapeXml = (value: string): string =>
   value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
-const embedMark = (mark: string): string => {
+const embedMark = (mark: string, color: string): string => {
   const inner = mark
     .replace(/^\s*<svg\b[^>]*>/, "")
     .replace(/<\/svg>\s*$/, "")
-    .replaceAll("currentColor", MARK);
+    .replaceAll("currentColor", color);
   return `<svg x="${INSET}" y="${INSET}" width="${GLYPH}" height="${GLYPH}" viewBox="0 0 24 24">${inner}</svg>`;
 };
 
-/** Phase emoji at 25% saturation, or the packaged mark, centered in a light gray square with no outline. */
-export const treeIconSvg = (input: { emoji?: string; mark?: string }): string => {
+/** Phase emoji at 25% saturation, or the packaged mark, centered in a gray square with no outline. */
+export const treeIconSvg = (input: { emoji?: string; mark?: string; theme?: TreeIconTheme }): string => {
+  const { fill, mark: markColor } = PALETTE[input.theme ?? "dark"];
   const open = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SIZE} ${SIZE}" width="${SIZE}" height="${SIZE}">`;
-  const square = `<rect x="0" y="0" width="${SIZE}" height="${SIZE}" fill="${FILL}"/>`;
+  const square = `<rect x="0" y="0" width="${SIZE}" height="${SIZE}" fill="${fill}"/>`;
   if ((input.emoji === undefined || input.emoji === "") && input.mark !== undefined) {
-    return [open, square, embedMark(input.mark), `</svg>`].join("");
+    return [open, square, embedMark(input.mark, markColor), `</svg>`].join("");
   }
   const emoji = input.emoji ?? "";
   return [

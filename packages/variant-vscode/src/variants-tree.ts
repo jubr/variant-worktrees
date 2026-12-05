@@ -4,13 +4,14 @@ import { join } from "node:path";
 import type { VariantRecord } from "variant-api";
 import { formatUptime, sortVariants, stateOf, UI_WATCH_KEY, type VariantSort } from "variant-ui/state";
 import * as vscode from "vscode";
-import { treeIconSvg } from "./tree-icon.ts";
+import { type TreeIconTheme, treeIconSvg } from "./tree-icon.ts";
 import type { VariantsStore } from "./variants-store.ts";
 
-/** Where a row icon is read and written. The view supplies the extension paths. */
+/** Where a row icon is read and written. The view supplies the extension paths and the theme. */
 export type TreeIconSources = {
   storagePath: string;
   markPath: string;
+  theme?: () => TreeIconTheme;
 };
 
 /** Scheme of the URI a running row exposes so the workbench can badge it. */
@@ -89,12 +90,13 @@ const variantItem = (
     item.contextValue = "variant pending";
     return item;
   }
+  const theme = icons?.theme?.() ?? "dark";
   if (confirming) {
     item.iconPath = new vscode.ThemeIcon("loading~spin");
   } else if (icons && !record.phaseEmoji) {
-    item.iconPath = cachedIcon(icons, treeIconSvg({ mark: readFileSync(icons.markPath, "utf8") }));
+    item.iconPath = cachedIcon(icons, treeIconSvg({ mark: readFileSync(icons.markPath, "utf8"), theme }));
   } else if (icons && record.phaseEmoji) {
-    item.iconPath = cachedIcon(icons, treeIconSvg({ emoji: record.phaseEmoji }));
+    item.iconPath = cachedIcon(icons, treeIconSvg({ emoji: record.phaseEmoji, theme }));
   }
   if (!confirming && (state === "watching" || state === "up")) {
     item.resourceUri = variantRowUri(record.slug);

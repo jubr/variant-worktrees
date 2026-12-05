@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as vscode from "vscode";
-import { treeIconSvg } from "./tree-icon.ts";
+import { type TreeIconTheme, treeIconSvg } from "./tree-icon.ts";
 import { createVariantsStore } from "./variants-store.ts";
 import { fakeClient, record } from "./variants-test-support.ts";
 import { dbOnlySuffix, type TreeIconSources, type VariantNode, VariantsTreeProvider } from "./variants-tree.ts";
@@ -134,6 +134,24 @@ describe("variants tree", () => {
       const { provider } = await started([record("demo")]);
 
       expect(labels(provider)).toEqual(["main", "demo"]);
+    });
+
+    it("paints the square for the active theme", async () => {
+      let theme: TreeIconTheme = "dark";
+      const { provider } = await started([record("demo", { phaseEmoji: "🔨" })], true, {
+        ...iconSources,
+        theme: () => theme,
+      });
+      const svg = (): string =>
+        iconSvg(
+          items(provider).find((entry) => entry.node.kind === "variant" && entry.node.record.slug === "demo")?.item
+            .iconPath,
+        );
+
+      expect(svg()).toBe(treeIconSvg({ emoji: "🔨", theme: "dark" }));
+      theme = "light";
+      expect(svg()).toBe(treeIconSvg({ emoji: "🔨", theme: "light" }));
+      expect(svg()).toContain('fill="#D4D4D4"');
     });
 
     it("draws a down row with no emoji as the framed mark", async () => {

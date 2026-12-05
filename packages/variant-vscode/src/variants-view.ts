@@ -6,6 +6,7 @@ import { type VariantSort, variantSort } from "variant-ui/state";
 import * as vscode from "vscode";
 import { activeVariant } from "./active-variant.ts";
 import { createConfigMigration } from "./config-migration.ts";
+import type { TreeIconTheme } from "./tree-icon.ts";
 import { type ActivityLog, createActions, type VariantActions } from "./variants-actions.ts";
 import { openInBrowser, readServerToken } from "./variants-browser.ts";
 import { type LoadClient, loadVariantClient, messageOf } from "./variants-client.ts";
@@ -231,9 +232,22 @@ export const registerVariantsView = (context: vscode.ExtensionContext, deps: Vie
     ...(log ? { log } : {}),
     ...(deps.readIndex ? { readIndex: deps.readIndex } : {}),
   });
+  const themeOf = (kind: vscode.ColorThemeKind): TreeIconTheme => {
+    switch (kind) {
+      case vscode.ColorThemeKind.Light:
+        return "light";
+      case vscode.ColorThemeKind.HighContrast:
+        return "high-contrast";
+      case vscode.ColorThemeKind.HighContrastLight:
+        return "high-contrast-light";
+      default:
+        return "dark";
+    }
+  };
   const provider = new VariantsTreeProvider(store, readSort, {
     storagePath: context.globalStorageUri.fsPath,
     markPath: vscode.Uri.joinPath(context.extensionUri, "media", "vw-mini-icon.svg").fsPath,
+    theme: () => themeOf(vscode.window.activeColorTheme.kind),
   });
   /** Slugs whose URL this view already opened after a start. Cleared when play starts that slug again. */
   const opened = new Set<string>();
@@ -403,6 +417,7 @@ export const registerVariantsView = (context: vscode.ExtensionContext, deps: Vie
     worktrees,
     provider,
     vscode.window.registerFileDecorationProvider(provider),
+    vscode.window.onDidChangeActiveColorTheme(() => provider.refresh()),
     { dispose: () => store.dispose() },
     {
       dispose: () => {
