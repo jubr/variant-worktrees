@@ -22,6 +22,24 @@ const PALETTE: Record<TreeIconTheme, { fill: string; mark: string }> = {
 const escapeXml = (value: string): string =>
   value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
+/**
+ * Where the painted emoji sits. The em square is centered at 8,8, but at 16px on a 2× display
+ * the bitmap is left and high of that square. Keys omit the variation selector.
+ */
+const FITS: Record<string, { x: number; y: number; size: number }> = {
+  "▶": { x: 9.5, y: 8.5, size: GLYPH },
+  "⏯": { x: 9.5, y: 8.5, size: GLYPH },
+  "🔨": { x: 9.75, y: 8.75, size: GLYPH },
+  "🧪": { x: 9.25, y: 8.5, size: GLYPH },
+  "🚦": { x: 9.25, y: 8.5, size: GLYPH },
+  "🟢": { x: 9.5, y: 8.5, size: GLYPH },
+  "📦": { x: 9.5, y: 8.5, size: GLYPH },
+  "🎁": { x: 9.5, y: 8.5, size: GLYPH },
+};
+
+const fitOf = (emoji: string): { x: number; y: number; size: number } =>
+  FITS[emoji.replaceAll("\uFE0F", "")] ?? { x: SIZE / 2, y: SIZE / 2, size: GLYPH };
+
 const embedMark = (mark: string, color: string): string => {
   const inner = mark
     .replace(/^\s*<svg\b[^>]*>/, "")
@@ -39,11 +57,12 @@ export const treeIconSvg = (input: { emoji?: string; mark?: string; theme?: Tree
     return [open, square, embedMark(input.mark, markColor), `</svg>`].join("");
   }
   const emoji = input.emoji ?? "";
+  const fit = fitOf(emoji);
   return [
     open,
     `<defs><filter id="phase"><feColorMatrix type="saturate" values="0.25"/></filter></defs>`,
     square,
-    `<text filter="url(#phase)" x="${SIZE / 2}" y="${SIZE / 2}" text-anchor="middle" dominant-baseline="central" font-size="${GLYPH}">${escapeXml(emoji)}</text>`,
+    `<text filter="url(#phase)" x="${fit.x}" y="${fit.y}" text-anchor="middle" dominant-baseline="central" font-size="${fit.size}">${escapeXml(emoji)}</text>`,
     `</svg>`,
   ].join("");
 };

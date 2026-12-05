@@ -26,8 +26,8 @@ describe("tree icon", () => {
     expect(svgOpen).not.toContain("filter");
     expect(svg).toMatch(/viewBox="0 0 16 16"/);
     expect(text).toContain("🔨");
-    expect(text).toContain('x="8"');
-    expect(text).toContain('y="8"');
+    expect(text).toContain('x="9.75"');
+    expect(text).toContain('y="8.75"');
     expect(text).toContain('text-anchor="middle"');
     expect(text).toContain('dominant-baseline="central"');
     expect(text).toContain('font-size="12"');
@@ -53,6 +53,29 @@ describe("tree icon", () => {
     );
     expect(light).not.toContain("stroke");
     expect(dark).not.toBe(light);
+  });
+
+  it("places each phase emoji on its own ink center", () => {
+    const placed: Record<string, { x: string; y: string }> = {
+      "▶️": { x: "9.5", y: "8.5" },
+      "⏯️": { x: "9.5", y: "8.5" },
+      "🔨": { x: "9.75", y: "8.75" },
+      "🧪": { x: "9.25", y: "8.5" },
+      "🚦": { x: "9.25", y: "8.5" },
+      "🟢": { x: "9.5", y: "8.5" },
+      "📦": { x: "9.5", y: "8.5" },
+      "🎁": { x: "9.5", y: "8.5" },
+    };
+
+    for (const [emoji, fit] of Object.entries(placed)) {
+      const text = textElement(treeIconSvg({ emoji }));
+      expect(text).toContain(`x="${fit.x}"`);
+      expect(text).toContain(`y="${fit.y}"`);
+      expect(text).toContain('font-size="12"');
+    }
+    expect(textElement(treeIconSvg({ emoji: "▶" }))).toContain('x="9.5"');
+    expect(textElement(treeIconSvg({ emoji: "🛠️" }))).toContain('x="8"');
+    expect(textElement(treeIconSvg({ emoji: "🛠️" }))).toContain('y="8"');
   });
 
   it("draws the same square for a watching emoji and an up emoji", () => {
