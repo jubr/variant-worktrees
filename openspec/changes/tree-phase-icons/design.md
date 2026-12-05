@@ -8,7 +8,7 @@ A file decoration is the workbench's annotation slot. Its badge is a `::after` o
 
 **Goals:**
 
-- One icon document per glyph the tree can hash: the phase emoji at 25% saturation, or the packaged monochrome mark when there is no emoji, centered with a 1px inset inside a square filled `#E8E8E8`. The square has no outline. Run state does not change the document.
+- One icon document per glyph and theme the tree can hash: the phase emoji at 25% saturation, or the packaged monochrome mark when there is no emoji, centered with a 1px inset inside a gray square. The fill is `#3C3C3C` in a dark or high-contrast theme, `#D4D4D4` in a light theme, and `#C4C4C4` in a high-contrast light theme. The square has no outline. Run state does not change the document. The theme kind does.
 - A `watching` or `up` row shows the character 🟢 after the slug. A `down` row shows nothing there. The decoration sets no color.
 - Tests can read the icon document and the decoration. They do not need a workbench.
 
@@ -30,7 +30,7 @@ Alternative: draw the circle into the icon. It sits on the glyph, not after the 
 
 ### 2. The emoji icon is an SVG with the filter on the glyph only
 
-A pure function builds the SVG. The emoji is the text of a `<text>` node, `font-size` 14, `text-anchor` `middle`, `dominant-baseline` `central`, at the center of a 16×16 view box, so the em square is the inner 14×14. A filter `feColorMatrix` with `type="saturate"` and `values="0.25"` applies to that node and not to the square. The square is a rectangle `width` 16 `height` 16, `fill` `#E8E8E8`, and no stroke. The packaged mark is nested at `x` 1 `y` 1, 14 of the 16 units, and its `currentColor` is rewritten to `#333333`. No new dependency. `watching`, `up`, and `down` share the document, so the file does not depend on run state or on the theme kind.
+A pure function builds the SVG. The emoji is the text of a `<text>` node, `font-size` 14, `text-anchor` `middle`, `dominant-baseline` `central`, at the center of a 16×16 view box, so the em square is the inner 14×14. A filter `feColorMatrix` with `type="saturate"` and `values="0.25"` applies to that node and not to the square. The square is a rectangle `width` 16 `height` 16 and no stroke. Its fill is `#3C3C3C` for `dark` and `high-contrast`, `#D4D4D4` for `light`, and `#C4C4C4` for `high-contrast-light`. The packaged mark is nested at `x` 1 `y` 1, 14 of the 16 units, and its `currentColor` is rewritten to `#E6E6E6`, `#FFFFFF`, `#333333`, or `#292929` for those four themes. No new dependency. `watching`, `up`, and `down` share the document for one theme. The view reads `ColorThemeKind` and refreshes the tree when it changes, so the hashed file follows the theme.
 
 A file icon is painted as an image, so `currentColor` stays black. The mark therefore uses the hex. The activity-bar file keeps `currentColor`, because the workbench masks that icon.
 
@@ -38,9 +38,9 @@ The tree writes each distinct document once under the extension global storage a
 
 Alternative: a hairline stroke in the text color. The square already reads on a dark sidebar by its fill. Rejected.
 
-### 3. The mark is dark so it reads on the light fill
+### 3. The mark contrasts with the fill
 
-`#333333` on `#E8E8E8` stays visible. The dark-theme foreground `#CCCCCC` would disappear on that fill. A customized theme color stays these hexes.
+`#E6E6E6` on `#3C3C3C` stays visible in a dark sidebar. `#333333` on `#D4D4D4` stays visible in a light sidebar. High contrast uses `#FFFFFF` and `#292929`. A customized theme color stays these hexes.
 
 ## Risks / Trade-offs
 
