@@ -120,7 +120,7 @@ It reads local files only, uses the autodetected settings when there is no `vari
 
 Report the spec phase of the chat you work in: `variant chat phase <phase>`.
 The `vw-spec-*` skills call it when they start and when they finish, so a variant records the highest phase reached and the Cursor chats that reported it.
-The phase is the row icon of the Variant Worktrees view, drawn at 25% saturation inside a hairline box, and an emoji before the slug in the [app](/vscode/extension#variants-view).
+The phase is the row icon of the Variant Worktrees view, drawn at 25% saturation and centered in a very light gray square, and an emoji before the slug in the [app](/vscode/extension#variants-view).
 
 ```bash
 variant chat phase iterate -s demo
