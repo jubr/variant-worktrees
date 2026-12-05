@@ -6,7 +6,6 @@ import { type VariantSort, variantSort } from "variant-ui/state";
 import * as vscode from "vscode";
 import { activeVariant } from "./active-variant.ts";
 import { createConfigMigration } from "./config-migration.ts";
-import type { TreeIconTheme } from "./tree-icon.ts";
 import { type ActivityLog, createActions, type VariantActions } from "./variants-actions.ts";
 import { openInBrowser, readServerToken } from "./variants-browser.ts";
 import { type LoadClient, loadVariantClient, messageOf } from "./variants-client.ts";
@@ -18,19 +17,6 @@ import { extensionStaticDir, extensionUiHost, type UiHost } from "./variants-ui-
 
 export const VIEW_ID = "variant.variants";
 const WORKTREES_VIEW_ID = "variant.worktrees";
-
-const themeOf = (kind: vscode.ColorThemeKind): TreeIconTheme => {
-  switch (kind) {
-    case vscode.ColorThemeKind.Light:
-      return "light";
-    case vscode.ColorThemeKind.HighContrast:
-      return "high-contrast";
-    case vscode.ColorThemeKind.HighContrastLight:
-      return "high-contrast-light";
-    default:
-      return "dark";
-  }
-};
 
 const SORT_VALUES = [
   ["nameAsc", "name-asc"],
@@ -248,8 +234,6 @@ export const registerVariantsView = (context: vscode.ExtensionContext, deps: Vie
   const provider = new VariantsTreeProvider(store, readSort, {
     storagePath: context.globalStorageUri.fsPath,
     markPath: vscode.Uri.joinPath(context.extensionUri, "media", "vw-mini-icon.svg").fsPath,
-    theme: () => themeOf(vscode.window.activeColorTheme.kind),
-    onDidChangeTheme: (listener) => vscode.window.onDidChangeActiveColorTheme(() => listener()),
   });
   /** Slugs whose URL this view already opened after a start. Cleared when play starts that slug again. */
   const opened = new Set<string>();
@@ -418,6 +402,7 @@ export const registerVariantsView = (context: vscode.ExtensionContext, deps: Vie
     explorer,
     worktrees,
     provider,
+    vscode.window.registerFileDecorationProvider(provider),
     { dispose: () => store.dispose() },
     {
       dispose: () => {

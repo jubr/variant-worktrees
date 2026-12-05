@@ -3,8 +3,8 @@ import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type * as vscode from "vscode";
-import { type TreeIconTheme, treeIconSvg } from "./tree-icon.ts";
+import * as vscode from "vscode";
+import { treeIconSvg } from "./tree-icon.ts";
 import { createVariantsStore } from "./variants-store.ts";
 import { fakeClient, record } from "./variants-test-support.ts";
 import { dbOnlySuffix, type TreeIconSources, type VariantNode, VariantsTreeProvider } from "./variants-tree.ts";
@@ -12,7 +12,6 @@ import { dbOnlySuffix, type TreeIconSources, type VariantNode, VariantsTreeProvi
 const iconSources: TreeIconSources = {
   storagePath: mkdtempSync(join(tmpdir(), "vw-tree-icons-")),
   markPath: fileURLToPath(new URL("../media/vw-mini-icon.svg", import.meta.url)),
-  theme: () => "dark",
 };
 
 const started = async (records = [record("demo")], hasConfig = true, icons: TreeIconSources = iconSources) => {
@@ -38,6 +37,12 @@ const items = (provider: VariantsTreeProvider): Array<{ node: VariantNode; item:
 
 const watching = { mode: "watch" as const, watches: { fe: { alive: true } } };
 const up = { mode: "up" as const, watches: { fe: { alive: true } } };
+
+const dot = (provider: VariantsTreeProvider, slug: string): vscode.FileDecoration | undefined => {
+  const uri = items(provider).find((entry) => entry.node.kind === "variant" && entry.node.record.slug === slug)?.item
+    .resourceUri;
+  return uri === undefined ? undefined : provider.provideFileDecoration(uri);
+};
 
 describe("variants tree", () => {
   it("returns the same variant node while the record is unchanged", async () => {
@@ -89,7 +94,8 @@ describe("variants tree", () => {
         (entry) => entry.node.kind === "variant" && entry.node.record.slug === "demo",
       )?.item;
 
-      expect(iconSvg(item?.iconPath)).toBe(treeIconSvg({ emoji: "🔨", state: "down", theme: "dark" }));
+      expect(iconSvg(item?.iconPath)).toBe(treeIconSvg({ emoji: "🔨" }));
+      expect(item?.resourceUri).toBeUndefined();
     });
 
     it("adds the running dot to a watching or up phase icon", async () => {
@@ -103,8 +109,12 @@ describe("variants tree", () => {
             .iconPath,
         );
 
-      expect(svg("demo")).toBe(treeIconSvg({ emoji: "🔨", state: "watching", theme: "dark" }));
-      expect(svg("other")).toBe(treeIconSvg({ emoji: "🔨", state: "up", theme: "dark" }));
+      expect(svg("demo")).toBe(treeIconSvg({ emoji: "🔨" }));
+      expect(svg("other")).toBe(treeIconSvg({ emoji: "🔨" }));
+      expect(dot(provider, "demo")?.badge).toBe("🟢");
+      expect(dot(provider, "demo")?.color).toBeUndefined();
+      expect(dot(provider, "other")?.badge).toBe("🟢");
+      expect(dot(provider, "other")?.color).toBeUndefined();
       expect(labels(provider)).toEqual(["main", "demo", "other"]);
     });
 
@@ -131,7 +141,7 @@ describe("variants tree", () => {
       const { provider } = await started([record("demo")]);
 
       expect(iconSvg(items(provider).find((entry) => entry.item.label === "demo")?.item.iconPath)).toBe(
-        treeIconSvg({ state: "down", theme: "dark", mark }),
+        treeIconSvg({ mark }),
       );
     });
 
@@ -144,8 +154,10 @@ describe("variants tree", () => {
             .iconPath,
         );
 
-      expect(svg("demo")).toBe(treeIconSvg({ state: "watching", theme: "dark", mark }));
-      expect(svg("other")).toBe(treeIconSvg({ state: "up", theme: "dark", mark }));
+      expect(svg("demo")).toBe(treeIconSvg({ mark }));
+      expect(svg("other")).toBe(treeIconSvg({ mark }));
+      expect(dot(provider, "demo")?.badge).toBe("🟢");
+      expect(dot(provider, "other")?.color).toBeUndefined();
     });
 
     it("keeps the database-only suffix after the slug", async () => {
@@ -196,7 +208,7 @@ describe("variants tree", () => {
 
       expect(labels(provider)).toContain("demo");
       expect(labels(provider).some((label) => String(label).includes("🔨") || String(label).includes("▶️"))).toBe(false);
-      expect(iconSvg(item?.iconPath)).toBe(treeIconSvg({ emoji: "🔨", state: "down", theme: "dark" }));
+      expect(iconSvg(item?.iconPath)).toBe(treeIconSvg({ emoji: "🔨" }));
     });
   });
 
@@ -237,9 +249,16 @@ describe("variants tree", () => {
     const row = (label: string): vscode.TreeItem | undefined =>
       items(provider).find((entry) => entry.item.label === label)?.item;
 
-    expect(iconSvg(row("a-watching")?.iconPath)).toBe(treeIconSvg({ state: "watching", theme: "dark", mark }));
-    expect(iconSvg(row("b-up")?.iconPath)).toBe(treeIconSvg({ state: "up", theme: "dark", mark }));
-    expect(iconSvg(row("c-down")?.iconPath)).toBe(treeIconSvg({ state: "down", theme: "dark", mark }));
+    expect(iconSvg(row("a-watching")?.iconPath)).toBe(treeIconSvg({ mark }));
+    expect(iconSvg(row("b-up")?.iconPath)).toBe(treeIconSvg({ mark }));
+    expect(iconSvg(row("c-down")?.iconPath)).toBe(treeIconSvg({ mark }));
+    expect(row("a-watching")?.label).toBe("a-watching");
+    expect(dot(provider, "a-watching")?.badge).toBe("🟢");
+    expect(dot(provider, "a-watching")?.color).toBeUndefined();
+    expect(dot(provider, "b-up")?.badge).toBe("🟢");
+    expect(dot(provider, "b-up")?.color).toBeUndefined();
+    expect(row("c-down")?.resourceUri).toBeUndefined();
+    expect(provider.provideFileDecoration(vscode.Uri.from({ scheme: "file", path: "/work" }))).toBeUndefined();
   });
 
   it("names the state in words in the tooltip, with mode, URL and worktree", async () => {
@@ -414,32 +433,25 @@ describe("variants tree", () => {
     await running;
   });
 
-  it("rewrites a running outline when the theme kind changes", async () => {
-    let theme: TreeIconTheme = "dark";
-    const listeners = new Set<() => void>();
-    const { provider } = await started([record("demo", { phase: "iterate", phaseEmoji: "🔨", ...watching })], true, {
-      ...iconSources,
-      storagePath: mkdtempSync(join(tmpdir(), "vw-tree-icons-")),
-      theme: () => theme,
-      onDidChangeTheme: (listener) => {
-        listeners.add(listener);
-        return { dispose: () => listeners.delete(listener) };
-      },
-    });
-    let fired = 0;
-    provider.onDidChangeTreeData(() => {
-      fired += 1;
-    });
-    const stroke = (): string => iconSvg(items(provider).find((entry) => entry.item.label === "demo")?.item.iconPath);
+  it("hides the circle while the row is confirming or busy", async () => {
+    const { provider, store } = await started([record("demo", { phase: "iterate", phaseEmoji: "🔨", ...watching })]);
+    const uri = vscode.Uri.from({ scheme: "variant-row", path: "/demo" });
 
-    expect(stroke()).toContain('stroke="#89D185"');
-    theme = "high-contrast-light";
-    for (const listener of listeners) {
-      listener();
-    }
+    expect(dot(provider, "demo")?.badge).toBe("🟢");
+    provider.hold("demo");
+    expect(dot(provider, "demo")).toBeUndefined();
+    expect(provider.provideFileDecoration(uri)).toBeUndefined();
 
-    expect(fired).toBe(1);
-    expect(stroke()).toContain('stroke="#374e06"');
+    provider.release("demo");
+    expect(dot(provider, "demo")?.badge).toBe("🟢");
+    expect(dot(provider, "demo")?.color).toBeUndefined();
+
+    let release: () => void = () => {};
+    const running = store.run("demo", () => new Promise<void>((resolve) => (release = resolve)));
+    expect(dot(provider, "demo")).toBeUndefined();
+    release();
+    await running;
+    expect(dot(provider, "demo")?.badge).toBe("🟢");
   });
 
   it("sets context values the menus select on", async () => {

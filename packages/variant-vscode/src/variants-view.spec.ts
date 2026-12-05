@@ -12,10 +12,9 @@ import { fakeClient, record } from "./variants-test-support.ts";
 import type { VariantNode } from "./variants-tree.ts";
 
 const markSvg = readFileSync(fileURLToPath(new URL("../media/vw-mini-icon.svg", import.meta.url)), "utf8");
-const downMark = treeIconSvg({ state: "down", theme: "dark", mark: markSvg });
-const runningMark = treeIconSvg({ state: "watching", theme: "dark", mark: markSvg });
+const framedMark = treeIconSvg({ mark: markSvg });
 
-/** `loading~spin` stays a theme icon. A down row is the framed mark. A running row is that mark inside a green outline. */
+/** `loading~spin` stays a theme icon. Every other variant row is the light-gray framed mark. */
 const iconKind = (iconPath: vscode.TreeItem["iconPath"]): string => {
   if (iconPath !== undefined && "id" in iconPath) {
     return iconPath.id;
@@ -23,11 +22,7 @@ const iconKind = (iconPath: vscode.TreeItem["iconPath"]): string => {
   if (iconPath === undefined || !("fsPath" in iconPath)) {
     return "";
   }
-  const text = readFileSync(iconPath.fsPath, "utf8");
-  if (text === downMark) {
-    return "mark";
-  }
-  return text === runningMark ? "mark-dot" : "other";
+  return readFileSync(iconPath.fsPath, "utf8") === framedMark ? "mark" : "other";
 };
 
 import { type ActivityLog, registerVariantsView, type ViewDeps } from "./variants-view.ts";
@@ -35,6 +30,7 @@ import { type ActivityLog, registerVariantsView, type ViewDeps } from "./variant
 const registerCommand = spyOn(vscode.commands, "registerCommand");
 const executeCommand = spyOn(vscode.commands, "executeCommand");
 const createTreeView = spyOn(vscode.window, "createTreeView");
+const registerFileDecorationProvider = spyOn(vscode.window, "registerFileDecorationProvider");
 const showWarningMessage = spyOn(vscode.window, "showWarningMessage");
 const showErrorMessage = spyOn(vscode.window, "showErrorMessage");
 const showTextDocument = spyOn(vscode.window, "showTextDocument");
@@ -87,6 +83,7 @@ beforeEach(() => {
     registerCommand,
     executeCommand,
     createTreeView,
+    registerFileDecorationProvider,
     showWarningMessage,
     showErrorMessage,
     showTextDocument,
@@ -147,6 +144,21 @@ describe("Variants view registration", () => {
     const [id, options] = createTreeView.mock.calls[0] as [string, { treeDataProvider: unknown }];
     expect(id).toBe("variant.variants");
     expect(options.treeDataProvider).toBeDefined();
+  });
+
+  it("badges a running row with a green circle and does not color the slug", async () => {
+    await open([watching, record("idle")]);
+
+    const provider = registerFileDecorationProvider.mock.calls[0]?.[0] as {
+      provideFileDecoration: (uri: vscode.Uri) => vscode.FileDecoration | undefined;
+    };
+    const tree = createTreeView.mock.calls[0]?.[1] as { treeDataProvider: unknown };
+
+    expect(provider).toBe(tree.treeDataProvider);
+    const running = provider.provideFileDecoration(vscode.Uri.from({ scheme: "variant-row", path: "/demo" }));
+    expect(running?.badge).toBe("🟢");
+    expect(running?.color).toBeUndefined();
+    expect(provider.provideFileDecoration(vscode.Uri.from({ scheme: "variant-row", path: "/idle" }))).toBeUndefined();
   });
 
   it("shows the same tree in the activity-bar view", async () => {
@@ -335,7 +347,7 @@ describe("inline actions", () => {
         await Promise.resolve();
       }
 
-      expect(icon("demo")).toBe("mark-dot");
+      expect(icon("demo")).toBe("mark");
       expect(openExternal).toHaveBeenCalledTimes(1);
       expect(String(openExternal.mock.calls[0]?.[0])).toBe(url);
     } finally {
@@ -452,7 +464,7 @@ describe("inline actions", () => {
         await Promise.resolve();
       }
 
-      expect(icon()).toBe("mark-dot");
+      expect(icon()).toBe("mark");
       expect(openExternal).toHaveBeenCalledTimes(1);
       expect(String(openExternal.mock.calls[0]?.[0])).toBe(rowUrl);
     } finally {
@@ -545,7 +557,7 @@ describe("inline actions", () => {
         }),
       ]);
 
-      expect(icon()).toBe("mark-dot");
+      expect(icon()).toBe("mark");
       expect(openExternal).not.toHaveBeenCalled();
     } finally {
       fetchSpy.mockRestore();
@@ -669,7 +681,7 @@ describe("inline actions", () => {
         throw new Error("no demo");
       }
 
-      expect(iconKind(tree.treeDataProvider.getTreeItem(found).iconPath)).toBe("mark-dot");
+      expect(iconKind(tree.treeDataProvider.getTreeItem(found).iconPath)).toBe("mark");
       expect(openExternal).not.toHaveBeenCalled();
       expect(fetched).toEqual([]);
     } finally {
@@ -727,7 +739,7 @@ describe("inline actions", () => {
         throw new Error("no demo");
       }
 
-      expect(iconKind(tree.treeDataProvider.getTreeItem(found).iconPath)).toBe("mark-dot");
+      expect(iconKind(tree.treeDataProvider.getTreeItem(found).iconPath)).toBe("mark");
       expect(fetched).toEqual([]);
       expect(openExternal).not.toHaveBeenCalled();
     } finally {
@@ -787,7 +799,7 @@ describe("inline actions", () => {
         throw new Error("no demo");
       }
 
-      expect(iconKind(tree.treeDataProvider.getTreeItem(found).iconPath)).toBe("mark-dot");
+      expect(iconKind(tree.treeDataProvider.getTreeItem(found).iconPath)).toBe("mark");
       expect(fetched).toEqual([]);
       expect(openExternal).not.toHaveBeenCalled();
     } finally {
@@ -863,7 +875,7 @@ describe("inline actions", () => {
       }
 
       expect(fetched.length).toBeGreaterThanOrEqual(2);
-      expect(icon()).toBe("mark-dot");
+      expect(icon()).toBe("mark");
       expect(openExternal).toHaveBeenCalledTimes(1);
       expect(String(openExternal.mock.calls[0]?.[0])).toBe(url);
     } finally {

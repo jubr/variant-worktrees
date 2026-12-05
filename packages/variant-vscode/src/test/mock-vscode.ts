@@ -4098,6 +4098,8 @@ export const Uri = {
     return makeUri(match?.[1] ?? "file", match?.[2] ?? text, text);
   },
   joinPath: (base: Uri, ...segments: string[]): Uri => Uri.file([base.fsPath, ...segments].join("/")),
+  from: (components: { scheme: string; path?: string }): Uri =>
+    makeUri(components.scheme, components.path ?? "", `${components.scheme}:${components.path ?? ""}`),
 };
 
 export class EventEmitter<T> {
@@ -4125,6 +4127,14 @@ export enum ColorThemeKind {
 
 export class ThemeColor {
   constructor(readonly id: string) {}
+}
+
+export class FileDecoration {
+  constructor(
+    readonly badge?: string,
+    readonly tooltip?: string,
+    readonly color?: ThemeColor,
+  ) {}
 }
 
 export class ThemeIcon {
@@ -4157,6 +4167,7 @@ export class TreeItem {
   description?: string | boolean;
   tooltip?: string | MarkdownString;
   iconPath?: ThemeIcon | Uri;
+  resourceUri?: Uri;
   contextValue?: string;
   command?: { command: string; title: string; arguments?: unknown[] };
   constructor(
@@ -4430,6 +4441,7 @@ export const window = {
   showErrorMessage: async (..._args: unknown[]): Promise<unknown> => undefined,
   showTextDocument: async (..._args: unknown[]): Promise<unknown> => undefined,
   registerUriHandler: (_handler: unknown) => ({ dispose: () => {} }),
+  registerFileDecorationProvider: (_provider: unknown): Disposable => ({ dispose: () => {} }),
   createTreeView: (
     _viewId: string,
     options: { treeDataProvider?: { getParent?: unknown } },
