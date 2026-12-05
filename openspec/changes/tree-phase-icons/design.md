@@ -2,73 +2,52 @@
 
 See proposal.md for why. The Explorer section and the activity-bar tree are one `VariantsTreeProvider`, so one icon path covers both. A row has a single `iconPath`. Today that is a `ThemeIcon`: `circle-filled` in `charts.green` when watching, `arrow-up` when up, `circle-outline` when down, and `loading~spin` while a command or the ready check is in progress. The phase emoji is prefixed to the label. `vw-mini-icon.svg` is the activity-bar container mark. It is monochrome (`currentColor`) and already packaged. `variant.phase.treeEmoji: hide` omits `phaseEmoji` on the record before the tree sees it. The variants app renders the emoji in the row text and is out of scope.
 
-A file decoration is the workbench's annotation slot. Its badge is a `::after` on `.monaco-icon-label`, so the character sits after the label, and its color sets `color` on that row, which paints the slug. That is not a dot in the icon's upper right.
+A file decoration is the workbench's annotation slot. Its badge is a `::after` on the label, so the character sits after the slug, and its color sets `color` on that row when `explorer.decorations.colors` is on. That setting defaults to on, so a decoration color paints the slug as well as the badge.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- One icon document per row state the tree can hash: the phase emoji at 25% saturation, or the packaged monochrome mark when there is no emoji, drawn a little smaller and shifted left inside a half-transparent hairline box. The outline is the text color when down and green while the variant is running.
-- The running outline is the workbench default of `charts.green` for the active theme kind. The down outline and the fallback mark are the workbench default of `foreground`.
-- Tests can read the icon document. They do not need a workbench.
+- One icon document per glyph the tree can hash: the phase emoji at 25% saturation, or the packaged monochrome mark when there is no emoji, centered with a 1px inset inside a square filled `#E8E8E8`. The square has no outline. Run state does not change the document.
+- A `watching` or `up` row shows the character 🟢 after the slug. A `down` row shows nothing there. The decoration sets no color.
+- Tests can read the icon document and the decoration. They do not need a workbench.
 
 **Non-Goals:**
 
-- A second icon, a decoration badge, or a character in the description. The description stays the uptime.
-- Following a theme's customized `charts.green` or `foreground`. The extension host cannot resolve a `ThemeColor` to a fill inside an image.
+- Coloring the slug, or following a theme's customized colors. The fill and the mark are fixed hexes because a file icon cannot inherit `currentColor`.
 - Changing the app, chat titles, or the activity-bar container icon.
+- Putting the circle in the description. The description stays the uptime.
 
 ## Decisions
 
-### 1. The run mark is drawn into the icon
+### 1. The run mark is a decoration badge with no color
 
-The phase emoji (or the fallback mark) and its box are one image set as `iconPath`. There is no separate run dot. The box outline is green for `watching` and `up`, and the text foreground for `down`, including stale. While the row is busy or held for the ready check, `iconPath` stays `loading~spin` and that image is not used.
+The phase emoji (or the fallback mark) and its square are one image set as `iconPath`. The green circle is a file decoration on a `variant-row` URI whose path is `/${slug}`. The badge is 🟢 and the decoration's color is unset, so the workbench's badge rule uses `color: inherit` and the label class, when applied, is also `inherit`. The emoji glyph stays green. A `down` row sets no URI. While the row is busy or held for the ready check, `iconPath` stays `loading~spin`, the URI is unset, and `provideFileDecoration` returns nothing. The provider fires `onDidChangeFileDecorations` when the records, the hold, or the release change. The view registers that provider.
 
-Alternative: a `FileDecoration` badge. It lands after the label and colors the slug. Rejected.
+Alternative: set `FileDecoration.color` to `charts.green`. The workbench then paints the slug. Rejected.
 
-Alternative: keep `circle-filled` as `iconPath` and leave the emoji in the label. That keeps today's scan order. Rejected by the proposal.
+Alternative: draw the circle into the icon. It sits on the glyph, not after the slug. Rejected.
 
 ### 2. The emoji icon is an SVG with the filter on the glyph only
 
-A pure function builds the SVG. The emoji is the text of a `<text>` node, a size smaller than the slot and shifted left. A filter `feColorMatrix` with `type="saturate"` and `values="0.25"` applies to that node and not to the box. The document uses a 16×16 view box. A hairline rectangle, width half a unit and `stroke-opacity` `0.5`, frames every row icon. Down uses the workbench default of `foreground` for the theme kind. Running uses the theme's `charts.green`. The packaged mark is nested in that frame at 14 of the 16 units, flush to the left edge. No new dependency.
+A pure function builds the SVG. The emoji is the text of a `<text>` node, `font-size` 14, `text-anchor` `middle`, `dominant-baseline` `central`, at the center of a 16×16 view box, so the em square is the inner 14×14. A filter `feColorMatrix` with `type="saturate"` and `values="0.25"` applies to that node and not to the square. The square is a rectangle `width` 16 `height` 16, `fill` `#E8E8E8`, and no stroke. The packaged mark is nested at `x` 1 `y` 1, 14 of the 16 units, and its `currentColor` is rewritten to `#333333`. No new dependency. `watching`, `up`, and `down` share the document, so the file does not depend on run state or on the theme kind.
 
-A file icon is painted as an image, so `currentColor` stays black. The down outline and the nested mark therefore use the hex, not `currentColor`. The activity-bar file keeps `currentColor`, because the workbench masks that icon.
+A file icon is painted as an image, so `currentColor` stays black. The mark therefore uses the hex. The activity-bar file keeps `currentColor`, because the workbench masks that icon.
 
-| Theme kind | Foreground |
-| --- | --- |
-| Dark | `#CCCCCC` |
-| Light | `#616161` |
-| High contrast | `#FFFFFF` |
-| High contrast light | `#292929` |
+The tree writes each distinct document once under the extension global storage and sets `iconPath` to that file. The file name is a hash of the document, so a new drawing does not reuse an older file. `loading~spin` does not write a file.
 
-These are the workbench defaults of `foreground`. A customized foreground stays the default hex.
+Alternative: a hairline stroke in the text color. The square already reads on a dark sidebar by its fill. Rejected.
 
-A down row with no `phaseEmoji` uses this same document: the packaged mark, scaled a little smaller and shifted left, inside the half-transparent text-color box. The mark's `currentColor` is rewritten to that foreground when the document is built.
+### 3. The mark is dark so it reads on the light fill
 
-A running row with no `phaseEmoji` is that framed mark with the green outline. The artwork is not copied into a second static file.
-
-The tree writes each distinct document once under the extension global storage and sets `iconPath` to that file. The file name is a hash of the document, so a new drawing does not reuse an older file. A theme change refreshes the tree so a running outline and a down foreground are rewritten. `loading~spin` does not write a file.
-
-Alternative: a `ThemeIcon` for the dot on top of a custom icon. `iconPath` holds one value. Rejected.
-
-### 3. The running outline uses the default `charts.green` for the theme kind
-
-| Theme kind | Fill |
-| --- | --- |
-| Dark | `#89D185` |
-| Light | `#388A34` |
-| High contrast | `#89D185` |
-| High contrast light | `#374e06` |
-
-These are the workbench defaults of `charts.green`. The tree reads `ColorThemeKind` and picks the row. A customized `charts.green` stays the default hex.
-
-Alternative: `currentColor` for the outline. It would match the slug and not read as running, and a file icon paints it black. Rejected.
+`#333333` on `#E8E8E8` stays visible. The dark-theme foreground `#CCCCCC` would disappear on that fill. A customized theme color stays these hexes.
 
 ## Risks / Trade-offs
 
 - [A color-emoji glyph ignores `feColorMatrix` when the workbench paints the SVG as an image, so the emoji stays fully saturated] → The filter is on the glyph in the document the tests lock. If a host shows full saturation, rasterize that same document to PNG in this module and point `iconPath` at the PNG. No native dependency until that shows up.
 - [The generated files accumulate in global storage] → They are a cache keyed by content. Deleting the directory just rebuilds it. They are not variant state.
 - [A cached framed mark lags a future edit of `vw-mini-icon.svg`] → The tree reads the packaged file when it builds the document, so the next refresh after an extension rebuild picks up the new mark.
+- [🟢 is an emoji, so a host may draw it a little larger than the letter o] → The badge sets no font size of its own, so it uses the label's font. The character stays 🟢 rather than a `ThemeColor`, which would recolor the slug.
 
 ## Migration Plan
 

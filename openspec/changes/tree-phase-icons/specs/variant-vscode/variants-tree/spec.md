@@ -2,7 +2,7 @@
 
 ### Requirement: Variants view in the Explorer
 
-The extension SHALL contribute a view titled `Variant Worktrees` to the Explorer container. The contribution SHALL NOT start the section expanded. The section SHALL remain available with a workspace folder open so a person can expand it. On startup, the extension SHALL call `getVariantsAdoption` for the first workspace folder. It SHALL expand that section without focusing it and without moving focus when the result is `active` or `detected` and `variant.autoExpand` is not `false`. `variant.autoExpand` defaults to expanding in those two cases. When the result is `none`, startup SHALL NOT expand the section, including when `variant.autoExpand` is `true`. The extension SHALL NOT collapse a section the person has expanded. It SHALL list every variant record of the project of the first workspace folder and SHALL always include a row titled `main`. When the library returns no `main` record, that row SHALL still appear, in state `down`, and SHALL NOT be implodable. The `main` row SHALL be the first variant row, after the UI server item when that item exists, and `variant.sort` SHALL NOT move it. Each variant row SHALL use its slug as the label. A row SHALL show the icon of `The phase emoji is the row icon` and, as description, the uptime when the record has one. The tooltip SHALL name the state in words, the mode, the URL, the worktree, and whether implode would succeed. The state SHALL follow the rules of `variant-ui/variants-view`: `watching`, `up`, or `down`. A `watching` or `up` row SHALL draw that icon's box outline in green, and a `down` row SHALL draw it in the text foreground. The box SHALL be half transparent. The tooltip SHALL still name the state. With no config file the view SHALL show an introduction that variants are not initialized in this workspace, listing no variant rows, and that introduction SHALL include a button labelled `Onboard` that runs `variant.onboardingInit`.
+The extension SHALL contribute a view titled `Variant Worktrees` to the Explorer container. The contribution SHALL NOT start the section expanded. The section SHALL remain available with a workspace folder open so a person can expand it. On startup, the extension SHALL call `getVariantsAdoption` for the first workspace folder. It SHALL expand that section without focusing it and without moving focus when the result is `active` or `detected` and `variant.autoExpand` is not `false`. `variant.autoExpand` defaults to expanding in those two cases. When the result is `none`, startup SHALL NOT expand the section, including when `variant.autoExpand` is `true`. The extension SHALL NOT collapse a section the person has expanded. It SHALL list every variant record of the project of the first workspace folder and SHALL always include a row titled `main`. When the library returns no `main` record, that row SHALL still appear, in state `down`, and SHALL NOT be implodable. The `main` row SHALL be the first variant row, after the UI server item when that item exists, and `variant.sort` SHALL NOT move it. Each variant row SHALL use its slug as the label. A row SHALL show the icon of `The phase emoji is the row icon` and, as description, the uptime when the record has one. The tooltip SHALL name the state in words, the mode, the URL, the worktree, and whether implode would succeed. The state SHALL follow the rules of `variant-ui/variants-view`: `watching`, `up`, or `down`. The icon square SHALL be filled with the very light gray `#E8E8E8` and SHALL have no outline. A `watching` or `up` row SHALL show a green filled circle, the character 🟢, after the slug and SHALL NOT set a file-decoration color. A `down` row SHALL show no such circle. The slug SHALL stay the normal text color. The tooltip SHALL still name the state. With no config file the view SHALL show an introduction that variants are not initialized in this workspace, listing no variant rows, and that introduction SHALL include a button labelled `Onboard` that runs `variant.onboardingInit`.
 
 #### Scenario: Default presentation
 
@@ -36,7 +36,7 @@ The extension SHALL contribute a view titled `Variant Worktrees` to the Explorer
 #### Scenario: Three states, three icons
 
 - **WHEN** the project has a watching, an up, and a down variant and none of them has a phase emoji
-- **THEN** the watching row and the up row show the monochrome variant mark inside a green outline, the down row shows that mark inside a text-color outline, and their tooltips name `watching`, `up`, and `down`
+- **THEN** the watching row and the up row show the monochrome variant mark centered in a very light gray square and a green filled circle after the slug, the down row shows that mark in the same square and no circle, no slug is recolored, and their tooltips name `watching`, `up`, and `down`
 
 #### Scenario: Uptime in description
 
@@ -80,12 +80,12 @@ Each variant row's run control SHALL be an inline action of the native tree, and
 #### Scenario: Ready path confirms the watch
 
 - **WHEN** that watch's pid is alive and `GET http://demo.vw.localhost:62100/index.html` returns 200
-- **THEN** the row shows its phase or fallback icon with a green outline and the external browser opens `http://demo.vw.localhost:62100` once
+- **THEN** the row shows its phase or fallback icon and a green filled circle after the slug, and the external browser opens `http://demo.vw.localhost:62100` once
 
 #### Scenario: Already up is not opened
 
 - **WHEN** the view loads and `demo` already has a live pid and the GET of its URL joined with `ready` returns 200
-- **THEN** the row shows its phase or fallback icon with a green outline and the external browser is not opened
+- **THEN** the row shows its phase or fallback icon and a green filled circle after the slug, and the external browser is not opened
 
 #### Scenario: Pid dies before ready
 
@@ -294,7 +294,7 @@ Each variant row's run control SHALL be an inline action of the native tree, and
 #### Scenario: Last ready opens the row URL once
 
 - **WHEN** `be` then returns 200 and `fe` is still 200
-- **THEN** the row shows its phase or fallback icon with a green outline and the external browser opens the row URL once
+- **THEN** the row shows its phase or fallback icon and a green filled circle after the slug, and the external browser opens the row URL once
 
 #### Scenario: ANSI log extension starts a terminal watch
 
@@ -323,27 +323,27 @@ Each variant row's run control SHALL be an inline action of the native tree, and
 
 ### Requirement: The phase emoji is the row icon
 
-A row whose record has a `phaseEmoji` SHALL use that emoji as its icon, drawn at 25% saturation and a little smaller than the icon slot, and SHALL NOT put the emoji in the label. The label SHALL be the slug, and a `dbOnly` suffix SHALL still follow the slug. A row without a `phaseEmoji` SHALL use the monochrome variant mark `vw-mini-icon.svg` as its icon, drawn a little smaller and shifted left inside the same frame, and SHALL show the slug alone as its label. Every such icon SHALL include a hairline box at half opacity. A `down` row, including a stale record, SHALL draw that box in the text foreground. A `watching` or `up` row SHALL draw that box in green and SHALL include no separate run dot. These icon rules apply to every variant row, including `main`. The tooltip SHALL name the spec phase besides the run state when the record has a phase. Sorting and the rule that `main` comes first SHALL use the slug, not the label. A change of `phaseEmoji` while the view is open SHALL update the icon without a reload. While the row shows the loading icon, that icon SHALL replace the phase or fallback icon, including any green dot.
+A row whose record has a `phaseEmoji` SHALL use that emoji as its icon, drawn at 25% saturation and centered inside the icon square with a 1px inset, and SHALL NOT put the emoji in the label. The label SHALL be the slug, and a `dbOnly` suffix SHALL still follow the slug. A row without a `phaseEmoji` SHALL use the monochrome variant mark `vw-mini-icon.svg` as its icon, centered in that same square with a 1px inset and painted a dark gray that reads on the light fill, and SHALL show the slug alone as its label. The square SHALL be filled with `#E8E8E8` and SHALL have no outline. A `watching` or `up` row SHALL show a green filled circle after the slug, the character 🟢, and SHALL NOT set a file-decoration color, so the slug stays the normal text color. A `down` row, including a stale record, SHALL show no circle. These icon rules apply to every variant row, including `main`. The tooltip SHALL name the spec phase besides the run state when the record has a phase. Sorting and the rule that `main` comes first SHALL use the slug, not the label. A change of `phaseEmoji` while the view is open SHALL update the icon without a reload. While the row shows the loading icon, that icon SHALL replace the phase or fallback icon and the row SHALL show no green circle.
 
 #### Scenario: Emoji is the icon
 
 - **WHEN** the record of `demo` has `phaseEmoji: 🔨`, `phase: iterate`, and state `down`
-- **THEN** the label is `demo`, the icon is the 🔨 emoji at 25% saturation inside a text-color outline, and the tooltip names `iterate`
+- **THEN** the label is `demo`, the icon is the 🔨 emoji at 25% saturation centered in a very light gray square with no outline, the row shows no green circle, and the tooltip names `iterate`
 
 #### Scenario: Running dot on the phase icon
 
 - **WHEN** the record of `demo` has `phaseEmoji: 🔨` and state `watching`, and the record of `other` has `phaseEmoji: 🔨` and state `up`
-- **THEN** both icons are that emoji at 25% saturation inside a green outline, and both labels are the slug alone
+- **THEN** both icons are that emoji at 25% saturation centered in a very light gray square, both rows show a green filled circle after the slug, neither decoration sets a color, and both labels are the slug alone
 
 #### Scenario: No phase
 
 - **WHEN** a record has no `phaseEmoji` and state `down`
-- **THEN** the label is the slug and the icon is `vw-mini-icon.svg` inside a half-transparent text-color box
+- **THEN** the label is the slug, the icon is `vw-mini-icon.svg` centered in a very light gray square, and the row shows no green circle
 
 #### Scenario: No phase and running
 
 - **WHEN** a record has no `phaseEmoji` and state `up`
-- **THEN** the icon is `vw-mini-icon.svg` inside a half-transparent green box
+- **THEN** the icon is `vw-mini-icon.svg` centered in a very light gray square and the row shows a green filled circle after the slug without recoloring it
 
 #### Scenario: Database only
 
@@ -363,4 +363,4 @@ A row whose record has a `phaseEmoji` SHALL use that emoji as its icon, drawn at
 #### Scenario: Loading replaces the icon
 
 - **WHEN** play has started on `demo` and the ready check has not finished
-- **THEN** the row shows the loading icon and does not show the phase emoji or the green outline
+- **THEN** the row shows the loading icon and does not show the phase emoji or the green circle
