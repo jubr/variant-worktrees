@@ -30,7 +30,7 @@ describe("tree icon", () => {
     expect(text).toContain('y="8"');
     expect(text).toContain('text-anchor="middle"');
     expect(text).toContain('dominant-baseline="central"');
-    expect(text).toContain('font-size="14"');
+    expect(text).toContain('font-size="12"');
     expect(filter).toBeDefined();
     expect(text).toContain(`url(#${filter?.id})`);
     expect(filter?.body).toContain('type="saturate"');
@@ -63,14 +63,14 @@ describe("tree icon", () => {
     expect(down).not.toContain("stroke");
   });
 
-  it("centers the mark with a 1px inset and paints it so it reads on the square", async () => {
+  it("centers the mark with a 2px inset and paints it so it reads on the square", async () => {
     const mark = await Bun.file(new URL("../media/vw-mini-icon.svg", import.meta.url)).text();
     const dark = treeIconSvg({ mark, theme: "dark" });
     const light = treeIconSvg({ mark, theme: "light" });
     const contrast = treeIconSvg({ mark, theme: "high-contrast" });
     const contrastLight = treeIconSvg({ mark, theme: "high-contrast-light" });
 
-    expect(dark).toContain('<svg x="1" y="1" width="14" height="14" viewBox="0 0 24 24">');
+    expect(dark).toContain('<svg x="2" y="2" width="12" height="12" viewBox="0 0 24 24">');
     expect(dark).toContain('fill="#E6E6E6"');
     expect(dark).toContain('stroke="#E6E6E6"');
     expect(light).toContain('fill="#333333"');

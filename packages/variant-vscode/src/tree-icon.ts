@@ -2,9 +2,9 @@
  * Specification: openspec/specs/variant-vscode/variants-tree/spec.md
  */
 
-/** The tree draws every row icon in this slot. The glyph is centered with a 1px inset. */
+/** The tree draws every row icon in this slot. 1pt is 2px, so the glyph sits inside that ring. */
 const SIZE = 16;
-const INSET = 1;
+const INSET = 2;
 const GLYPH = SIZE - INSET * 2;
 
 /** Baked fills. A file icon cannot inherit the theme. */
