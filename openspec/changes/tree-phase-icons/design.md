@@ -8,7 +8,7 @@ A file decoration is the workbench's annotation slot. Its badge is a `::after` o
 
 **Goals:**
 
-- One icon document per glyph the tree can hash: the phase emoji at 25% saturation, or the packaged monochrome mark when there is no emoji, centered with a 1px inset inside a square filled `#E8E8E8`. The square has no outline. Run state does not change the document.
+- One icon document per glyph the tree can hash: the phase emoji at 25% saturation, or the packaged monochrome mark when there is no emoji, centered with a 2px inset inside a square filled `#E8E8E8`. The square has no outline. Run state does not change the document.
 - A `watching` or `up` row shows the character 🟢 after the slug. A `down` row shows nothing there. The decoration sets no color.
 - Tests can read the icon document and the decoration. They do not need a workbench.
 
@@ -30,7 +30,7 @@ Alternative: draw the circle into the icon. It sits on the glyph, not after the 
 
 ### 2. The emoji icon is an SVG with the filter on the glyph only
 
-A pure function builds the SVG. The emoji is the text of a `<text>` node, `font-size` 14, `text-anchor` `middle`, `dominant-baseline` `central`, at the center of a 16×16 view box, so the em square is the inner 14×14. A filter `feColorMatrix` with `type="saturate"` and `values="0.25"` applies to that node and not to the square. The square is a rectangle `width` 16 `height` 16, `fill` `#E8E8E8`, and no stroke. The packaged mark is nested at `x` 1 `y` 1, 14 of the 16 units, and its `currentColor` is rewritten to `#333333`. No new dependency. `watching`, `up`, and `down` share the document, so the file does not depend on run state or on the theme kind.
+A pure function builds the SVG. The emoji is the text of a `<text>` node, `font-size` 12, `text-anchor` `middle`, `dominant-baseline` `central`, at the center of a 16×16 view box, so the em square is the inner 12×12. A filter `feColorMatrix` with `type="saturate"` and `values="0.25"` applies to that node and not to the square. The square is a rectangle `width` 16 `height` 16, `fill` `#E8E8E8`, and no stroke. The packaged mark is nested at `x` 2 `y` 2, 12 of the 16 units, and its `currentColor` is rewritten to `#333333`. No new dependency. `watching`, `up`, and `down` share the document, so the file does not depend on run state or on the theme kind.
 
 A file icon is painted as an image, so `currentColor` stays black. The mark therefore uses the hex. The activity-bar file keeps `currentColor`, because the workbench masks that icon.
 
