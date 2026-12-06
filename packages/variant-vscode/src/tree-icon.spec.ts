@@ -16,7 +16,7 @@ const squareElement = (svg: string, fill: string): string =>
   svg.match(new RegExp(`<rect\\b[^>]*fill="${fill}"[^>]*\\/?>`))?.[0] ?? "";
 
 describe("tree icon", () => {
-  it("centers a down emoji in a dark gray square, at quarter saturation, with no outline", () => {
+  it("centers a down emoji in a dark gray square, at half saturation, with no outline", () => {
     const svg = treeIconSvg({ emoji: "🔨", theme: "dark" });
     const text = textElement(svg);
     const filter = filterElement(svg);
@@ -34,7 +34,7 @@ describe("tree icon", () => {
     expect(filter).toBeDefined();
     expect(text).toContain(`url(#${filter?.id})`);
     expect(filter?.body).toContain('type="saturate"');
-    expect(filter?.body).toContain('values="0.25"');
+    expect(filter?.body).toContain('values="0.5"');
     expect(square).toContain('fill="#3C3C3C"');
     expect(square).not.toContain("stroke");
     expect(svg).not.toContain("<circle");

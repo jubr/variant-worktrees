@@ -48,7 +48,7 @@ const embedMark = (mark: string, color: string): string => {
   return `<svg x="${INSET}" y="${INSET}" width="${GLYPH}" height="${GLYPH}" viewBox="0 0 24 24">${inner}</svg>`;
 };
 
-/** Phase emoji at 25% saturation, or the packaged mark, centered in a gray square with no outline. */
+/** Phase emoji at 50% saturation, or the packaged mark, centered in a gray square with no outline. */
 export const treeIconSvg = (input: { emoji?: string; mark?: string; theme?: TreeIconTheme }): string => {
   const { fill, mark: markColor } = PALETTE[input.theme ?? "dark"];
   const open = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SIZE} ${SIZE}" width="${SIZE}" height="${SIZE}">`;
@@ -60,7 +60,7 @@ export const treeIconSvg = (input: { emoji?: string; mark?: string; theme?: Tree
   const fit = fitOf(emoji);
   return [
     open,
-    `<defs><filter id="phase"><feColorMatrix type="saturate" values="0.25"/></filter></defs>`,
+    `<defs><filter id="phase"><feColorMatrix type="saturate" values="0.5"/></filter></defs>`,
     square,
     `<text filter="url(#phase)" x="${fit.x}" y="${fit.y}" text-anchor="middle" dominant-baseline="central" font-size="${fit.size}">${escapeXml(emoji)}</text>`,
     `</svg>`,
