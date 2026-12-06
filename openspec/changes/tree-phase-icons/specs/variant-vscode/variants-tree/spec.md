@@ -316,24 +316,24 @@ Each variant row's run control SHALL be an inline action of the native tree, and
 
 ### Requirement: The phase emoji leads the row label
 
-**Reason**: The emoji moves from the front of the label to the row icon, drawn at 25% saturation.
+**Reason**: The emoji moves from the front of the label to the row icon, drawn at 50% saturation.
 **Migration**: Read the icon. The label is the slug, with the database-only suffix when the worktree is gone.
 
 ## ADDED Requirements
 
 ### Requirement: The phase emoji is the row icon
 
-A row whose record has a `phaseEmoji` SHALL use that emoji as its icon, drawn at 25% saturation and centered inside the icon square with a 2px inset (1pt). Each default phase emoji SHALL use its own anchor so the painted bitmap, not the em square, is centered. An emoji with no measured anchor SHALL stay on the center of the em square. The emoji SHALL NOT be put in the label. The label SHALL be the slug, and a `dbOnly` suffix SHALL still follow the slug. A row without a `phaseEmoji` SHALL use the monochrome variant mark `vw-mini-icon.svg` as its icon, centered in that same square with a 2px inset (1pt) and painted so it reads on the fill (`#E6E6E6` in a dark theme, `#FFFFFF` in high contrast, `#333333` in a light theme, `#292929` in high-contrast light), and SHALL show the slug alone as its label. The square SHALL be filled with `#3C3C3C` in a dark or high-contrast theme, `#D4D4D4` in a light theme, and `#C4C4C4` in a high-contrast light theme, and SHALL have no outline. A change of color theme SHALL rewrite that square without a reload. A `watching` or `up` row SHALL show a green filled circle after the slug, the character 🟢, and SHALL NOT set a file-decoration color, so the slug stays the normal text color. A `down` row, including a stale record, SHALL show no circle. These icon rules apply to every variant row, including `main`. The tooltip SHALL name the spec phase besides the run state when the record has a phase. Sorting and the rule that `main` comes first SHALL use the slug, not the label. A change of `phaseEmoji` while the view is open SHALL update the icon without a reload. While the row shows the loading icon, that icon SHALL replace the phase or fallback icon and the row SHALL show no green circle.
+A row whose record has a `phaseEmoji` SHALL use that emoji as its icon, drawn at 50% saturation and centered inside the icon square with a 2px inset (1pt). Each default phase emoji SHALL use its own anchor so the painted bitmap, not the em square, is centered. An emoji with no measured anchor SHALL stay on the center of the em square. The emoji SHALL NOT be put in the label. The label SHALL be the slug, and a `dbOnly` suffix SHALL still follow the slug. A row without a `phaseEmoji` SHALL use the monochrome variant mark `vw-mini-icon.svg` as its icon, centered in that same square with a 2px inset (1pt) and painted so it reads on the fill (`#E6E6E6` in a dark theme, `#FFFFFF` in high contrast, `#333333` in a light theme, `#292929` in high-contrast light), and SHALL show the slug alone as its label. The square SHALL be filled with `#3C3C3C` in a dark or high-contrast theme, `#D4D4D4` in a light theme, and `#C4C4C4` in a high-contrast light theme, and SHALL have no outline. A change of color theme SHALL rewrite that square without a reload. A `watching` or `up` row SHALL show a green filled circle after the slug, the character 🟢, and SHALL NOT set a file-decoration color, so the slug stays the normal text color. A `down` row, including a stale record, SHALL show no circle. These icon rules apply to every variant row, including `main`. The tooltip SHALL name the spec phase besides the run state when the record has a phase. Sorting and the rule that `main` comes first SHALL use the slug, not the label. A change of `phaseEmoji` while the view is open SHALL update the icon without a reload. While the row shows the loading icon, that icon SHALL replace the phase or fallback icon and the row SHALL show no green circle.
 
 #### Scenario: Emoji is the icon
 
 - **WHEN** the record of `demo` has `phaseEmoji: 🔨`, `phase: iterate`, and state `down`
-- **THEN** the label is `demo`, the icon is the 🔨 emoji at 25% saturation centered in a gray square with no outline, the row shows no green circle, and the tooltip names `iterate`
+- **THEN** the label is `demo`, the icon is the 🔨 emoji at 50% saturation centered in a gray square with no outline, the row shows no green circle, and the tooltip names `iterate`
 
 #### Scenario: Running dot on the phase icon
 
 - **WHEN** the record of `demo` has `phaseEmoji: 🔨` and state `watching`, and the record of `other` has `phaseEmoji: 🔨` and state `up`
-- **THEN** both icons are that emoji at 25% saturation centered in a gray square, both rows show a green filled circle after the slug, neither decoration sets a color, and both labels are the slug alone
+- **THEN** both icons are that emoji at 50% saturation centered in a gray square, both rows show a green filled circle after the slug, neither decoration sets a color, and both labels are the slug alone
 
 #### Scenario: Dark and light fills
 
