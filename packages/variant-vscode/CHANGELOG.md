@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- The variants app shows the spec phase emoji of a variant before its slug. The Variant Worktrees tree uses that emoji, at 25% saturation, as the row icon, or `vw-mini-icon.svg` when there is none, centered in a gray square that is dark gray in a dark theme and a darker light gray in a light theme with no outline. A running row shows a green circle after the slug and does not recolor the slug. A down row shows no circle. The tree label is the slug, and the tooltip names the phase.
+- The variants app shows the spec phase emoji of a variant before its slug. The Variant Worktrees tree uses that emoji, at 50% saturation, as the row icon, or `vw-mini-icon.svg` when there is none, centered in a gray square that is dark gray in a dark theme and a darker light gray in a light theme with no outline. A running row shows a green circle after the slug and does not recolor the slug. A down row shows no circle. The tree label is the slug, and the tooltip names the phase.
 - The spec phase emoji of the view and the app follows `variant.phase.emoji` in `variants.yaml`.
 - The `variant.setChatEmoji` command and the `setChatEmoji` request on the editor socket put an emoji in front of a chat title; `variant chat phase` uses them.
 - When Cursor reports the title of a chat that has no emoji and is named after an active variant, the extension reads the chat's prompts (Cursor's store, else the agent transcripts) and gives it the emoji of the highest spec skill it started, an entry in the variant's chats, and its part in the variant's phase. `variant.phase.titleEmoji: ignore` turns it off, and also refuses `setChatEmoji` requests.
