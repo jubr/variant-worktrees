@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## Unreleased
+## [0.1.0] - 2026-12-07
 
 ### Added
 
@@ -17,6 +17,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `[phase]` lines are at trace. A title that names no active variant is not logged. `variant list` is not written on the channel, from any origin. `setChatEmoji` from the CLI is a debug line; any other call is a trace line.
 - The harvest logs under `[harvest]`. A window lists the variants once, drops titles that have an emoji without a log line, and finishes with a debug line `[harvest] done` and its counts.
 - `variant.phase.treeEmoji: hide` takes the phase emoji out of the Variant Worktrees tree and the app. The tree then uses the monochrome mark `vw-mini-icon.svg`.
+
+### Release notes
+
+- ci(publish): Marketplace trusted publishing by @jubr in https://github.com/jubr/variant-worktrees/pull/88
+- docs(openspec): sync-archive marketplace-trusted-publishing by @jubr in https://github.com/jubr/variant-worktrees/pull/89
+- feat(variant-api): strip clear-screen codes from watch output by @jubr in https://github.com/jubr/variant-worktrees/pull/90
+- fix(init): minimal variants.yaml, packslip mise tool, fresh config in the editor by @jubr in https://github.com/jubr/variant-worktrees/pull/91
+- feat(config): detect the default git branch and write it with init by @jubr in https://github.com/jubr/variant-worktrees/pull/92
+- fix(variant-cli): log ipc write failed at debug by @jubr in https://github.com/jubr/variant-worktrees/pull/93
+- fix(variant-ipc): destroy a stalled editor socket so the CLI exits by @jubr in https://github.com/jubr/variant-worktrees/pull/94
+- chore(mise): require mise with packslip, tidy tools, contributing tweaks by @jubr in https://github.com/jubr/variant-worktrees/pull/96
+- ci: report slim runtime release and sizes in the branch step summary by @jubr in https://github.com/jubr/variant-worktrees/pull/97
+- feat(config)!: db.database, db.type and one MySQL database per variant by @jubr in https://github.com/jubr/variant-worktrees/pull/98
+- fix(chat-renamer): awake no longer held by stale composer rows by @jubr in https://github.com/jubr/variant-worktrees/pull/99
+- fix(example): packslip tool, shared Bun pin, installs; implode from a vanished directory by @jubr in https://github.com/jubr/variant-worktrees/pull/100
+- feat(release): ship shell completions in the packslip bundle by @jubr in https://github.com/jubr/variant-worktrees/pull/101
+- test(variant-api): database smoke tests as a third test class by @jubr in https://github.com/jubr/variant-worktrees/pull/102
+- ci(docs): deploy docs when a release is created by @jubr in https://github.com/jubr/variant-worktrees/pull/103
+- feat: add variant bootstrap by @jubr in https://github.com/jubr/variant-worktrees/pull/104
+- feat: record the spec phase and show it as an emoji by @jubr in https://github.com/jubr/variant-worktrees/pull/106
+- feat: warn on a bad operational file and quiet the editor log by @jubr in https://github.com/jubr/variant-worktrees/pull/107
+- feat(vscode): tree title launch, settings, and hosted UI by @jubr in https://github.com/jubr/variant-worktrees/pull/105
+- feat(variant-vscode): phase icons in the variant tree by @jubr in https://github.com/jubr/variant-worktrees/pull/108
+
+**Full Changelog**: https://github.com/jubr/variant-worktrees/compare/v0.0.13...v0.1.0
 
 ## [0.0.13] - 2026-11-25
 

@@ -14,7 +14,7 @@
     },
     "packages/chat-renamer-api": {
       "name": "chat-renamer-api",
-      "version": "0.0.13",
+      "version": "0.1.0",
       "dependencies": {
         "chat-renamer-config": "workspace:*",
         "variant-log": "workspace:*",
@@ -22,14 +22,14 @@
     },
     "packages/chat-renamer-config": {
       "name": "chat-renamer-config",
-      "version": "0.0.13",
+      "version": "0.1.0",
       "dependencies": {
         "zod": "^4.6.5",
       },
     },
     "packages/chat-renamer-vscode": {
       "name": "chat-renamer",
-      "version": "0.0.13",
+      "version": "0.1.0",
       "dependencies": {
         "@types/vscode": "^1.86.0",
         "chat-renamer-api": "workspace:*",
@@ -45,7 +45,7 @@
     },
     "packages/variant-api": {
       "name": "variant-api",
-      "version": "0.0.13",
+      "version": "0.1.0",
       "dependencies": {
         "drizzle-orm": "^0.45.2",
         "mysql2": "^3.24.4",
@@ -64,7 +64,7 @@
     },
     "packages/variant-cli": {
       "name": "variant-cli",
-      "version": "0.0.13",
+      "version": "0.1.0",
       "bin": {
         "variant": "./dist/cli.js",
       },
@@ -82,7 +82,7 @@
     },
     "packages/variant-config": {
       "name": "variant-config",
-      "version": "0.0.13",
+      "version": "0.1.0",
       "dependencies": {
         "chat-renamer-config": "workspace:*",
         "smol-toml": "^1.8.0",
@@ -92,7 +92,7 @@
     },
     "packages/variant-ipc": {
       "name": "variant-ipc",
-      "version": "0.0.13",
+      "version": "0.1.0",
       "dependencies": {
         "variant-config": "workspace:*",
         "variant-log": "workspace:*",
@@ -101,11 +101,11 @@
     },
     "packages/variant-log": {
       "name": "variant-log",
-      "version": "0.0.13",
+      "version": "0.1.0",
     },
     "packages/variant-mcp": {
       "name": "variant-mcp",
-      "version": "0.0.13",
+      "version": "0.1.0",
       "dependencies": {
         "@modelcontextprotocol/sdk": "^1.27.1",
         "variant-api": "workspace:*",
@@ -117,7 +117,7 @@
     },
     "packages/variant-server": {
       "name": "variant-server",
-      "version": "0.0.13",
+      "version": "0.1.0",
       "dependencies": {
         "variant-api": "workspace:*",
         "variant-config": "workspace:*",
@@ -126,7 +126,7 @@
     },
     "packages/variant-ui": {
       "name": "variant-ui",
-      "version": "0.0.13",
+      "version": "0.1.0",
       "dependencies": {
         "@vscode/codicons": "^0.0.36",
         "react": "^19.0.0",
@@ -142,7 +142,7 @@
     },
     "packages/variant-vscode": {
       "name": "variant-worktrees",
-      "version": "0.0.13",
+      "version": "0.1.0",
       "dependencies": {
         "@types/vscode": "^1.101.0",
         "chat-renamer": "workspace:*",

@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## Unreleased
+## [0.1.0] - 2026-12-07
 
 ### Added
 
@@ -12,6 +12,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `registerChatRenamer` takes `onTitleEvent`, called for every chat title event the renamer receives, so a host can act on chats Cursor loads at startup.
 - `registerChatRenamer` takes `onExistingChats`, called after every existing-chats run that is not off with the chats Cursor lists and the window of the run (`notBeforeMs`, `startedAtMs`, `days`, `trigger`).
 - `setChatEmoji` logs at trace, and at debug when the CLI calls it through the editor socket.
+
+### Release notes
+
+- ci(publish): Marketplace trusted publishing by @jubr in https://github.com/jubr/variant-worktrees/pull/88
+- docs(openspec): sync-archive marketplace-trusted-publishing by @jubr in https://github.com/jubr/variant-worktrees/pull/89
+- feat(variant-api): strip clear-screen codes from watch output by @jubr in https://github.com/jubr/variant-worktrees/pull/90
+- fix(init): minimal variants.yaml, packslip mise tool, fresh config in the editor by @jubr in https://github.com/jubr/variant-worktrees/pull/91
+- feat(config): detect the default git branch and write it with init by @jubr in https://github.com/jubr/variant-worktrees/pull/92
+- fix(variant-cli): log ipc write failed at debug by @jubr in https://github.com/jubr/variant-worktrees/pull/93
+- fix(variant-ipc): destroy a stalled editor socket so the CLI exits by @jubr in https://github.com/jubr/variant-worktrees/pull/94
+- chore(mise): require mise with packslip, tidy tools, contributing tweaks by @jubr in https://github.com/jubr/variant-worktrees/pull/96
+- ci: report slim runtime release and sizes in the branch step summary by @jubr in https://github.com/jubr/variant-worktrees/pull/97
+- feat(config)!: db.database, db.type and one MySQL database per variant by @jubr in https://github.com/jubr/variant-worktrees/pull/98
+- fix(chat-renamer): awake no longer held by stale composer rows by @jubr in https://github.com/jubr/variant-worktrees/pull/99
+- fix(example): packslip tool, shared Bun pin, installs; implode from a vanished directory by @jubr in https://github.com/jubr/variant-worktrees/pull/100
+- feat(release): ship shell completions in the packslip bundle by @jubr in https://github.com/jubr/variant-worktrees/pull/101
+- test(variant-api): database smoke tests as a third test class by @jubr in https://github.com/jubr/variant-worktrees/pull/102
+- ci(docs): deploy docs when a release is created by @jubr in https://github.com/jubr/variant-worktrees/pull/103
+- feat: add variant bootstrap by @jubr in https://github.com/jubr/variant-worktrees/pull/104
+- feat: record the spec phase and show it as an emoji by @jubr in https://github.com/jubr/variant-worktrees/pull/106
+- feat: warn on a bad operational file and quiet the editor log by @jubr in https://github.com/jubr/variant-worktrees/pull/107
+- feat(vscode): tree title launch, settings, and hosted UI by @jubr in https://github.com/jubr/variant-worktrees/pull/105
+- feat(variant-vscode): phase icons in the variant tree by @jubr in https://github.com/jubr/variant-worktrees/pull/108
+
+**Full Changelog**: https://github.com/jubr/variant-worktrees/compare/v0.0.13...v0.1.0
 
 ## [0.0.13] - 2026-11-25
 

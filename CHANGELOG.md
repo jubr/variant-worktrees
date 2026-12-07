@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## [0.1.0] - 2026-12-07
 
 ### Added
 
@@ -44,6 +44,31 @@
 - `variant implode` and other commands no longer print `[warn] ipc write failed` when the editor does not answer a log write within one second. It is one `[debug] ipc write failed` line (visible with `--log-level=debug`); the timeout, the dropped socket and the command result are unchanged.
 - In the editor, play, stop and implode read `variants.yaml` again when it changed since the library was first used in that folder. Before, a watch added by `variant init` or by hand was not started until the window was reloaded, and play only logged that no watch has a watch command.
 - The Bun-on-`PATH` warning no longer tells you to delete a Bun that Mise installed. For another Mise version first on `PATH` it says the `PATH` was probably inherited from a process with another project's Mise environment, and to start the editor or terminal again from a shell without it.
+
+### Release notes
+
+- ci(publish): Marketplace trusted publishing by @jubr in https://github.com/jubr/variant-worktrees/pull/88
+- docs(openspec): sync-archive marketplace-trusted-publishing by @jubr in https://github.com/jubr/variant-worktrees/pull/89
+- feat(variant-api): strip clear-screen codes from watch output by @jubr in https://github.com/jubr/variant-worktrees/pull/90
+- fix(init): minimal variants.yaml, packslip mise tool, fresh config in the editor by @jubr in https://github.com/jubr/variant-worktrees/pull/91
+- feat(config): detect the default git branch and write it with init by @jubr in https://github.com/jubr/variant-worktrees/pull/92
+- fix(variant-cli): log ipc write failed at debug by @jubr in https://github.com/jubr/variant-worktrees/pull/93
+- fix(variant-ipc): destroy a stalled editor socket so the CLI exits by @jubr in https://github.com/jubr/variant-worktrees/pull/94
+- chore(mise): require mise with packslip, tidy tools, contributing tweaks by @jubr in https://github.com/jubr/variant-worktrees/pull/96
+- ci: report slim runtime release and sizes in the branch step summary by @jubr in https://github.com/jubr/variant-worktrees/pull/97
+- feat(config)!: db.database, db.type and one MySQL database per variant by @jubr in https://github.com/jubr/variant-worktrees/pull/98
+- fix(chat-renamer): awake no longer held by stale composer rows by @jubr in https://github.com/jubr/variant-worktrees/pull/99
+- fix(example): packslip tool, shared Bun pin, installs; implode from a vanished directory by @jubr in https://github.com/jubr/variant-worktrees/pull/100
+- feat(release): ship shell completions in the packslip bundle by @jubr in https://github.com/jubr/variant-worktrees/pull/101
+- test(variant-api): database smoke tests as a third test class by @jubr in https://github.com/jubr/variant-worktrees/pull/102
+- ci(docs): deploy docs when a release is created by @jubr in https://github.com/jubr/variant-worktrees/pull/103
+- feat: add variant bootstrap by @jubr in https://github.com/jubr/variant-worktrees/pull/104
+- feat: record the spec phase and show it as an emoji by @jubr in https://github.com/jubr/variant-worktrees/pull/106
+- feat: warn on a bad operational file and quiet the editor log by @jubr in https://github.com/jubr/variant-worktrees/pull/107
+- feat(vscode): tree title launch, settings, and hosted UI by @jubr in https://github.com/jubr/variant-worktrees/pull/105
+- feat(variant-vscode): phase icons in the variant tree by @jubr in https://github.com/jubr/variant-worktrees/pull/108
+
+**Full Changelog**: https://github.com/jubr/variant-worktrees/compare/v0.0.13...v0.1.0
 
 ## [0.0.13] - 2026-11-25
 
