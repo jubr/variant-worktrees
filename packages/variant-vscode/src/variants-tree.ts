@@ -1,14 +1,27 @@
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import type { VariantRecord } from "variant-api";
-import {
-  formatUptime,
-  sortVariants,
-  stateOf,
-  UI_WATCH_KEY,
-  type VariantSort,
-  type VariantState,
-} from "variant-ui/state";
+import { formatUptime, sortVariants, stateOf, UI_WATCH_KEY, type VariantSort } from "variant-ui/state";
 import * as vscode from "vscode";
+import { type TreeIconTheme, treeIconSvg } from "./tree-icon.ts";
 import type { VariantsStore } from "./variants-store.ts";
+
+/** Where a row icon is read and written. The view supplies the extension paths and the theme. */
+export type TreeIconSources = {
+  storagePath: string;
+  markPath: string;
+  theme?: () => TreeIconTheme;
+};
+
+/** Scheme of the URI a running row exposes so the workbench can badge it. */
+export const VARIANT_ROW_SCHEME = "variant-row";
+
+/** Green circle drawn after the slug. The decoration sets no color, so the slug stays the text color. */
+export const RUN_DOT = "🟢";
+
+export const variantRowUri = (slug: string): vscode.Uri =>
+  vscode.Uri.from({ scheme: VARIANT_ROW_SCHEME, path: `/${slug}` });
 
 export type VariantNode =
   | { kind: "variant"; record: VariantRecord }
@@ -26,12 +39,6 @@ const SUPERSCRIPT_2 = "\u00b2";
 export const dbOnlySuffix = (hasGlyph: (char: string) => boolean = () => true): string =>
   ` ${hasGlyph(SUPERSCRIPT_D) ? SUPERSCRIPT_D : SUPERSCRIPT_2}`;
 
-const ICONS: Record<VariantState, string> = {
-  watching: "circle-filled",
-  up: "arrow-up",
-  down: "circle-outline",
-};
-
 /** The live UI server entry that `main` records, if there is one. */
 export const uiServerOf = (records: readonly VariantRecord[]): { url?: string; pid?: number } | undefined => {
   const watch = records.find((entry) => entry.slug === "main")?.watches?.[UI_WATCH_KEY];
@@ -44,11 +51,25 @@ export const uiServerOf = (records: readonly VariantRecord[]): { url?: string; p
   };
 };
 
-const variantItem = (record: VariantRecord, busy: boolean, confirming: boolean): vscode.TreeItem => {
+const cachedIcon = (icons: TreeIconSources, svg: string): vscode.Uri => {
+  const directory = join(icons.storagePath, "tree-icons");
+  const path = join(directory, `${createHash("sha256").update(svg).digest("hex").slice(0, 20)}.svg`);
+  if (!existsSync(path)) {
+    mkdirSync(directory, { recursive: true });
+    writeFileSync(path, svg);
+  }
+  return vscode.Uri.file(path);
+};
+
+const variantItem = (
+  record: VariantRecord,
+  busy: boolean,
+  confirming: boolean,
+  icons?: TreeIconSources,
+): vscode.TreeItem => {
   const { state, stale } = stateOf(record);
-  // AIDEV-NOTE: the phase emoji only decorates the label; ids, sorting and the main-first rule use the slug.
-  const name = record.dbOnly ? `${record.slug}${dbOnlySuffix()}` : record.slug;
-  const label = record.phaseEmoji ? `${record.phaseEmoji} ${name}` : name;
+  // AIDEV-NOTE: the label is the slug; the phase emoji is the icon. ids, sorting and main-first use the slug.
+  const label = record.dbOnly ? `${record.slug}${dbOnlySuffix()}` : record.slug;
   const item = new vscode.TreeItem(label, vscode.TreeItemCollapsibleState.None);
   item.id = `variant:${record.slug}`;
   if (record.uptimeSeconds !== undefined) {
@@ -69,12 +90,16 @@ const variantItem = (record: VariantRecord, busy: boolean, confirming: boolean):
     item.contextValue = "variant pending";
     return item;
   }
+  const theme = icons?.theme?.() ?? "dark";
   if (confirming) {
     item.iconPath = new vscode.ThemeIcon("loading~spin");
-  } else if (state === "watching") {
-    item.iconPath = new vscode.ThemeIcon(ICONS.watching, new vscode.ThemeColor("charts.green"));
-  } else {
-    item.iconPath = new vscode.ThemeIcon(ICONS[state]);
+  } else if (icons && !record.phaseEmoji) {
+    item.iconPath = cachedIcon(icons, treeIconSvg({ mark: readFileSync(icons.markPath, "utf8"), theme }));
+  } else if (icons && record.phaseEmoji) {
+    item.iconPath = cachedIcon(icons, treeIconSvg({ emoji: record.phaseEmoji, theme }));
+  }
+  if (!confirming && (state === "watching" || state === "up")) {
+    item.resourceUri = variantRowUri(record.slug);
   }
   item.contextValue = [
     "variant",
@@ -96,12 +121,18 @@ export class VariantsTreeProvider implements vscode.TreeDataProvider<VariantNode
   /** Bumped so a selected row's `TreeItem.id` changes and the host drops that selection. */
   private readonly generation = new Map<string, number>();
   private readonly stopListening: () => void;
+  private readonly decorations = new vscode.EventEmitter<vscode.Uri | vscode.Uri[] | undefined>();
+  readonly onDidChangeFileDecorations = this.decorations.event;
 
   constructor(
     private readonly store: VariantsStore,
     private readonly sort: () => VariantSort = () => "name-asc",
+    private readonly icons?: TreeIconSources,
   ) {
-    this.stopListening = store.onDidChange(() => this.changed.fire(undefined));
+    this.stopListening = store.onDidChange(() => {
+      this.changed.fire(undefined);
+      this.decorations.fire(undefined);
+    });
   }
 
   /** Asks the view to read the records again, for example after `variant.sort` changes. */
@@ -113,13 +144,38 @@ export class VariantsTreeProvider implements vscode.TreeDataProvider<VariantNode
   hold(slug: string): void {
     this.confirming.add(slug);
     this.changed.fire(undefined);
+    this.decorations.fire(variantRowUri(slug));
   }
 
   /** The health check finished or no longer applies. The row uses its state icon again. */
   release(slug: string): void {
     if (this.confirming.delete(slug)) {
       this.changed.fire(undefined);
+      this.decorations.fire(variantRowUri(slug));
     }
+  }
+
+  /**
+   * Badge after the slug while the variant is running.
+   * No color: the workbench paints a decoration color onto the label as well.
+   */
+  provideFileDecoration(uri: vscode.Uri): vscode.FileDecoration | undefined {
+    if (uri.scheme !== VARIANT_ROW_SCHEME) {
+      return undefined;
+    }
+    const slug = decodeURIComponent(uri.path.replace(/^\//, ""));
+    if (slug === "" || this.confirming.has(slug) || this.store.pending().has(slug)) {
+      return undefined;
+    }
+    const record = this.store.records().find((entry) => entry.slug === slug);
+    if (record === undefined) {
+      return undefined;
+    }
+    const { state } = stateOf(record);
+    if (state !== "watching" && state !== "up") {
+      return undefined;
+    }
+    return new vscode.FileDecoration(RUN_DOT, state);
   }
 
   /** Whether play is still waiting on this slug's ready check. */
@@ -179,6 +235,7 @@ export class VariantsTreeProvider implements vscode.TreeDataProvider<VariantNode
         node.record,
         this.store.pending().has(node.record.slug),
         this.confirming.has(node.record.slug),
+        this.icons,
       );
       const generation = this.generation.get(node.record.slug) ?? 0;
       if (generation > 0) {
@@ -214,6 +271,7 @@ export class VariantsTreeProvider implements vscode.TreeDataProvider<VariantNode
 
   dispose(): void {
     this.stopListening();
+    this.decorations.dispose();
     this.changed.dispose();
   }
 }

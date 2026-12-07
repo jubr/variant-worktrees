@@ -1,17 +1,36 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import * as vscode from "vscode";
 import { resetEditorFocus } from "./test/mock-vscode.ts";
+import { treeIconSvg } from "./tree-icon.ts";
 import { loadVariantClient } from "./variants-client.ts";
 import { fakeClient, record } from "./variants-test-support.ts";
 import type { VariantNode } from "./variants-tree.ts";
+
+const markSvg = readFileSync(fileURLToPath(new URL("../media/vw-mini-icon.svg", import.meta.url)), "utf8");
+const framedMark = treeIconSvg({ mark: markSvg });
+
+/** `loading~spin` stays a theme icon. Every other variant row is the light-gray framed mark. */
+const iconKind = (iconPath: vscode.TreeItem["iconPath"]): string => {
+  if (iconPath !== undefined && "id" in iconPath) {
+    return iconPath.id;
+  }
+  if (iconPath === undefined || !("fsPath" in iconPath)) {
+    return "";
+  }
+  return readFileSync(iconPath.fsPath, "utf8") === framedMark ? "mark" : "other";
+};
+
 import { type ActivityLog, registerVariantsView, type ViewDeps } from "./variants-view.ts";
 
 const registerCommand = spyOn(vscode.commands, "registerCommand");
 const executeCommand = spyOn(vscode.commands, "executeCommand");
 const createTreeView = spyOn(vscode.window, "createTreeView");
+const registerFileDecorationProvider = spyOn(vscode.window, "registerFileDecorationProvider");
 const showWarningMessage = spyOn(vscode.window, "showWarningMessage");
 const showErrorMessage = spyOn(vscode.window, "showErrorMessage");
 const showTextDocument = spyOn(vscode.window, "showTextDocument");
@@ -21,7 +40,11 @@ const createWebviewPanel = spyOn(vscode.window, "createWebviewPanel");
 const createInputBox = spyOn(vscode.window, "createInputBox");
 
 const context = (): vscode.ExtensionContext =>
-  ({ subscriptions: [], extensionUri: vscode.Uri.file("/ext") }) as unknown as vscode.ExtensionContext;
+  ({
+    subscriptions: [],
+    extensionUri: vscode.Uri.file(fileURLToPath(new URL("..", import.meta.url))),
+    globalStorageUri: vscode.Uri.file(mkdtempSync(join(tmpdir(), "vw-tree-icons-"))),
+  }) as unknown as vscode.ExtensionContext;
 
 const down = record("demo");
 const watching = record("demo", { mode: "watch", watches: { fe: { alive: true } } });
@@ -60,6 +83,7 @@ beforeEach(() => {
     registerCommand,
     executeCommand,
     createTreeView,
+    registerFileDecorationProvider,
     showWarningMessage,
     showErrorMessage,
     showTextDocument,
@@ -120,6 +144,56 @@ describe("Variants view registration", () => {
     const [id, options] = createTreeView.mock.calls[0] as [string, { treeDataProvider: unknown }];
     expect(id).toBe("variant.variants");
     expect(options.treeDataProvider).toBeDefined();
+  });
+
+  it("badges a running row with a green circle and does not color the slug", async () => {
+    await open([watching, record("idle")]);
+
+    const provider = registerFileDecorationProvider.mock.calls[0]?.[0] as {
+      provideFileDecoration: (uri: vscode.Uri) => vscode.FileDecoration | undefined;
+    };
+    const tree = createTreeView.mock.calls[0]?.[1] as { treeDataProvider: unknown };
+
+    expect(provider).toBe(tree.treeDataProvider);
+    const running = provider.provideFileDecoration(vscode.Uri.from({ scheme: "variant-row", path: "/demo" }));
+    expect(running?.badge).toBe("🟢");
+    expect(running?.color).toBeUndefined();
+    expect(provider.provideFileDecoration(vscode.Uri.from({ scheme: "variant-row", path: "/idle" }))).toBeUndefined();
+  });
+
+  it("repaints the square when the color theme changes", async () => {
+    await open([record("demo")]);
+    const tree = createTreeView.mock.calls[0]?.[1] as {
+      treeDataProvider: {
+        onDidChangeTreeData: (listener: () => void) => void;
+        getChildren: () => VariantNode[];
+        getTreeItem: (node: VariantNode) => vscode.TreeItem;
+      };
+    };
+    let refreshed = 0;
+    tree.treeDataProvider.onDidChangeTreeData(() => {
+      refreshed += 1;
+    });
+    const svg = (): string => {
+      const found = tree.treeDataProvider
+        .getChildren()
+        .find((entry) => entry.kind === "variant" && entry.record.slug === "demo");
+      if (!found) {
+        throw new Error("no demo");
+      }
+      const iconPath = tree.treeDataProvider.getTreeItem(found).iconPath;
+      if (iconPath === undefined || !("fsPath" in iconPath)) {
+        return "";
+      }
+      return readFileSync(iconPath.fsPath, "utf8");
+    };
+
+    expect(svg()).toBe(treeIconSvg({ mark: markSvg, theme: "dark" }));
+    vscode.window.changeActiveColorTheme(vscode.ColorThemeKind.Light);
+
+    expect(refreshed).toBe(1);
+    expect(svg()).toBe(treeIconSvg({ mark: markSvg, theme: "light" }));
+    expect(svg()).toContain('fill="#D4D4D4"');
   });
 
   it("shows the same tree in the activity-bar view", async () => {
@@ -290,7 +364,7 @@ describe("inline actions", () => {
         if (!found) {
           throw new Error(`no ${slug}`);
         }
-        return (tree.treeDataProvider.getTreeItem(found).iconPath as vscode.ThemeIcon).id;
+        return iconKind(tree.treeDataProvider.getTreeItem(found).iconPath);
       };
 
       await command("variant.play")(node("demo"));
@@ -308,7 +382,7 @@ describe("inline actions", () => {
         await Promise.resolve();
       }
 
-      expect(icon("demo")).toBe("circle-filled");
+      expect(icon("demo")).toBe("mark");
       expect(openExternal).toHaveBeenCalledTimes(1);
       expect(String(openExternal.mock.calls[0]?.[0])).toBe(url);
     } finally {
@@ -394,7 +468,7 @@ describe("inline actions", () => {
         if (!found) {
           throw new Error("no demo");
         }
-        return (tree.treeDataProvider.getTreeItem(found).iconPath as vscode.ThemeIcon).id;
+        return iconKind(tree.treeDataProvider.getTreeItem(found).iconPath);
       };
 
       await command("variant.play")(node("demo"));
@@ -425,7 +499,7 @@ describe("inline actions", () => {
         await Promise.resolve();
       }
 
-      expect(icon()).toBe("circle-filled");
+      expect(icon()).toBe("mark");
       expect(openExternal).toHaveBeenCalledTimes(1);
       expect(String(openExternal.mock.calls[0]?.[0])).toBe(rowUrl);
     } finally {
@@ -498,7 +572,7 @@ describe("inline actions", () => {
         if (!found) {
           throw new Error("no demo");
         }
-        return (tree.treeDataProvider.getTreeItem(found).iconPath as vscode.ThemeIcon).id;
+        return iconKind(tree.treeDataProvider.getTreeItem(found).iconPath);
       };
 
       await command("variant.play")(node("demo"));
@@ -518,7 +592,7 @@ describe("inline actions", () => {
         }),
       ]);
 
-      expect(icon()).toBe("circle-filled");
+      expect(icon()).toBe("mark");
       expect(openExternal).not.toHaveBeenCalled();
     } finally {
       fetchSpy.mockRestore();
@@ -589,7 +663,7 @@ describe("inline actions", () => {
         }),
       ]);
 
-      expect((row().iconPath as vscode.ThemeIcon).id).toBe("circle-outline");
+      expect(iconKind(row().iconPath)).toBe("mark");
       expect(String(row().tooltip)).toContain("stale");
       expect(openExternal).not.toHaveBeenCalled();
     } finally {
@@ -642,7 +716,7 @@ describe("inline actions", () => {
         throw new Error("no demo");
       }
 
-      expect((tree.treeDataProvider.getTreeItem(found).iconPath as vscode.ThemeIcon).id).toBe("circle-filled");
+      expect(iconKind(tree.treeDataProvider.getTreeItem(found).iconPath)).toBe("mark");
       expect(openExternal).not.toHaveBeenCalled();
       expect(fetched).toEqual([]);
     } finally {
@@ -700,7 +774,7 @@ describe("inline actions", () => {
         throw new Error("no demo");
       }
 
-      expect((tree.treeDataProvider.getTreeItem(found).iconPath as vscode.ThemeIcon).id).toBe("circle-filled");
+      expect(iconKind(tree.treeDataProvider.getTreeItem(found).iconPath)).toBe("mark");
       expect(fetched).toEqual([]);
       expect(openExternal).not.toHaveBeenCalled();
     } finally {
@@ -760,7 +834,7 @@ describe("inline actions", () => {
         throw new Error("no demo");
       }
 
-      expect((tree.treeDataProvider.getTreeItem(found).iconPath as vscode.ThemeIcon).id).toBe("circle-filled");
+      expect(iconKind(tree.treeDataProvider.getTreeItem(found).iconPath)).toBe("mark");
       expect(fetched).toEqual([]);
       expect(openExternal).not.toHaveBeenCalled();
     } finally {
@@ -818,7 +892,7 @@ describe("inline actions", () => {
         if (!found) {
           throw new Error("no demo");
         }
-        return (tree.treeDataProvider.getTreeItem(found).iconPath as vscode.ThemeIcon).id;
+        return iconKind(tree.treeDataProvider.getTreeItem(found).iconPath);
       };
 
       await command("variant.play")(node("demo"));
@@ -836,7 +910,7 @@ describe("inline actions", () => {
       }
 
       expect(fetched.length).toBeGreaterThanOrEqual(2);
-      expect(icon()).toBe("circle-filled");
+      expect(icon()).toBe("mark");
       expect(openExternal).toHaveBeenCalledTimes(1);
       expect(String(openExternal.mock.calls[0]?.[0])).toBe(url);
     } finally {

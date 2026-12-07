@@ -11,6 +11,7 @@ import {
 } from "node:fs";
 import { createConnection } from "node:net";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { createListener } from "variant-ipc";
 import * as vscode from "vscode";
 import { activate, deactivate } from "./extension.ts";
@@ -23,7 +24,11 @@ const writeFile = (path: string, contents: string): void => {
   writeFileSync(path, contents);
 };
 
-const context = (): vscode.ExtensionContext => ({ subscriptions: [] }) as unknown as vscode.ExtensionContext;
+const extensionUri = vscode.Uri.file(fileURLToPath(new URL("..", import.meta.url)));
+const globalStorageUri = vscode.Uri.file("/tmp/vw-tree-icons");
+
+const context = (): vscode.ExtensionContext =>
+  ({ subscriptions: [], extensionUri, globalStorageUri }) as unknown as vscode.ExtensionContext;
 
 const useFolders = (...paths: string[]): void => {
   vscode.workspace.workspaceFolders = paths.map((fsPath, index) => ({
@@ -235,6 +240,7 @@ describe("extension socket", () => {
         subscriptions: [],
         globalState: { get: () => undefined, update: async () => {} },
         extension: { id: "jubr.variant-worktrees", packageJSON: { identifier: { value: "jubr.variant-worktrees" } } },
+        extensionUri,
         globalStorageUri: { fsPath: "/tmp/variant-worktrees-test" },
       } as unknown as vscode.ExtensionContext);
       const line = await exchange(
@@ -284,6 +290,7 @@ describe("extension socket", () => {
         subscriptions: [],
         globalState: { get: () => undefined, update: async () => {} },
         extension: { id: "jubr.variant-worktrees", packageJSON: { identifier: { value: "jubr.variant-worktrees" } } },
+        extensionUri,
         globalStorageUri: { fsPath: "/tmp/variant-worktrees-test" },
       } as unknown as vscode.ExtensionContext);
       const line = await exchange(

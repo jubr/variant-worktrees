@@ -4098,6 +4098,8 @@ export const Uri = {
     return makeUri(match?.[1] ?? "file", match?.[2] ?? text, text);
   },
   joinPath: (base: Uri, ...segments: string[]): Uri => Uri.file([base.fsPath, ...segments].join("/")),
+  from: (components: { scheme: string; path?: string }): Uri =>
+    makeUri(components.scheme, components.path ?? "", `${components.scheme}:${components.path ?? ""}`),
 };
 
 export class EventEmitter<T> {
@@ -4116,8 +4118,23 @@ export class EventEmitter<T> {
   }
 }
 
+export enum ColorThemeKind {
+  Light = 1,
+  Dark = 2,
+  HighContrast = 3,
+  HighContrastLight = 4,
+}
+
 export class ThemeColor {
   constructor(readonly id: string) {}
+}
+
+export class FileDecoration {
+  constructor(
+    readonly badge?: string,
+    readonly tooltip?: string,
+    readonly color?: ThemeColor,
+  ) {}
 }
 
 export class ThemeIcon {
@@ -4150,6 +4167,7 @@ export class TreeItem {
   description?: string | boolean;
   tooltip?: string | MarkdownString;
   iconPath?: ThemeIcon | Uri;
+  resourceUri?: Uri;
   contextValue?: string;
   command?: { command: string; title: string; arguments?: unknown[] };
   constructor(
@@ -4293,16 +4311,20 @@ export const createWebviewViewStub = (viewType: string) => {
 const activeEditorListeners = new Set<(editor: unknown) => void>();
 const windowStateListeners = new Set<(state: { focused: boolean }) => void>();
 const textEditorSelectionListeners = new Set<() => void>();
+const colorThemeListeners = new Set<(theme: { kind: ColorThemeKind }) => void>();
 let activeTextEditor: unknown;
 let treesStartVisible = false;
+let activeColorThemeKind = ColorThemeKind.Dark;
 
 /** Drops editor-focus listeners and the active editor. Tests call this between cases. */
 export const resetEditorFocus = (): void => {
   activeTextEditor = undefined;
   treesStartVisible = false;
+  activeColorThemeKind = ColorThemeKind.Dark;
   activeEditorListeners.clear();
   windowStateListeners.clear();
   textEditorSelectionListeners.clear();
+  colorThemeListeners.clear();
 };
 
 export const window = {
@@ -4397,6 +4419,21 @@ export const window = {
     };
     return box;
   },
+  get activeColorTheme(): { kind: ColorThemeKind } {
+    return { kind: activeColorThemeKind };
+  },
+  onDidChangeActiveColorTheme: (listener: (theme: { kind: ColorThemeKind }) => void): Disposable => {
+    colorThemeListeners.add(listener);
+    return { dispose: () => colorThemeListeners.delete(listener) };
+  },
+  /** Sets the color theme and tells listeners. Tests use this. */
+  changeActiveColorTheme: (kind: ColorThemeKind): void => {
+    activeColorThemeKind = kind;
+    const theme = { kind: activeColorThemeKind };
+    for (const listener of [...colorThemeListeners]) {
+      listener(theme);
+    }
+  },
   showInformationMessage: async (..._args: unknown[]): Promise<unknown> => undefined,
   showQuickPick: async <T>(_items: readonly T[] | Promise<readonly T[]>, _options?: unknown): Promise<T | undefined> =>
     undefined,
@@ -4404,6 +4441,7 @@ export const window = {
   showErrorMessage: async (..._args: unknown[]): Promise<unknown> => undefined,
   showTextDocument: async (..._args: unknown[]): Promise<unknown> => undefined,
   registerUriHandler: (_handler: unknown) => ({ dispose: () => {} }),
+  registerFileDecorationProvider: (_provider: unknown): Disposable => ({ dispose: () => {} }),
   createTreeView: (
     _viewId: string,
     options: { treeDataProvider?: { getParent?: unknown } },

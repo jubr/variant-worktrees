@@ -258,7 +258,11 @@ describe("the schema header in the extension", () => {
 describe("the views when the migration fails", () => {
   it("still load", async () => {
     const fake = fakeClient([record("demo")]);
-    const context = { subscriptions: [], extensionUri: vscode.Uri.file("/ext") } as unknown as vscode.ExtensionContext;
+    const context = {
+      subscriptions: [],
+      extensionUri: vscode.Uri.file("/ext"),
+      globalStorageUri: vscode.Uri.file("/tmp/vw-tree-icons"),
+    } as unknown as vscode.ExtensionContext;
 
     const view = registerVariantsView(context, {
       root: "/work/vw",
@@ -275,7 +279,11 @@ describe("the views when the migration fails", () => {
 
   it("run the migration once at registration", async () => {
     const fake = fakeClient([]);
-    const context = { subscriptions: [], extensionUri: vscode.Uri.file("/ext") } as unknown as vscode.ExtensionContext;
+    const context = {
+      subscriptions: [],
+      extensionUri: vscode.Uri.file("/ext"),
+      globalStorageUri: vscode.Uri.file("/tmp/vw-tree-icons"),
+    } as unknown as vscode.ExtensionContext;
     let calls = 0;
 
     registerVariantsView(context, {

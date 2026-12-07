@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { LogLevel, log, platformToken, setLogSink } from "variant-api";
 import * as vscode from "vscode";
 import { activate, deactivate } from "./extension.ts";
@@ -10,8 +11,13 @@ const getCommands = spyOn(vscode.commands, "getCommands");
 const executeCommand = spyOn(vscode.commands, "executeCommand");
 const createOutputChannel = spyOn(vscode.window, "createOutputChannel");
 
+const extensionUri = vscode.Uri.file(fileURLToPath(new URL("..", import.meta.url)));
+const globalStorageUri = vscode.Uri.file("/tmp/vw-tree-icons");
+
 const extensionContext: vscode.ExtensionContext = {
   subscriptions: [],
+  extensionUri,
+  globalStorageUri,
 } as unknown as vscode.ExtensionContext;
 
 interface StdioConfig {
@@ -46,7 +52,7 @@ interface McpHost {
 const host = vscode as unknown as McpHost;
 
 const mcpContext = (extensionPath: string): vscode.ExtensionContext =>
-  ({ subscriptions: [], extensionPath }) as unknown as vscode.ExtensionContext;
+  ({ subscriptions: [], extensionPath, extensionUri, globalStorageUri }) as unknown as vscode.ExtensionContext;
 
 const probeCallback = () => {
   activate(extensionContext);
@@ -175,6 +181,7 @@ describe("extension", () => {
           subscriptions: [],
           globalState: { get: () => undefined, update: async () => {} },
           extension: { id: "jubr.variant-worktrees", packageJSON: { identifier: { value: "jubr.variant-worktrees" } } },
+          extensionUri,
           globalStorageUri: { fsPath: "/tmp/variant-worktrees-test" },
         } as unknown as vscode.ExtensionContext);
       } finally {
@@ -222,6 +229,7 @@ describe("extension", () => {
           subscriptions,
           globalState: { get: () => undefined, update: async () => {} },
           extension: { id: "jubr.variant-worktrees", packageJSON: { identifier: { value: "jubr.variant-worktrees" } } },
+          extensionUri,
           globalStorageUri: { fsPath: "/tmp/variant-worktrees-test" },
         } as unknown as vscode.ExtensionContext);
         // The renamer sets its listeners up asynchronously: the title event one, then the existing chats one.
@@ -276,6 +284,7 @@ describe("extension", () => {
           subscriptions,
           globalState: { get: () => undefined, update: async () => {} },
           extension: { id: "jubr.variant-worktrees", packageJSON: { identifier: { value: "jubr.variant-worktrees" } } },
+          extensionUri,
           globalStorageUri: { fsPath: "/tmp/variant-worktrees-test" },
         } as unknown as vscode.ExtensionContext);
         // The renamer runs the existing chats a moment after the start.
@@ -321,6 +330,7 @@ describe("extension", () => {
             id: "jubr.variant-worktrees",
             packageJSON: { version: "0.0.7", identifier: { value: "jubr.variant-worktrees" } },
           },
+          extensionUri,
           globalStorageUri: { fsPath: "/tmp/variant-worktrees-test" },
         } as unknown as vscode.ExtensionContext);
       } finally {
@@ -355,6 +365,7 @@ describe("extension", () => {
           subscriptions: [],
           globalState: { get: () => undefined, update: async () => {} },
           extension: { id: "jubr.variant-worktrees", packageJSON: { identifier: { value: "jubr.variant-worktrees" } } },
+          extensionUri,
           globalStorageUri: { fsPath: "/tmp/variant-worktrees-test" },
         } as unknown as vscode.ExtensionContext);
         log(LogLevel.warn, message);
@@ -384,6 +395,7 @@ describe("extension", () => {
           subscriptions: [],
           globalState: { get: () => undefined, update: async () => {} },
           extension: { id: "jubr.variant-worktrees", packageJSON: { identifier: { value: "jubr.variant-worktrees" } } },
+          extensionUri,
           globalStorageUri: { fsPath: "/tmp/variant-worktrees-test" },
         } as unknown as vscode.ExtensionContext);
         log(LogLevel.info, '+"mise install"', { step: "create", slug: "add-auth" });
