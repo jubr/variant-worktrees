@@ -29,33 +29,34 @@ describe("buildOnboardingHtml", () => {
   it("shows the intro, the icon, the prefix, three checked checkboxes and the buttons", () => {
     const html = page();
 
-    expect(html).toContain("Initialize Variant");
+    expect(html).toContain("Initialize into workspace");
+    expect(html).not.toContain("Initialize Variant");
     expect(html).toContain('<img class="icon" src="vscode-resource:/media/icon-128.png"');
     expect(html).toMatch(/<input id="prefix" type="text" value="_v-"/);
     expect(html).toContain("Write variants.yaml with autodetected values");
     expect(html).toContain('Add <span id="pattern">_v-*</span> to .gitignore');
-    expect(html).toContain("Augment mise.toml with variant-cli");
+    expect(html).toContain("Add variant-cli to mise.toml");
     expect(html.match(/type="checkbox"[^>]* checked/g)).toHaveLength(3);
     expect(html).toContain(">Cancel</button>");
     expect(html).toContain(">Initialize</button>");
     expect(html).not.toContain(">Init</button>");
+    expect(html).toMatch(/\.buttons \{[^}]*justify-content: flex-end/);
   });
 
   it("keeps Prefix inside a collapsed Advanced disclosure immediately above the buttons", () => {
     const html = page();
-    const details = html.indexOf("<details>");
     const summary = html.indexOf("<summary>Advanced</summary>");
     const prefix = html.indexOf('id="prefix"');
+    const advancedEnd = html.indexOf("</details>", summary);
     const problem = html.indexOf('id="problem"');
     const buttons = html.indexOf('class="buttons"');
 
     expect(html).not.toContain("<details open");
-    expect(summary).toBeGreaterThan(details);
     expect(prefix).toBeGreaterThan(summary);
-    expect(html.indexOf("</details>")).toBeGreaterThan(prefix);
-    expect(html.indexOf("</details>")).toBeLessThan(buttons);
+    expect(advancedEnd).toBeGreaterThan(prefix);
+    expect(advancedEnd).toBeLessThan(buttons);
     expect(problem).toBeGreaterThan(-1);
-    expect(problem).toBeLessThan(details);
+    expect(problem).toBeLessThan(summary);
   });
 
   it("puts the icon at the top right of a narrow single column", () => {
@@ -63,7 +64,8 @@ describe("buildOnboardingHtml", () => {
 
     expect(html).toMatch(/header \{[^}]*justify-content: space-between/);
     expect(html).toMatch(/main \{[^}]*flex-direction: column/);
-    expect(html).toMatch(/\.icon \{[^}]*width: 20px/);
+    expect(html).toMatch(/\.icon \{[^}]*width: 40px/);
+    expect(html).toMatch(/\.icon \{[^}]*height: 40px/);
   });
 
   it("uses the editor theme variables for its colors", () => {
@@ -82,6 +84,137 @@ describe("buildOnboardingHtml", () => {
 
   it("hides the note about an existing variants.yaml otherwise", () => {
     expect(page()).toMatch(/id="file-note"[^>]*hidden/);
+  });
+
+  it("names only ports when nothing was detected", () => {
+    const html = buildOnboardingHtml({
+      nonce: "N0NCE",
+      cspSource: "vscode-webview-resource:",
+      iconUri: "vscode-resource:/media/icon-128.png",
+      hasConfig: false,
+      detection: { abbr: "w", baseBranch: null, watches: [] },
+    });
+
+    expect(html).toContain(
+      "Variant Worktrees gives every git worktree its own ports. This sets up this workspace from what it detects.",
+    );
+  });
+
+  it("says database and watches without naming them", () => {
+    const html = buildOnboardingHtml({
+      nonce: "N0NCE",
+      cspSource: "vscode-webview-resource:",
+      iconUri: "vscode-resource:/media/icon-128.png",
+      hasConfig: false,
+      detection: {
+        abbr: "w",
+        baseBranch: "main",
+        database: "postgres",
+        watches: [
+          { key: "fe", kind: "vite" },
+          { key: "be", kind: "nestjs" },
+        ],
+      },
+    });
+
+    expect(html).toContain(
+      "Variant Worktrees gives every git worktree its own database, watches, and ports. This sets up this workspace from what it detects.",
+    );
+  });
+
+  it("says watches and no database when only watches were detected", () => {
+    const html = buildOnboardingHtml({
+      nonce: "N0NCE",
+      cspSource: "vscode-webview-resource:",
+      iconUri: "vscode-resource:/media/icon-128.png",
+      hasConfig: false,
+      detection: { abbr: "w", baseBranch: null, watches: [{ key: "web" }] },
+    });
+
+    expect(html).toContain(
+      "Variant Worktrees gives every git worktree its own watches and ports. This sets up this workspace from what it detects.",
+    );
+  });
+
+  it("says database and no watches when only a database was detected", () => {
+    const html = buildOnboardingHtml({
+      nonce: "N0NCE",
+      cspSource: "vscode-webview-resource:",
+      iconUri: "vscode-resource:/media/icon-128.png",
+      hasConfig: false,
+      detection: { abbr: "w", baseBranch: null, database: "sqlite", watches: [] },
+    });
+
+    expect(html).toContain(
+      "Variant Worktrees gives every git worktree its own database and ports. This sets up this workspace from what it detects.",
+    );
+  });
+
+  it("shows the failure in Detected values and keeps the ports intro", () => {
+    const html = buildOnboardingHtml({
+      nonce: "N0NCE",
+      cspSource: "vscode-webview-resource:",
+      iconUri: "vscode-resource:/media/icon-128.png",
+      hasConfig: false,
+      detection: { failure: "mise is untrusted" },
+    });
+
+    expect(html).toContain(
+      "Variant Worktrees gives every git worktree its own ports. This sets up this workspace from what it detects.",
+    );
+    expect(html).toContain("mise is untrusted");
+    expect(html).not.toContain("Abbreviation:");
+  });
+
+  it("lists detected values under the variants.yaml checkbox, collapsed", () => {
+    const html = buildOnboardingHtml({
+      nonce: "N0NCE",
+      cspSource: "vscode-webview-resource:",
+      iconUri: "vscode-resource:/media/icon-128.png",
+      hasConfig: true,
+      detection: {
+        abbr: "w",
+        baseBranch: "main",
+        database: "postgres",
+        watches: [{ key: "fe", kind: "vite" }],
+      },
+    });
+    const checkbox = html.indexOf('id="file"');
+    const note = html.indexOf('id="file-note"');
+    const summary = html.indexOf("<summary>Detected values</summary>");
+    const gitignore = html.indexOf('id="gitignore"');
+
+    expect(html).not.toContain("<details open");
+    expect(note).toBeGreaterThan(checkbox);
+    expect(summary).toBeGreaterThan(note);
+    expect(gitignore).toBeGreaterThan(summary);
+    expect(html).toContain("Abbreviation: w");
+    expect(html).toContain("Prefix: _v-");
+    expect(html).toContain("Branch: main");
+    expect(html).toContain("Database: postgres");
+    expect(html).toContain("Watch: fe (vite)");
+    expect(html).not.toContain("password");
+  });
+
+  it("omits the database line when none was detected", () => {
+    const html = buildOnboardingHtml({
+      nonce: "N0NCE",
+      cspSource: "vscode-webview-resource:",
+      iconUri: "vscode-resource:/media/icon-128.png",
+      hasConfig: false,
+      detection: { abbr: "w", baseBranch: null, watches: [{ key: "web" }] },
+    });
+
+    expect(html).toContain("Watch: web");
+    expect(html).not.toContain("Database:");
+    expect(html).not.toContain("Branch:");
+  });
+
+  it("puts Prefix and its input on one row", () => {
+    const html = page();
+
+    expect(html).toMatch(/label\.field \{[^}]*flex-direction: row/);
+    expect(html).toMatch(/label\.field input\[type=text\] \{[^}]*flex: 1/);
   });
 
   it("has the messages of the dialog in its script", () => {
@@ -111,6 +244,14 @@ describe("the page script", () => {
 
   it("is valid JavaScript", () => {
     expect(() => new Function(script())).not.toThrow();
+  });
+
+  it("rewrites the detected prefix line as the field changes", () => {
+    const rule = /const prefixLine = \(value\) => \{[\s\S]*?\n {2}\};/.exec(script())?.[0] ?? "";
+    const prefixLine = new Function(`${rule}\nreturn prefixLine;`)() as (value: string) => string;
+
+    expect(prefixLine("wt-")).toBe("Prefix: wt-");
+    expect(prefixLine("_v-")).toBe("Prefix: _v-");
   });
 
   it("applies the same prefix rule as the host", () => {

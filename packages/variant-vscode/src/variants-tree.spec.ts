@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -484,6 +484,28 @@ describe("variants tree", () => {
 
     expect(demo?.item.contextValue).toBe("variant up removable clean has-log has-url");
     expect(main?.item.contextValue).toBe("variant down main dirty");
+  });
+
+  it("adds has-watch on a down row whose directory has a watch, and omits it otherwise", async () => {
+    const withWatch = mkdtempSync(join(tmpdir(), "vw-has-watch-"));
+    const without = mkdtempSync(join(tmpdir(), "vw-no-watch-"));
+    writeFileSync(join(withWatch, "variants.yaml"), "variant:\n  watches:\n    app:\n      dir: .\n");
+    writeFileSync(join(without, "variants.yaml"), "variant: {}\n");
+    try {
+      const { provider } = await started([
+        record("demo", { worktree: withWatch }),
+        record("other", { worktree: without }),
+      ]);
+      const rows = items(provider);
+      const demo = rows.find((entry) => entry.item.label === "demo");
+      const other = rows.find((entry) => entry.item.label === "other");
+
+      expect(demo?.item.contextValue).toBe("variant down removable clean has-watch");
+      expect(other?.item.contextValue).toBe("variant down removable clean");
+    } finally {
+      rmSync(withWatch, { recursive: true, force: true });
+      rmSync(without, { recursive: true, force: true });
+    }
   });
 
   it("lists Database unreachable first and drops it when contact returns", async () => {

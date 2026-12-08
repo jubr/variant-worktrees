@@ -16,6 +16,50 @@ export type HostMessage =
   /** An `Init` that did not complete: its message, whether a `variants.yaml` exists now, and a directory to trust. */
   { type: "failed"; message: string; hasConfig: boolean; trust?: string } | { type: "config"; hasConfig: boolean };
 
+export interface OnboardingWatch {
+  key: string;
+  kind?: string;
+}
+
+/** What the dialog previews. A database is set only when `init` would write a `db` key. */
+export interface OnboardingDetection {
+  abbr: string;
+  baseBranch: string | null;
+  database?: "postgres" | "mysql" | "sqlite";
+  watches: OnboardingWatch[];
+}
+
+export type OnboardingPreview = OnboardingDetection | { failure: string };
+
+const INTRO_TAIL = "This sets up this workspace from what it detects.";
+
+const joinClauses = (clauses: string[]): string => {
+  if (clauses.length === 1) {
+    return clauses[0] ?? "ports";
+  }
+  if (clauses.length === 2) {
+    return `${clauses[0]} and ${clauses[1]}`;
+  }
+  const head = clauses[0];
+  const last = clauses[clauses.length - 1];
+  return `${head}, ${clauses.slice(1, -1).join(", ")}, and ${last}`;
+};
+
+/** The two intro sentences for a preview. A failure omits database and watches. */
+export const onboardingIntro = (detection: OnboardingPreview): string => {
+  const clauses: string[] = [];
+  if (!("failure" in detection)) {
+    if (detection.database !== undefined) {
+      clauses.push("database");
+    }
+    if (detection.watches.length > 0) {
+      clauses.push("watches");
+    }
+  }
+  clauses.push("ports");
+  return `Variant Worktrees gives every git worktree its own ${joinClauses(clauses)}. ${INTRO_TAIL}`;
+};
+
 export interface OnboardingHtmlOptions {
   nonce: string;
   cspSource: string;
@@ -23,10 +67,44 @@ export interface OnboardingHtmlOptions {
   iconUri: string;
   /** A `variants.yaml` exists: the first checkbox starts unchecked and disabled. */
   hasConfig: boolean;
+  /** Omitted, the intro stays the ports-only sentence and the list is empty of detected lines. */
+  detection?: OnboardingPreview;
 }
 
 const escapeHtml = (text: string): string =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+const isFailure = (detection: OnboardingPreview): detection is { failure: string } => "failure" in detection;
+
+const detectedBlock = (detection: OnboardingPreview | undefined): string => {
+  if (detection !== undefined && isFailure(detection)) {
+    return `<details id="detected">
+      <summary>Detected values</summary>
+      <p id="detected-error">${escapeHtml(detection.failure)}</p>
+    </details>`;
+  }
+  const found: OnboardingDetection = detection ?? { abbr: "", baseBranch: null, watches: [] };
+  const items = [
+    `<li>Abbreviation: ${escapeHtml(found.abbr)}</li>`,
+    `<li id="detected-prefix">Prefix: ${escapeHtml(DEFAULT_PREFIX)}</li>`,
+  ];
+  if (found.baseBranch !== null) {
+    items.push(`<li>Branch: ${escapeHtml(found.baseBranch)}</li>`);
+  }
+  if (found.database !== undefined) {
+    items.push(`<li>Database: ${escapeHtml(found.database)}</li>`);
+  }
+  for (const watch of found.watches) {
+    const label = watch.kind === undefined ? watch.key : `${watch.key} (${watch.kind})`;
+    items.push(`<li>Watch: ${escapeHtml(label)}</li>`);
+  }
+  return `<details id="detected">
+      <summary>Detected values</summary>
+      <ul>
+        ${items.join("\n        ")}
+      </ul>
+    </details>`;
+};
 
 /** The reason a prefix cannot be used, or nothing when it can. The page and `variant init` apply the same rule. */
 export const prefixProblem = (prefix: string): string | undefined => {
@@ -41,16 +119,17 @@ const STYLE = `
   main { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
   header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
   h2 { margin: 0; font-size: 1.15em; font-weight: 600; overflow-wrap: anywhere; }
-  .icon { width: 20px; height: 20px; flex: none; }
+  .icon { width: 40px; height: 40px; flex: none; }
   p { margin: 0; line-height: 1.4; overflow-wrap: anywhere; }
   label { display: flex; align-items: flex-start; gap: 6px; line-height: 1.4; overflow-wrap: anywhere; }
-  label.field { flex-direction: column; gap: 4px; }
+  label.field { flex-direction: row; align-items: center; gap: 6px; }
+  label.field input[type=text] { flex: 1; width: auto; min-width: 0; }
   input[type=text] { box-sizing: border-box; width: 100%; padding: 4px 6px; color: var(--vscode-input-foreground); background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border, transparent); }
   input[type=text]:focus { outline: 1px solid var(--vscode-focusBorder); }
   input[type=checkbox] { flex: none; margin: 2px 0 0; }
   .note { color: var(--vscode-descriptionForeground); }
   .problem, .error { color: var(--vscode-errorForeground); }
-  .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
   button { padding: 4px 12px; color: var(--vscode-button-foreground); background: var(--vscode-button-background); border: 1px solid var(--vscode-button-border, transparent); cursor: pointer; }
   button:hover:not(:disabled) { background: var(--vscode-button-hoverBackground); }
   button.secondary { color: var(--vscode-button-secondaryForeground); background: var(--vscode-button-secondaryBackground); }
@@ -64,6 +143,7 @@ const SCRIPT = `
   const prefix = $("prefix"), file = $("file"), gitignore = $("gitignore"), mise = $("mise");
   const init = $("init"), cancel = $("cancel"), trust = $("trust");
   const problem = $("problem"), error = $("error"), pattern = $("pattern"), fileNote = $("file-note");
+  const detectedPrefix = $("detected-prefix");
   let trustDirectory;
   let busy = false;
 
@@ -71,11 +151,15 @@ const SCRIPT = `
     if (value === "") return "The prefix must not be empty.";
     return /[\\\\/]/.test(value) ? "The prefix must not contain a path separator." : undefined;
   };
+  const prefixLine = (value) => {
+    return "Prefix: " + value;
+  };
   const refresh = () => {
     const reason = problemOf(prefix.value);
     problem.textContent = reason ?? "";
     problem.hidden = reason === undefined;
     pattern.textContent = prefix.value + "*";
+    if (detectedPrefix !== null) detectedPrefix.textContent = prefixLine(prefix.value);
     init.disabled = busy || reason !== undefined;
     cancel.disabled = busy;
   };
@@ -125,7 +209,8 @@ const SCRIPT = `
  * the colors are the editor theme variables.
  */
 export const buildOnboardingHtml = (options: OnboardingHtmlOptions): string => {
-  const { nonce, cspSource, hasConfig } = options;
+  const { nonce, cspSource, hasConfig, detection } = options;
+  const intro = onboardingIntro(detection ?? { abbr: "", baseBranch: null, watches: [] });
   const policy = [
     "default-src 'none'",
     `script-src 'nonce-${nonce}'`,
@@ -138,20 +223,21 @@ export const buildOnboardingHtml = (options: OnboardingHtmlOptions): string => {
   <meta charset="UTF-8" />
   <meta http-equiv="Content-Security-Policy" content="${policy}" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Initialize Variant</title>
+  <title>Initialize into workspace</title>
   <style nonce="${nonce}">${STYLE}</style>
 </head>
 <body>
   <main>
     <header>
-      <h2>Initialize Variant</h2>
+      <h2>Initialize into workspace</h2>
       <img class="icon" src="${escapeHtml(options.iconUri)}" alt="" />
     </header>
-    <p>Variant gives every git worktree its own database and ports. This sets up this workspace from what it detects.</p>
+    <p id="intro">${escapeHtml(intro)}</p>
     <label><input id="file" type="checkbox"${hasConfig ? " disabled" : " checked"} /><span>Write variants.yaml with autodetected values</span></label>
     <p id="file-note" class="note"${hasConfig ? "" : " hidden"}>This workspace already has a variants.yaml, which is left as it is.</p>
+    ${detectedBlock(detection)}
     <label><input id="gitignore" type="checkbox" checked /><span>Add <span id="pattern">${DEFAULT_PREFIX}*</span> to .gitignore</span></label>
-    <label><input id="mise" type="checkbox" checked /><span>Augment mise.toml with variant-cli</span></label>
+    <label><input id="mise" type="checkbox" checked /><span>Add variant-cli to mise.toml</span></label>
     <p id="error" class="error" role="alert" hidden></p>
     <p id="problem" class="problem" role="alert" hidden></p>
     <details>

@@ -1,7 +1,12 @@
 import { beforeEach, describe, expect, it, spyOn } from "bun:test";
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
 import type { InitOptions, InitResult } from "variant-api";
+import { abbreviate } from "variant-config";
 import * as vscode from "vscode";
 import { createMiseGuard } from "./mise-guard.ts";
+import type { OnboardingPreview } from "./onboarding-html.ts";
 import { registerOnboarding } from "./onboarding-view.ts";
 import type { VariantsStore } from "./variants-store.ts";
 
@@ -39,11 +44,17 @@ const miseError = (untrusted: boolean) =>
 const setup = (
   init: (options: InitOptions) => Promise<InitResult> | InitResult = () => result(),
   trustFailure?: string,
+  extra: {
+    directory?: () => string;
+    environment?: () => NodeJS.ProcessEnv;
+    preview?: () => OnboardingPreview;
+    hasConfig?: boolean;
+  } = {},
 ) => {
   const calls: InitOptions[] = [];
   const starts: number[] = [];
   const trusted: string[] = [];
-  let hasConfig = false;
+  let hasConfig = extra.hasConfig ?? false;
   const errors: string[] = [];
   const logged: string[] = [];
   const guard = createMiseGuard({
@@ -74,6 +85,9 @@ const setup = (
     hasConfig: () => hasConfig,
     nonce: () => "N0NCE",
     log: { info: (message: string) => void logged.push(message), error: () => undefined },
+    ...(extra.directory ? { directory: extra.directory } : {}),
+    ...(extra.environment ? { environment: extra.environment } : {}),
+    ...(extra.preview ? { preview: extra.preview } : {}),
   });
   const page = createWebviewViewStub("variant.onboarding");
   const provider = registerProvider.mock.calls.at(-1)?.[1] as { resolveWebviewView: (view: unknown) => void };
@@ -165,6 +179,62 @@ describe("the onboarding view", () => {
     );
 
     expect(page.view.webview.html).toMatch(/<input id="file" type="checkbox" disabled \/>/);
+  });
+
+  it("previews the onboarding directory with renderInitConfig and writes no variants.yaml", () => {
+    const directory = realpathSync(mkdtempSync(join(tmpdir(), "onboard-")));
+    try {
+      mkdirSync(join(directory, "web"));
+      writeFileSync(join(directory, "web", "vite.config.ts"), "export default {}\n");
+      const { page, calls } = setup(() => result(), undefined, {
+        directory: () => directory,
+        environment: () => ({ DATABASE_URL: "postgres://user:secret-token@localhost/app" }),
+      });
+
+      expect(existsSync(join(directory, "variants.yaml"))).toBe(false);
+      expect(calls).toEqual([]);
+      const html = page.view.webview.html;
+      expect(html).toContain("its own database, watches, and ports.");
+      expect(html).toContain(`Abbreviation: ${abbreviate(basename(directory))}`);
+      expect(html).toContain("Database: postgres");
+      expect(html).toContain("Watch: web (vite)");
+      expect(html).not.toContain("secret-token");
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps Cancel and Initialize usable when the preview throws", () => {
+    const { page } = setup(() => result(), undefined, {
+      preview: () => {
+        throw new Error("mise is untrusted");
+      },
+    });
+    const html = page.view.webview.html;
+
+    expect(html).toContain("mise is untrusted");
+    expect(html).toContain("its own ports.");
+    expect(html).toContain(">Cancel<");
+    expect(html).toContain(">Initialize<");
+    expect(html).not.toMatch(/id="cancel"[^>]*disabled/);
+    expect(html).not.toMatch(/id="init"[^>]*disabled/);
+  });
+
+  it("still previews when a variants.yaml already exists", () => {
+    const { page } = setup(() => result(), undefined, {
+      hasConfig: true,
+      preview: () => ({
+        abbr: "w",
+        baseBranch: "main",
+        watches: [{ key: "web", kind: "vite" }],
+      }),
+    });
+    const html = page.view.webview.html;
+
+    expect(html).toMatch(/<input id="file" type="checkbox" disabled \/>/);
+    expect(html).toContain("Abbreviation: w");
+    expect(html).toContain("Watch: web (vite)");
+    expect(html).toContain("its own watches and ports.");
   });
 });
 

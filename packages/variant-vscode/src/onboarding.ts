@@ -81,6 +81,8 @@ export const registerOnboardingFlow = (context: vscode.ExtensionContext, deps: O
       store: view.store,
       guard,
       hasConfig,
+      directory: () => directory,
+      miseBinPath: miseBinPathSetting,
       ...(log ? { log } : {}),
       ...(deps.nonce ? { nonce: deps.nonce } : {}),
     });

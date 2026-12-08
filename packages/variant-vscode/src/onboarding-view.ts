@@ -1,8 +1,15 @@
 import { randomBytes } from "node:crypto";
-import type { InitResult } from "variant-api";
+import { type InitResult, miseEnvironment } from "variant-api";
+import { detectWatchesForInit, type EnvironmentProvider, renderInitConfig, resolveMiseBinary } from "variant-config";
 import * as vscode from "vscode";
 import { type MiseGuard, miseFailureOf } from "./mise-guard.ts";
-import { buildOnboardingHtml, type DialogMessage, type HostMessage, prefixProblem } from "./onboarding-html.ts";
+import {
+  buildOnboardingHtml,
+  type DialogMessage,
+  type HostMessage,
+  type OnboardingPreview,
+  prefixProblem,
+} from "./onboarding-html.ts";
 import type { ActivityLog } from "./variants-actions.ts";
 import { type LoadClient, messageOf } from "./variants-client.ts";
 import type { VariantsStore } from "./variants-store.ts";
@@ -26,6 +33,14 @@ export interface OnboardingDeps {
   guard: MiseGuard;
   /** Whether a `variants.yaml` is found for the workspace root. */
   hasConfig: () => boolean;
+  /** The directory `variant init` would write. When set, the page previews it on open. */
+  directory?: () => string;
+  /** Environment for the preview. Omitted, the preview reads it through Mise, as init does. */
+  environment?: EnvironmentProvider;
+  /** Replaces the preview. A throw becomes the failure message and leaves the buttons usable. */
+  preview?: () => OnboardingPreview;
+  /** The `variant.mise.binPath` setting, read when the preview asks Mise. */
+  miseBinPath?: () => string | undefined;
   log?: ActivityLog;
   nonce?: () => string;
 }
@@ -43,6 +58,54 @@ const setContext = (key: string, value: boolean): Thenable<unknown> =>
 
 const isDialogMessage = (value: unknown): value is DialogMessage =>
   typeof value === "object" && value !== null && typeof (value as { type?: unknown }).type === "string";
+
+/**
+ * The preview the dialog shows. Uses the same renderer as `variant init` and does not write `variants.yaml`.
+ * A failure is the message, so the page can still be cancelled or initialized.
+ */
+export const previewOnboarding = (
+  directory: string,
+  options: { environment?: EnvironmentProvider; miseBinPath?: string } = {},
+): OnboardingPreview => {
+  try {
+    const environment =
+      options.environment ??
+      miseEnvironment({
+        directory,
+        binary: resolveMiseBinary({ configured: options.miseBinPath }),
+      });
+    const rendered = renderInitConfig(directory, { environment });
+    const found = detectWatchesForInit(directory);
+    return {
+      abbr: rendered.detected.abbr,
+      baseBranch: rendered.detected.baseBranch,
+      ...(rendered.detected.databaseSource === "env" ? { database: rendered.detected.type } : {}),
+      watches: rendered.detected.watches.map((key) => {
+        const kind = found[key]?.kind;
+        return kind === undefined ? { key } : { key, kind };
+      }),
+    };
+  } catch (error) {
+    return { failure: messageOf(error) };
+  }
+};
+
+const readPreview = (deps: OnboardingDeps): OnboardingPreview | undefined => {
+  try {
+    if (deps.preview !== undefined) {
+      return deps.preview();
+    }
+    if (deps.directory !== undefined) {
+      return previewOnboarding(deps.directory(), {
+        ...(deps.environment !== undefined ? { environment: deps.environment } : {}),
+        ...(deps.miseBinPath !== undefined ? { miseBinPath: deps.miseBinPath() } : {}),
+      });
+    }
+    return undefined;
+  } catch (error) {
+    return { failure: messageOf(error) };
+  }
+};
 
 /** What each step did, for the confirmation: skipped steps are left out. */
 const summarize = (result: InitResult): string => {
@@ -155,11 +218,13 @@ export const registerOnboarding = (context: vscode.ExtensionContext, deps: Onboa
     resolveWebviewView: (view) => {
       const media = vscode.Uri.joinPath(deps.extensionUri, "media");
       view.webview.options = { enableScripts: true, localResourceRoots: [media] };
+      const detection = readPreview(deps);
       view.webview.html = buildOnboardingHtml({
         nonce: (deps.nonce ?? (() => randomBytes(16).toString("base64url")))(),
         cspSource: view.webview.cspSource,
         iconUri: view.webview.asWebviewUri(vscode.Uri.joinPath(media, "icon-128.png")).toString(),
         hasConfig: deps.hasConfig(),
+        ...(detection !== undefined ? { detection } : {}),
       });
       const target = { post: (message: HostMessage) => void view.webview.postMessage(message) };
       current = target;
