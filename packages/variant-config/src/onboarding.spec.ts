@@ -38,6 +38,19 @@ describe("detectScriptWatches", () => {
     expect(detectScriptWatches(directory).api?.watch).toBe("npm run build:watch");
   });
 
+  it("skips a test watch script and uses the next dev watch", () => {
+    put("api/package.json", pkg({ "test:watch": "jest --watch", watch: "tsc -w" }));
+
+    expect(detectScriptWatches(directory).api?.watch).toBe("npm run watch");
+  });
+
+  it("ignores a package whose only watch scripts are test watches", () => {
+    put("api/package.json", pkg({ "test:watch": "jest --watch", "test-watch": "x", "test.watch": "y" }));
+    put("lib/package.json", pkg({ watch: "tsc -w" }));
+
+    expect(Object.keys(detectScriptWatches(directory))).toEqual(["lib"]);
+  });
+
   it("matches a segment split on : - _ and .", () => {
     put("a/package.json", pkg({ "dev-watch": "x" }));
     put("b/package.json", pkg({ watch_all: "x" }));

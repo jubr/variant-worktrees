@@ -4,7 +4,7 @@
 
 ### Changed
 
-- The onboarding dialog is titled **Initialize into workspace**. Its intro names Variant Worktrees and says database and watches only when those would be written, without naming the type or the watch keys, and always ports. The mise checkbox reads `Add variant-cli to mise.toml`. A collapsed **Detected values** list under the variants.yaml checkbox shows the preview. Prefix and its input sit on one row. The dialog icon is 40×40. The tree welcomes stay `viewsWelcome` with no icon: `Variant Worktrees is not initialized in this workspace.` and `Variant Worktrees is not initialized, but no worktrees have been created yet.` The notification is `Detected <detected>, want to bootstrap Variant Worktrees in this repo?` with **Bootstrap Variant Worktrees**.
+- The onboarding dialog is titled **Initialize into workspace**. Its intro names Variant Worktrees and says database and watches only when those would be written, without naming the type or the watch keys, and always ports. The mise checkbox reads `Add variant-cli to mise.toml`. Cancel and Initialize sit at the right. A `test:watch` script is not a detected watch. A collapsed **Detected values** list under the variants.yaml checkbox shows the preview. Prefix and its input sit on one row. The dialog icon is 40×40. The tree welcomes stay `viewsWelcome` with no icon: `Variant Worktrees is not initialized in this workspace.` and `Variant Worktrees is not initialized, but no worktrees have been created yet.` The notification is `Detected <detected>, want to bootstrap Variant Worktrees in this repo?` with **Bootstrap Variant Worktrees**.
 
 ## [0.1.0] - 2026-12-07
 

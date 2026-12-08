@@ -447,8 +447,11 @@ const findKindedWatches = (configDir: string): VariantWatch[] => {
 export const detectWatches = (configDir: string): Record<string, VariantWatch> =>
   keyWatches(findKindedWatches(configDir));
 
+/** A test watcher (`test:watch`, `test-watch`, `test.watch`) is not a dev or app watch. */
+const isTestWatchName = (name: string): boolean => /test.*watch/i.test(name);
+
 /** Whether `name` is `watch` or has `watch` as a segment split on `:`, `-`, `_` and `.`. */
-const isWatchScript = (name: string): boolean => name.split(/[:\-_.]/).includes("watch");
+const isWatchScript = (name: string): boolean => !isTestWatchName(name) && name.split(/[:\-_.]/).includes("watch");
 
 const LOCKFILE_RUNNERS: ReadonlyArray<readonly [string[], string]> = [
   [["bun.lock", "bun.lockb"], "bun"],

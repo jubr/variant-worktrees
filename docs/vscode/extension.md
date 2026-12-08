@@ -24,7 +24,7 @@ The second sentence stays `This sets up this workspace from what it detects.`
   Under that checkbox, after the note about an existing file, a collapsed **Detected values** list shows the preview: abbreviation, prefix, branch when one was detected, database when one would be written, and each watch with its kind;
 - a collapsed **Advanced** disclosure with **Prefix** and its input on one row (default `_v-`).
   The prefix line in **Detected values** follows the field;
-- **Cancel** and **Initialize**.
+- **Cancel** and **Initialize**, aligned to the right.
 
 **Initialize** runs `variant init` inside the extension host, opens the written `variants.yaml` and confirms each step.
 A step that fails keeps the dialog open with its message.

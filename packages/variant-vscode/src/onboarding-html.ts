@@ -129,7 +129,7 @@ const STYLE = `
   input[type=checkbox] { flex: none; margin: 2px 0 0; }
   .note { color: var(--vscode-descriptionForeground); }
   .problem, .error { color: var(--vscode-errorForeground); }
-  .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
   button { padding: 4px 12px; color: var(--vscode-button-foreground); background: var(--vscode-button-background); border: 1px solid var(--vscode-button-border, transparent); cursor: pointer; }
   button:hover:not(:disabled) { background: var(--vscode-button-hoverBackground); }
   button.secondary { color: var(--vscode-button-secondaryForeground); background: var(--vscode-button-secondaryBackground); }

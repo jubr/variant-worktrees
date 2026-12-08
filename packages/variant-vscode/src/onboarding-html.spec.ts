@@ -40,6 +40,7 @@ describe("buildOnboardingHtml", () => {
     expect(html).toContain(">Cancel</button>");
     expect(html).toContain(">Initialize</button>");
     expect(html).not.toContain(">Init</button>");
+    expect(html).toMatch(/\.buttons \{[^}]*justify-content: flex-end/);
   });
 
   it("keeps Prefix inside a collapsed Advanced disclosure immediately above the buttons", () => {
