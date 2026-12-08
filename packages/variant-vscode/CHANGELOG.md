@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Changed
+
+- The onboarding dialog is titled **Initialize into workspace**. Its intro names Variant Worktrees and only the database and watches that would be written, and always ports. A collapsed **Detected values** list under the variants.yaml checkbox shows the preview. Prefix and its input sit on one row. The dialog icon is 40×40. The tree welcomes stay `viewsWelcome` with no icon: `Variant Worktrees is not initialized in this workspace.` and `Variant Worktrees is not initialized, but no worktrees have been created yet.` The notification is `Detected <detected>, want to bootstrap Variant Worktrees in this repo?` with **Bootstrap Variant Worktrees**.
+
 ## [0.1.0] - 2026-12-07
 
 ### Added
