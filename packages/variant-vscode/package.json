@@ -398,22 +398,22 @@
     "viewsWelcome": [
       {
         "view": "variant.variants",
-        "contents": "Variants are not initialized in this workspace.\n[Onboard](command:variant.onboardingInit)",
+        "contents": "Variant Worktrees is not initialized in this workspace.\n[Onboard](command:variant.onboardingInit)",
         "when": "variant.noConfig"
       },
       {
         "view": "variant.variants",
-        "contents": "Variants are not initialized, but no variants created yet.\n[Onboard](command:variant.create)",
+        "contents": "Variant Worktrees is not initialized, but no worktrees have been created yet.\n[Onboard](command:variant.create)",
         "when": "variant.noVariants"
       },
       {
         "view": "variant.worktrees",
-        "contents": "Variants are not initialized in this workspace.\n[Onboard](command:variant.onboardingInit)",
+        "contents": "Variant Worktrees is not initialized in this workspace.\n[Onboard](command:variant.onboardingInit)",
         "when": "variant.noConfig"
       },
       {
         "view": "variant.worktrees",
-        "contents": "Variants are not initialized, but no variants created yet.\n[Onboard](command:variant.create)",
+        "contents": "Variant Worktrees is not initialized, but no worktrees have been created yet.\n[Onboard](command:variant.create)",
         "when": "variant.noVariants"
       }
     ],

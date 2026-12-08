@@ -108,14 +108,18 @@ describe("onboarding notification", () => {
     expect(focused).toEqual([]);
   });
 
-  it("offers Bootstrap Variant for a Postgres database and a Vite app", async () => {
+  it("offers Bootstrap Variant Worktrees for a Postgres database and a Vite app", async () => {
     put("fe/vite.config.ts");
     const { notice, infos } = setup(POSTGRES);
 
     await notice.check();
 
+    expect(BOOTSTRAP_BUTTON).toBe("Bootstrap Variant Worktrees");
     expect(infos).toEqual([
-      { message: "Detected postgres+vite, want to bootstrap Variant in this repo?", buttons: [BOOTSTRAP_BUTTON] },
+      {
+        message: "Detected postgres+vite, want to bootstrap Variant Worktrees in this repo?",
+        buttons: [BOOTSTRAP_BUTTON],
+      },
     ]);
   });
 

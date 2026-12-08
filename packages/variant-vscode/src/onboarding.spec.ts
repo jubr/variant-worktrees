@@ -510,7 +510,7 @@ describe("onboarding flow", () => {
 
     expect(detected).toEqual(["run"]);
     expect(showInformationMessage.mock.calls[0]?.[0]).toBe(
-      "Detected postgres+vite, want to bootstrap Variant in this repo?",
+      "Detected postgres+vite, want to bootstrap Variant Worktrees in this repo?",
     );
   });
 

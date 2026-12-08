@@ -186,11 +186,12 @@ describe("activity bar manifest", () => {
     const forView = (view: string): Array<{ view: string; contents: string; when?: string }> =>
       (manifest.contributes.viewsWelcome ?? []).filter((entry) => entry.view === view);
     const noConfig = {
-      contents: "Variants are not initialized in this workspace.\n[Onboard](command:variant.onboardingInit)",
+      contents: "Variant Worktrees is not initialized in this workspace.\n[Onboard](command:variant.onboardingInit)",
       when: "variant.noConfig",
     };
     const noVariants = {
-      contents: "Variants are not initialized, but no variants created yet.\n[Onboard](command:variant.create)",
+      contents:
+        "Variant Worktrees is not initialized, but no worktrees have been created yet.\n[Onboard](command:variant.create)",
       when: "variant.noVariants",
     };
 
@@ -202,6 +203,9 @@ describe("activity bar manifest", () => {
       { view: "variant.variants", ...noConfig },
       { view: "variant.variants", ...noVariants },
     ]);
+    for (const entry of [...forView("variant.worktrees"), ...forView("variant.variants")]) {
+      expect(entry.contents).not.toMatch(/icon|!\[|<img/);
+    }
   });
 
   it("offers the same title and item actions on both trees", () => {

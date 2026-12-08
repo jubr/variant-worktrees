@@ -1441,11 +1441,21 @@ describe("manifest contributions", () => {
   });
 
   it("contributes a not-initialized welcome with Onboard", () => {
-    const noConfig = viewsWelcome.find((entry) => entry.when === "variant.noConfig");
+    const noConfig = viewsWelcome.find(
+      (entry) => entry.view === "variant.variants" && entry.when === "variant.noConfig",
+    );
+    const noVariants = viewsWelcome.find(
+      (entry) => entry.view === "variant.variants" && entry.when === "variant.noVariants",
+    );
 
-    expect(noConfig?.view).toBe("variant.variants");
-    expect(noConfig?.contents).toContain("not initialized");
-    expect(noConfig?.contents).toContain("[Onboard](command:variant.onboardingInit)");
+    expect(noConfig?.contents).toBe(
+      "Variant Worktrees is not initialized in this workspace.\n[Onboard](command:variant.onboardingInit)",
+    );
+    expect(noVariants?.contents).toBe(
+      "Variant Worktrees is not initialized, but no worktrees have been created yet.\n[Onboard](command:variant.create)",
+    );
+    expect(noConfig?.contents).not.toMatch(/icon|!\[|<img/);
+    expect(noVariants?.contents).not.toMatch(/icon|!\[|<img/);
   });
 
   it("contributes every command the menus and the view use", () => {

@@ -8,7 +8,7 @@ import type { ActivityLog } from "./variants-actions.ts";
  */
 
 export const ONBOARDING_COMMAND = "variant.onboardingInit";
-export const BOOTSTRAP_BUTTON = "Bootstrap Variant";
+export const BOOTSTRAP_BUTTON = "Bootstrap Variant Worktrees";
 /** The `workspaceState` key that records the notification was shown. */
 export const SHOWN_KEY = "variant.onboarding.shown";
 
@@ -63,7 +63,7 @@ export const createOnboardingNotice = (deps: NoticeDeps): OnboardingNotice => {
       running = false;
       await deps.focusSection?.();
       const choice = await deps.showInfo(
-        `Detected ${adoption.label}, want to bootstrap Variant in this repo?`,
+        `Detected ${adoption.label}, want to bootstrap Variant Worktrees in this repo?`,
         BOOTSTRAP_BUTTON,
       );
       if (choice === BOOTSTRAP_BUTTON) {
