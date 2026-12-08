@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { VariantRecord } from "variant-api";
 import { formatUptime, sortVariants, stateOf, UI_WATCH_KEY, type VariantSort } from "variant-ui/state";
 import * as vscode from "vscode";
+import { directoryHasWatches } from "./configured-watches.ts";
 import { type TreeIconTheme, treeIconSvg } from "./tree-icon.ts";
 import type { VariantsStore } from "./variants-store.ts";
 
@@ -66,6 +67,7 @@ const variantItem = (
   busy: boolean,
   confirming: boolean,
   icons?: TreeIconSources,
+  hasWatch = false,
 ): vscode.TreeItem => {
   const { state, stale } = stateOf(record);
   // AIDEV-NOTE: the label is the slug; the phase emoji is the icon. ids, sorting and main-first use the slug.
@@ -106,6 +108,7 @@ const variantItem = (
     state,
     record.slug === "main" ? "main" : "removable",
     record.implodeClean === false ? "dirty" : "clean",
+    ...(hasWatch ? ["has-watch"] : []),
     ...(record.log === undefined ? [] : ["has-log"]),
     ...(record.url === undefined ? [] : ["has-url"]),
   ].join(" ");
@@ -128,6 +131,8 @@ export class VariantsTreeProvider implements vscode.TreeDataProvider<VariantNode
     private readonly store: VariantsStore,
     private readonly sort: () => VariantSort = () => "name-asc",
     private readonly icons?: TreeIconSources,
+    /** Directory play would use. Defaults to the row worktree. */
+    private readonly directoryOf: (record: VariantRecord) => string | undefined = (record) => record.worktree,
   ) {
     this.stopListening = store.onDidChange(() => {
       this.changed.fire(undefined);
@@ -231,11 +236,14 @@ export class VariantsTreeProvider implements vscode.TreeDataProvider<VariantNode
 
   getTreeItem(node: VariantNode): vscode.TreeItem {
     if (node.kind === "variant") {
+      // AIDEV-NOTE: play follows loadConfig watches, not the runtime map, which is empty while the row is down.
+      const directory = this.directoryOf(node.record);
       const item = variantItem(
         node.record,
         this.store.pending().has(node.record.slug),
         this.confirming.has(node.record.slug),
         this.icons,
+        directory !== undefined && directoryHasWatches(directory),
       );
       const generation = this.generation.get(node.record.slug) ?? 0;
       if (generation > 0) {

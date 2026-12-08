@@ -565,7 +565,7 @@
         },
         {
           "command": "variant.play",
-          "when": "(view == variant.variants || view == variant.worktrees) && viewItem =~ /^variant down( |$)/",
+          "when": "(view == variant.variants || view == variant.worktrees) && viewItem =~ /^variant down / && viewItem =~ / has-watch/",
           "group": "inline@1"
         },
         {

@@ -222,7 +222,7 @@ describe("activity bar manifest", () => {
     ]);
     expect(menu("view/item/context").map((entry) => entry.when)).toEqual([
       onEitherView("viewItem =~ /^variant (down|up|watching) .*has-url/"),
-      onEitherView("viewItem =~ /^variant down( |$)/"),
+      onEitherView("viewItem =~ /^variant down / && viewItem =~ / has-watch/"),
       onEitherView("viewItem =~ /^variant (watching|up)( |$)/"),
       onEitherView("viewItem =~ /^variant (down|up|watching) removable/ && viewItem =~ / clean/"),
       onEitherView("viewItem =~ /^variant (down|up|watching) removable/ && viewItem =~ / dirty/"),

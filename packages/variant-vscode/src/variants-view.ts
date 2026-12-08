@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, type FSWatcher, watch } from "node:fs";
 import { type ResolvedConfig, readyProbeLine, type VariantRecord, worktreeReport } from "variant-api";
 import { findConfigFile, getVariantsAdoption } from "variant-config";
 import { DEFAULT_MAX_DIFF_LINES } from "variant-config/schema";
@@ -15,6 +15,31 @@ import { createPanelManager } from "./variants-panel.ts";
 import { createVariantsStore, type VariantsStore } from "./variants-store.ts";
 import { type VariantNode, VariantsTreeProvider } from "./variants-tree.ts";
 import { extensionStaticDir, extensionUiHost, type UiHost } from "./variants-ui-host.ts";
+
+/** Refreshes `onChange` when the config file of `root` is written. Arms again when that file appears later. */
+const watchConfigFile = (root: string, onChange: () => void): { arm: () => void; dispose: () => void } => {
+  let current: FSWatcher | undefined;
+  let file: string | undefined;
+  const arm = (): void => {
+    const next = findConfigFile(root);
+    if (next === undefined || next === file) {
+      return;
+    }
+    current?.close();
+    file = next;
+    try {
+      current = watch(next, () => onChange());
+    } catch {
+      current = undefined;
+      file = undefined;
+    }
+  };
+  arm();
+  return {
+    arm,
+    dispose: () => current?.close(),
+  };
+};
 
 export const VIEW_ID = "variant.variants";
 const WORKTREES_VIEW_ID = "variant.worktrees";
@@ -244,11 +269,17 @@ export const registerVariantsView = (context: vscode.ExtensionContext, deps: Vie
         return "dark";
     }
   };
-  const provider = new VariantsTreeProvider(store, readSort, {
-    storagePath: context.globalStorageUri.fsPath,
-    markPath: vscode.Uri.joinPath(context.extensionUri, "media", "vw-mini-icon.svg").fsPath,
-    theme: () => themeOf(vscode.window.activeColorTheme.kind),
-  });
+  const provider = new VariantsTreeProvider(
+    store,
+    readSort,
+    {
+      storagePath: context.globalStorageUri.fsPath,
+      markPath: vscode.Uri.joinPath(context.extensionUri, "media", "vw-mini-icon.svg").fsPath,
+      theme: () => themeOf(vscode.window.activeColorTheme.kind),
+    },
+    (record) => record.worktree ?? deps.root,
+  );
+  const configWatch = watchConfigFile(deps.root, () => provider.refresh());
   /** Slugs whose URL this view already opened after a start. Cleared when play starts that slug again. */
   const opened = new Set<string>();
 
@@ -418,6 +449,8 @@ export const registerVariantsView = (context: vscode.ExtensionContext, deps: Vie
     provider,
     vscode.window.registerFileDecorationProvider(provider),
     vscode.window.onDidChangeActiveColorTheme(() => provider.refresh()),
+    { dispose: () => configWatch.dispose() },
+    { dispose: store.onDidChange(() => configWatch.arm()) },
     { dispose: () => store.dispose() },
     {
       dispose: () => {

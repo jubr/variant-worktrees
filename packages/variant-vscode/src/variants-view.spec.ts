@@ -1483,8 +1483,9 @@ describe("manifest contributions", () => {
   });
 
   it("offers play on down items only, and stop on watching and up items", () => {
-    expect(matches(inline("variant.play")?.when, "variant down removable")).toBe(true);
-    expect(matches(inline("variant.play")?.when, "variant up removable")).toBe(false);
+    expect(matches(inline("variant.play")?.when, "variant down removable has-watch")).toBe(true);
+    expect(matches(inline("variant.play")?.when, "variant down removable")).toBe(false);
+    expect(matches(inline("variant.play")?.when, "variant up removable has-watch")).toBe(false);
     expect(matches(inline("variant.play")?.when, "variant watching removable")).toBe(false);
     expect(matches(inline("variant.stop")?.when, "variant watching removable")).toBe(true);
     expect(matches(inline("variant.stop")?.when, "variant up removable")).toBe(true);
@@ -2110,6 +2111,62 @@ describe("Create variant", () => {
 
     expect(fake.calls).toEqual([]);
     expect(view.store.records().map((entry) => entry.slug)).toEqual(["main", "demo"]);
+  });
+});
+
+describe("play hidden without watches", () => {
+  const contextOf = (slug: string): string | undefined => {
+    const tree = createTreeView.mock.calls[0]?.[1] as {
+      treeDataProvider: {
+        getChildren: () => VariantNode[];
+        getTreeItem: (node: VariantNode) => vscode.TreeItem;
+      };
+    };
+    const node = tree.treeDataProvider
+      .getChildren()
+      .find((entry) => entry.kind === "variant" && entry.record.slug === slug);
+    return node === undefined ? undefined : tree.treeDataProvider.getTreeItem(node).contextValue;
+  };
+
+  it("uses the workspace for main with no worktree, and the worktree for another row", async () => {
+    const root = mkdtempSync(join(tmpdir(), "vw-play-root-"));
+    const worktree = mkdtempSync(join(tmpdir(), "vw-play-work-"));
+    writeFileSync(join(root, "variants.yaml"), "variant:\n  watches:\n    app:\n      dir: .\n");
+    writeFileSync(join(worktree, "variants.yaml"), "variant: {}\n");
+    try {
+      await open([record("demo", { worktree })], { root, hasConfig: () => true });
+
+      expect(contextOf("main")).toBe("variant down main dirty has-watch");
+      expect(contextOf("demo")).toBe("variant down removable clean");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+      rmSync(worktree, { recursive: true, force: true });
+    }
+  });
+
+  it("hides play after variants.yaml loses its watches, without a reload", async () => {
+    const root = mkdtempSync(join(tmpdir(), "vw-play-drop-"));
+    const file = join(root, "variants.yaml");
+    writeFileSync(file, "variant:\n  watches:\n    app:\n      dir: .\n");
+    try {
+      await open([record("main", { worktree: root, implodeClean: false })], { root, hasConfig: () => true });
+      expect(contextOf("main")).toContain("has-watch");
+      const tree = createTreeView.mock.calls[0]?.[1] as {
+        treeDataProvider: { onDidChangeTreeData: (listener: () => void) => { dispose: () => void } };
+      };
+      const refreshed = new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("tree did not refresh")), 2000);
+        tree.treeDataProvider.onDidChangeTreeData(() => {
+          clearTimeout(timer);
+          resolve();
+        });
+      });
+      writeFileSync(file, "variant: {}\n");
+      await refreshed;
+      expect(contextOf("main")).toBe("variant down main dirty");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
 
