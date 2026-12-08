@@ -11,7 +11,8 @@ Onboarding shortens the product to "Variant" or "variants", and the dialog alway
 - The dialog icon is drawn at twice its current size, 40×40 CSS pixels, and stays at the top right of the dialog.
 - The no-config introduction and the empty-list welcome stay `viewsWelcome` on the existing trees. Neither shows the extension icon. Both name the product Variant Worktrees.
 - The one-time notification and its button say Variant Worktrees.
-- The mise checkbox reads `Add variant-cli to mise.toml`.
+- The mise checkbox reads `Add variant-cli to mise.toml`. Cancel and Initialize sit at the right of their row.
+- A package script whose name matches `test` and then later `watch` (`test:watch`, `test-watch`, `test.watch`) is not a detected watch. A later dev watch in the same package still is.
 - Non-goals: the command-palette category stays `Variant:` and the activity-bar container stays titled Variant. `variant init` still writes the same file. Cancel and Initialize stay.
 
 ## Capabilities
@@ -20,7 +21,8 @@ Onboarding shortens the product to "Variant" or "variants", and the dialog alway
 
 ### Modified Capabilities
 
-- `variant-vscode/onboarding`: the dialog heading, intro sentence, detected-values disclosure, prefix row, icon size, and the notification's product name.
+- `variant-vscode/onboarding`: the dialog heading, intro sentence, detected-values disclosure, prefix row, icon size, right-aligned buttons, and the notification's product name.
+- `variant-api/init`: script-watch detection skips a test watch script.
 - `variant-vscode/variants-tree`: the no-config introduction and the empty-list welcome stay `viewsWelcome`, name Variant Worktrees, and show no extension icon.
 
 ## Impact

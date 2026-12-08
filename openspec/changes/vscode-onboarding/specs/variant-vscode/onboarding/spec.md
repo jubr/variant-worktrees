@@ -12,7 +12,7 @@ checked, labelled `Write variants.yaml with autodetected values`, `Add _v-* to .
 prefix as it is typed) and `Add variant-cli to mise.toml`, a collapsed disclosure labelled `Detected values`
 immediately under the first checkbox (after the note that explains an existing `variants.yaml`, when that note is
 shown), a collapsed disclosure labelled `Advanced` immediately above the buttons, and the buttons `Cancel` and
-`Initialize`. Prose in this dialog SHALL name the product `Variant Worktrees` and SHALL NOT call the product `Variant`
+`Initialize` aligned to the right of that row. Prose in this dialog SHALL name the product `Variant Worktrees` and SHALL NOT call the product `Variant`
 or `variants`. The heading `Initialize into workspace` and the filename `variants.yaml` stay as written. The `Detected
 values` disclosure SHALL stay collapsed until the person opens it. It SHALL list what detection found for this
 workspace. Opening the dialog or that disclosure SHALL write no file. The lines, in this order, SHALL be
