@@ -13,6 +13,7 @@ Onboarding shortens the product to "Variant" or "variants", and the dialog alway
 - The one-time notification and its button say Variant Worktrees.
 - The mise checkbox reads `Add variant-cli to mise.toml`. Cancel and Initialize sit at the right of their row.
 - A package script whose name matches `test` and then later `watch` (`test:watch`, `test-watch`, `test.watch`) is not a detected watch. A later dev watch in the same package still is.
+- The Variants tree shows no play control on a down row whose directory has no watches. A watch is one that row's play would start. Dropping those watches hides play without a reload.
 - Non-goals: the command-palette category stays `Variant:` and the activity-bar container stays titled Variant. `variant init` still writes the same file. Cancel and Initialize stay.
 
 ## Capabilities
@@ -23,7 +24,7 @@ Onboarding shortens the product to "Variant" or "variants", and the dialog alway
 
 - `variant-vscode/onboarding`: the dialog heading, intro sentence, detected-values disclosure, prefix row, icon size, right-aligned buttons, and the notification's product name.
 - `variant-api/init`: script-watch detection skips a test watch script.
-- `variant-vscode/variants-tree`: the no-config introduction and the empty-list welcome stay `viewsWelcome`, name Variant Worktrees, and show no extension icon.
+- `variant-vscode/variants-tree`: the no-config introduction and the empty-list welcome stay `viewsWelcome`, name Variant Worktrees, and show no extension icon. A down row shows play only when its directory has a watch play would start.
 
 ## Impact
 

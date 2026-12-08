@@ -24,6 +24,8 @@ See proposal.md for why. The dialog is one webview page (`buildOnboardingHtml`) 
 
 4. **Prefix row is one flex row.** The label and the input share the row; the input takes the remaining width and may shrink. The invalid-prefix message stays outside `Advanced`.
 
+5. **Play follows the watches play would start.** A down row shows the play control only when `loadConfig` for that row's directory reports at least one watch: a listed `variant.watches` entry, or a Vite or NestJS watch detection would start when the file omits `watches`. A package script does not count unless the file lists it. `main` with no worktree uses the workspace folder, the same directory the action uses. The row's context value gains `has-watch`, and the inline `when` clause requires it. Editing `variants.yaml` refreshes the tree so the control appears or disappears without a reload. Alternative: hide play when the runtime record's `watches` map is empty. Rejected: a down variant that has not been started has an empty map and still needs play.
+
 ## Risks / Trade-offs
 
 - [Opening the dialog runs detection, including a Mise environment read] → the same read `init` already does on Initialize. A failure is shown and does not block Cancel.
