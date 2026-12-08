@@ -48,7 +48,7 @@ variant -C /workspace mcp
 
 Serve the variants app as a web page on a local port, the same app as the Variant Worktrees view and panel of the VS Code extension.
 It lists every variant with its state (watching, up, down). `main` stays pinned first.
-The run control is the play icon **variant watch** when the variant is down, and a square stop when it is watching or up.
+The run control is the play icon **variant watch** when the variant is down and that directory has a watch play would start. A down row with no watches shows no play control. A square stop shows when it is watching or up.
 In the editor, after this view starts a watch, the row stays on a loading icon until every watch that has both a URL and a `ready` path has a live pid and a GET of that URL joined with `ready` returns 200.
 The extension log records `[watch] {name} URL try {url}` on the first check and `[watch] {name} URL 200 {url}` on the first 200, and does not repeat them.
 The external browser opens the row URL once when the last 200 arrives.

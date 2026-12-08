@@ -88,7 +88,7 @@ A variant that exists only in the database has a small `d` after the slug.
 
 | Control | What it does |
 | --- | --- |
-| Play | **variant watch**, detached, when the variant is down. The row shows a loading icon until every watch with a URL and a `ready` path has a live pid and answers 200 |
+| Play | **variant watch**, detached, when the variant is down and that directory has a watch play would start. A down row with no watches shows no play control. The row shows a loading icon until every watch with a URL and a `ready` path has a live pid and answers 200 |
 | Stop | brings a watching or up variant down |
 | Open url | opens the URL of the row in the external browser, or in a Cursor browser tab while Alt is held. The browser opens once, when the last watch answers 200 |
 | Explosion | `implode`, on every row except `main`, after a confirmation. It is muted when `implode` would fail: activating it writes the colored implode report to the extension output and asks whether to pass `--force` |
