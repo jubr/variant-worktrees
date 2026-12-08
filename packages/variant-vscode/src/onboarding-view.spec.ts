@@ -194,7 +194,7 @@ describe("the onboarding view", () => {
       expect(existsSync(join(directory, "variants.yaml"))).toBe(false);
       expect(calls).toEqual([]);
       const html = page.view.webview.html;
-      expect(html).toContain("its own postgres database, watch web, and ports.");
+      expect(html).toContain("its own database, watches, and ports.");
       expect(html).toContain(`Abbreviation: ${abbreviate(basename(directory))}`);
       expect(html).toContain("Database: postgres");
       expect(html).toContain("Watch: web (vite)");
@@ -234,7 +234,7 @@ describe("the onboarding view", () => {
     expect(html).toMatch(/<input id="file" type="checkbox" disabled \/>/);
     expect(html).toContain("Abbreviation: w");
     expect(html).toContain("Watch: web (vite)");
-    expect(html).toContain("its own watch web and ports.");
+    expect(html).toContain("its own watches and ports.");
   });
 });
 

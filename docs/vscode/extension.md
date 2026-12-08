@@ -15,11 +15,11 @@ A one-time notification points at the Explorer section too.
 
 **Variant: Initialize in this Repo** (and **Onboard**) shows a dialog titled **Initialize into workspace** in place of the variants tree.
 The icon at the top right is 40×40.
-The intro names Variant Worktrees and only what would be written: a detected database, the detected watches, and ports.
-A database or a watch that was not detected is left out.
+The intro names Variant Worktrees and says `database` and `watches` only when those would be written, without naming the type or the watch keys.
+A database or the watches are left out when none were detected.
 The second sentence stays `This sets up this workspace from what it detects.`
 
-- three checkboxes: write `variants.yaml` with autodetected values, add `<prefix>*` to `.gitignore`, and augment `mise.toml` with the CLI.
+- three checkboxes: write `variants.yaml` with autodetected values, add `<prefix>*` to `.gitignore`, and add variant-cli to `mise.toml`.
   In a workspace that already has a `variants.yaml` the first one is off.
   Under that checkbox, after the note about an existing file, a collapsed **Detected values** list shows the preview: abbreviation, prefix, branch when one was detected, database when one would be written, and each watch with its kind;
 - a collapsed **Advanced** disclosure with **Prefix** and its input on one row (default `_v-`).

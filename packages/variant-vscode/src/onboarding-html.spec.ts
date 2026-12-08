@@ -35,7 +35,7 @@ describe("buildOnboardingHtml", () => {
     expect(html).toMatch(/<input id="prefix" type="text" value="_v-"/);
     expect(html).toContain("Write variants.yaml with autodetected values");
     expect(html).toContain('Add <span id="pattern">_v-*</span> to .gitignore');
-    expect(html).toContain("Augment mise.toml with variant-cli");
+    expect(html).toContain("Add variant-cli to mise.toml");
     expect(html.match(/type="checkbox"[^>]* checked/g)).toHaveLength(3);
     expect(html).toContain(">Cancel</button>");
     expect(html).toContain(">Initialize</button>");
@@ -99,7 +99,7 @@ describe("buildOnboardingHtml", () => {
     );
   });
 
-  it("names a postgres database and the watches that would be written", () => {
+  it("says database and watches without naming them", () => {
     const html = buildOnboardingHtml({
       nonce: "N0NCE",
       cspSource: "vscode-webview-resource:",
@@ -117,11 +117,11 @@ describe("buildOnboardingHtml", () => {
     });
 
     expect(html).toContain(
-      "Variant Worktrees gives every git worktree its own postgres database, watches fe and be, and ports. This sets up this workspace from what it detects.",
+      "Variant Worktrees gives every git worktree its own database, watches, and ports. This sets up this workspace from what it detects.",
     );
   });
 
-  it("names one watch and no database as a single watch clause", () => {
+  it("says watches and no database when only watches were detected", () => {
     const html = buildOnboardingHtml({
       nonce: "N0NCE",
       cspSource: "vscode-webview-resource:",
@@ -131,11 +131,11 @@ describe("buildOnboardingHtml", () => {
     });
 
     expect(html).toContain(
-      "Variant Worktrees gives every git worktree its own watch web and ports. This sets up this workspace from what it detects.",
+      "Variant Worktrees gives every git worktree its own watches and ports. This sets up this workspace from what it detects.",
     );
   });
 
-  it("names a sqlite database and no watches", () => {
+  it("says database and no watches when only a database was detected", () => {
     const html = buildOnboardingHtml({
       nonce: "N0NCE",
       cspSource: "vscode-webview-resource:",
@@ -145,7 +145,7 @@ describe("buildOnboardingHtml", () => {
     });
 
     expect(html).toContain(
-      "Variant Worktrees gives every git worktree its own sqlite database and ports. This sets up this workspace from what it detects.",
+      "Variant Worktrees gives every git worktree its own database and ports. This sets up this workspace from what it detects.",
     );
   });
 

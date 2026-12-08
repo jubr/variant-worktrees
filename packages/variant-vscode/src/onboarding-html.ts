@@ -33,18 +33,6 @@ export type OnboardingPreview = OnboardingDetection | { failure: string };
 
 const INTRO_TAIL = "This sets up this workspace from what it detects.";
 
-const watchClause = (watches: OnboardingWatch[]): string | undefined => {
-  if (watches.length === 0) {
-    return undefined;
-  }
-  if (watches.length === 1) {
-    return `watch ${watches[0]?.key}`;
-  }
-  const keys = watches.map((watch) => watch.key);
-  const last = keys[keys.length - 1];
-  return `watches ${keys.slice(0, -1).join(", ")} and ${last}`;
-};
-
 const joinClauses = (clauses: string[]): string => {
   if (clauses.length === 1) {
     return clauses[0] ?? "ports";
@@ -62,11 +50,10 @@ export const onboardingIntro = (detection: OnboardingPreview): string => {
   const clauses: string[] = [];
   if (!("failure" in detection)) {
     if (detection.database !== undefined) {
-      clauses.push(`${detection.database} database`);
+      clauses.push("database");
     }
-    const watches = watchClause(detection.watches);
-    if (watches !== undefined) {
-      clauses.push(watches);
+    if (detection.watches.length > 0) {
+      clauses.push("watches");
     }
   }
   clauses.push("ports");
@@ -250,7 +237,7 @@ export const buildOnboardingHtml = (options: OnboardingHtmlOptions): string => {
     <p id="file-note" class="note"${hasConfig ? "" : " hidden"}>This workspace already has a variants.yaml, which is left as it is.</p>
     ${detectedBlock(detection)}
     <label><input id="gitignore" type="checkbox" checked /><span>Add <span id="pattern">${DEFAULT_PREFIX}*</span> to .gitignore</span></label>
-    <label><input id="mise" type="checkbox" checked /><span>Augment mise.toml with variant-cli</span></label>
+    <label><input id="mise" type="checkbox" checked /><span>Add variant-cli to mise.toml</span></label>
     <p id="error" class="error" role="alert" hidden></p>
     <p id="problem" class="problem" role="alert" hidden></p>
     <details>
