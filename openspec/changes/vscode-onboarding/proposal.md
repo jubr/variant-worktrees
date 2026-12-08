@@ -5,13 +5,14 @@ Onboarding shortens the product to "Variant" or "variants", and the dialog alway
 ## What Changes
 
 - Onboarding copy uses the product name **Variant Worktrees**. It does not shorten that name to Variant or variants. The dialog heading is **Initialize into workspace**. The filename `variants.yaml` stays as it is.
-- The intro sentence names what detection found for this workspace. It mentions a database only when one was detected, and watches only when some were detected. Ports stay in the sentence.
+- The intro sentence says a database was found only when one was detected, and that watches were found only when some were detected. It does not name the database type or the watch keys. Ports stay in the sentence. The names stay in the detected-values list.
 - Under the `Write variants.yaml with autodetected values` checkbox, a collapsed disclosure lists those detected values. The list is a preview: opening it writes nothing.
 - In **Advanced**, the Prefix label and its text field sit on one row.
 - The dialog icon is drawn at twice its current size, 40×40 CSS pixels, and stays at the top right of the dialog.
 - The no-config introduction and the empty-list welcome stay `viewsWelcome` on the existing trees. Neither shows the extension icon. Both name the product Variant Worktrees.
 - The one-time notification and its button say Variant Worktrees.
-- Non-goals: the command-palette category stays `Variant:` and the activity-bar container stays titled Variant. `variant init` still writes the same file. The other checkboxes, Cancel, and Initialize stay.
+- The mise checkbox reads `Add variant-cli to mise.toml`.
+- Non-goals: the command-palette category stays `Variant:` and the activity-bar container stays titled Variant. `variant init` still writes the same file. Cancel and Initialize stay.
 
 ## Capabilities
 

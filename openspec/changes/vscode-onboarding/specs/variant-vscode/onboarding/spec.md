@@ -9,7 +9,7 @@ the host allows a section; running the command again SHALL focus that section. T
 and scroll when it is taller than the section. Its heading SHALL be `Initialize into workspace`. It SHALL show that
 heading, an intro of two sentences, and the extension icon at 40×40 CSS pixels at the top right, three checkboxes, all
 checked, labelled `Write variants.yaml with autodetected values`, `Add _v-* to .gitignore` (the pattern follows the
-prefix as it is typed) and `Augment mise.toml with variant-cli`, a collapsed disclosure labelled `Detected values`
+prefix as it is typed) and `Add variant-cli to mise.toml`, a collapsed disclosure labelled `Detected values`
 immediately under the first checkbox (after the note that explains an existing `variants.yaml`, when that note is
 shown), a collapsed disclosure labelled `Advanced` immediately above the buttons, and the buttons `Cancel` and
 `Initialize`. Prose in this dialog SHALL name the product `Variant Worktrees` and SHALL NOT call the product `Variant`
@@ -24,11 +24,10 @@ write a `db` key. The implicit SQLite default, which writes no `db` key, is not 
 show a password or any other secret. When detection fails, the disclosure SHALL show that failure message instead of
 the list. The intro's second sentence SHALL be `This sets up this workspace from what it detects.` The first sentence
 SHALL be `Variant Worktrees gives every git worktree its own ` followed by the clauses below and a period. The clauses,
-in this order, omitting one that does not apply, are: `<type> database` when a database was detected, with `<type>` one
-of `postgres`, `mysql`, or `sqlite`; when one watch would be written, `watch <key>`, and when more than one would be
-written, `watches ` plus those keys in write order, separated by `, `, with ` and ` before the last key; and always
-`ports`. Two clauses SHALL be joined with ` and `. Three clauses SHALL be joined with `, ` between the first and the
-second and `, and ` before `ports`. When detection fails, the first sentence SHALL use only the ports clause. The
+in this order, omitting one that does not apply, are: `database` when a database was detected, `watches` when one or
+more watches would be written, and always `ports`. The intro SHALL NOT name the database type or any watch key. Two
+clauses SHALL be joined with ` and `. Three clauses SHALL be joined with `, ` between the first and the second and
+`, and ` before `ports`. When detection fails, the first sentence SHALL use only the ports clause. The
 `Advanced` disclosure SHALL contain the text input `Prefix` holding `_v-`. The label `Prefix` and that input SHALL sit
 on one row, and the input SHALL fill the rest of the row. The disclosure SHALL stay collapsed until the person opens
 it. No button in the dialog SHALL be labelled `Init`. `Cancel` SHALL close the dialog and show the variants list again,
@@ -61,17 +60,17 @@ extension's own files and SHALL use a content security policy with a per-load no
 #### Scenario: Database and watches
 
 - **WHEN** a postgres database was detected and the watches that would be written are `fe` then `be`
-- **THEN** the intro is `Variant Worktrees gives every git worktree its own postgres database, watches fe and be, and ports. This sets up this workspace from what it detects.`
+- **THEN** the intro is `Variant Worktrees gives every git worktree its own database, watches, and ports. This sets up this workspace from what it detects.`
 
 #### Scenario: One watch and no database
 
 - **WHEN** no database setting is detected and the only watch that would be written is `web`
-- **THEN** the intro is `Variant Worktrees gives every git worktree its own watch web and ports. This sets up this workspace from what it detects.`
+- **THEN** the intro is `Variant Worktrees gives every git worktree its own watches and ports. This sets up this workspace from what it detects.`
 
 #### Scenario: SQLite from the environment
 
 - **WHEN** a sqlite database setting was detected and no watch would be written
-- **THEN** the intro is `Variant Worktrees gives every git worktree its own sqlite database and ports. This sets up this workspace from what it detects.`
+- **THEN** the intro is `Variant Worktrees gives every git worktree its own database and ports. This sets up this workspace from what it detects.`
 
 #### Scenario: Detected values
 
