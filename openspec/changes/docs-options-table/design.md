@@ -26,15 +26,18 @@ Registry arguments live on `CommandDefinition.args` (`type`, `required`, optiona
 
 2. **Orange through a `mandatory` span, two colors.** Light shell `#c2410c`, dark shell `#fb923c`, so the mark stays orange on `#F7F7F7` and on `#141414`. One hex fails one of those backgrounds. Inline styles would repeat the color on every row. The asterisk is `<span class="mandatory">*</span>` after one space, in the legend and in a mandatory type cell.
 
-3. **MCP groups are second-level headings; tools stay third-level.** *Basic commands* then *Lifecycle commands*, same membership and order as the Commands page (lifecycle follows the flow: `watch` before `down`, which is not registration order). Tool ids stay `variant_<name>`. Replacing *Available tools* avoids a third heading level. The docs-site helper that collects tool headings must walk both groups instead of stopping at the next `h2`.
+3. **MCP groups are second-level headings; tools stay third-level.** *Basic commands* then *Lifecycle commands*, same membership and order as the Commands page. Tool ids stay `variant_<name>`. Replacing *Available tools* avoids a third heading level. The docs-site helper that collects tool headings must walk both groups instead of stopping at the next `h2`.
 
-4. **Row identity.**
+4. **Registration order matches that flow.** `openspec/specs/variant-api/commands/spec.md` already lists lifecycle as `create`, `provision`, `up`, `watch`, `down`, `deprovision`, `implode`. The array still has `down`, `deprovision`, `watch`, and `commands.spec.ts` pins that. Move the `watch` entry to before `down`. Flat order becomes `bootstrap`, `init`, `config`, `create`, `list`, `status`, `provision`, `up`, `watch`, `down`, `deprovision`, `implode`. Basic commands stay where they are. `LIFECYCLE_COMMANDS` is the socket refusal set and stays in its current order. Help, completions, and MCP tool listing read `commands`, so they follow the new order without a second list.
+
+5. **Row identity.**
    - Commands: one row per `args` entry, in that order. The option cell is the kebab-case long flag. A `short` is the same cell, short first: `-s`, `--slug`. No value placeholder in the cell.
    - MCP: one row per argument the tool takes, camelCase name, same order, same type and mark. A `mcpFixed` name is absent.
    - CLI-only: one row per flag declared on that command, excluding flags added for every command (`-C`, `--json`, `--yaml`, `--log-level`, `-v`, `--help`, `--version`). Positionals (`phase`, the completions shell) stay in the prose and are not rows.
    - Type cell: `string`, `boolean`, or `number` as plain text. A `choice` is its values in order, each in code, joined by ` or ` (`` `yes` or `no` ``). A cleye `Boolean` is `boolean`; a cleye `String` is `string`. The asterisk is present only when `required` is true. CLI-only flags do not set `required`, so none of them get the mark.
+   - The test compares row sequences. It does not sort names before comparing. Commands and MCP for one registry command are the same `args` sequence. MCP drops global flags, so a command that has `slug` and `verbose` starts with `slug` and ends with `verbose` there, as the tables do today. `mcpFixed` names are omitted in place (`detach` stays between `miseInstall` and `reprovision` on Commands, and is absent on MCP). The remaining MCP rows stay in that order.
 
-5. **The check stays in `scripts/docs-site.spec.ts`.** It already builds the site and reads these tables. A source-only parser would not see the rendered span or the stylesheet colors.
+6. **The check stays in `scripts/docs-site.spec.ts`.** It already builds the site and reads these tables. A source-only parser would not see the rendered span or the stylesheet colors.
 
 ## Risks / Trade-offs
 
@@ -46,4 +49,4 @@ Registry arguments live on `CommandDefinition.args` (`type`, `required`, optiona
 
 ## Migration Plan
 
-Edit the three markdown pages and `custom.css`, and update the docs-site assertions. Command and tool anchors do not change. Rollback is reverting that commit. No data or release step.
+Reorder `commands`, then edit the three markdown pages and `custom.css`, and update the docs-site assertions. Command and tool anchors do not change. Rollback is reverting that commit. No data or release step.

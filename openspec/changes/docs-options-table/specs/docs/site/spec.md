@@ -32,13 +32,15 @@ The Commands page, the CLI page, and the MCP server page SHALL each open, before
 
 Each command on the Commands page SHALL have one options table, with one row per argument of that command, in definition order. The columns SHALL be Option, Type, and Description. The option cell SHALL be the long flag in kebab-case. When the argument has a short flag, the cell SHALL show that short flag first and the long flag second (`-s`, `--slug`). The cell SHALL NOT include a value placeholder.
 
-Each tool table on the MCP server page SHALL use the columns Parameter, Type, and Description, with one row per argument the tool takes, in definition order. The parameter cell SHALL be the argument name the tool takes, in camelCase.
+Each tool table on the MCP server page SHALL use the columns Parameter, Type, and Description, with one row per argument the tool takes, in that same definition order. The parameter cell SHALL be the argument name the tool takes, in camelCase. An MCP table SHALL NOT contain a global flag. Where the command takes `slug`, that parameter SHALL be the first row. Where the command takes `verbose`, that parameter SHALL be the last row. Omitting an argument the tool fixes SHALL leave the other rows in place. Rows SHALL NOT be reordered alphabetically.
+
+The Commands table and the MCP table of one command SHALL list the same arguments in the same order, aside from an argument the tool fixes and aside from global flags, which belong to neither table. A CLI-only options table SHALL list that command's own flags in declaration order.
 
 Each CLI-only command SHALL have one options table under its heading, with the columns Option, Type, and Description, and one row per flag that belongs to that command. Flags that apply to every command, and positional words such as the completions shell and `phase`, SHALL NOT be rows of that table. The Global flags table SHALL keep its Flag and Effect columns.
 
 None of these option or parameter tables SHALL have a Required column. A `string`, `boolean`, or `number` type SHALL be that word as plain text. A choice SHALL show its values in definition order, each in code, joined by ` or `. A mandatory type SHALL be followed by a space and an orange `*`. A type that is not mandatory SHALL NOT contain that asterisk. The asterisk SHALL be a `span` of class `mandatory`. The light document shell SHALL color it `#c2410c` and the dark document shell SHALL color it `#fb923c`.
 
-A repository test SHALL fail when a command argument is missing from its Commands table, when an argument the tool takes is missing from its MCP table, when a CLI-only command's own flag is missing from its CLI table, or when a type cell or its mandatory mark disagrees with that argument or flag.
+A repository test SHALL fail when a command argument is missing from its Commands table, when an argument the tool takes is missing from its MCP table, when a CLI-only command's own flag is missing from its CLI table, when those rows are not in definition order, or when a type cell or its mandatory mark disagrees with that argument or flag. The test SHALL compare the rows in order and SHALL NOT sort them first.
 
 #### Scenario: The opening names the mark
 
@@ -70,11 +72,19 @@ A repository test SHALL fail when a command argument is missing from its Command
 - **WHEN** the options table of `variant status` on the built Commands page is read
 - **THEN** the slug row's option cell shows `-s` and `--slug`, with `-s` first
 
+#### Scenario: Create lists the same arguments in the same order
+
+- **WHEN** the options table of `variant create` and the parameters table of `variant_create` are read
+- **THEN** the Commands rows are `--slug`, `--from`, `--pull-ff`, `--mise-install`, `--verbose`, in that order
+- **AND** the MCP rows are `slug`, `from`, `pullFf`, `miseInstall`, `verbose`, in that order
+- **AND** neither table contains `-C`, `--json`, `--yaml`, `--log-level`, `-v`, `--help`, or `--version`
+
 #### Scenario: A fixed tool argument stays off the MCP table
 
 - **WHEN** the parameters table of `variant_watch` on the built MCP page is read
-- **THEN** it has no `detach` row
-- **AND** the options table of `variant watch` on the built Commands page has a `--detach` row whose type is `boolean` and contains no asterisk
+- **THEN** its rows are `slug`, `from`, `pullFf`, `miseInstall`, `reprovision`, `verbose`, in that order, and it has no `detach` row
+- **AND** the options table of `variant watch` on the built Commands page is `--slug`, `--from`, `--pull-ff`, `--mise-install`, `--detach`, `--reprovision`, `--verbose`, in that order
+- **AND** the `--detach` row's type is `boolean` and contains no asterisk
 
 #### Scenario: CLI-only flags are rows and global flags are not
 
@@ -92,5 +102,5 @@ A repository test SHALL fail when a command argument is missing from its Command
 
 #### Scenario: The test matches the registry
 
-- **WHEN** a command argument, a tool parameter, or a CLI-only flag is added or its type or required flag changes, and the tables are left unchanged
+- **WHEN** a command argument, a tool parameter, or a CLI-only flag is added, reordered, or its type or required flag changes, and the tables are left unchanged
 - **THEN** the repository test fails and names that option
