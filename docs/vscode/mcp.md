@@ -64,14 +64,13 @@ It acts in-process, not through the editor.
 [`variant init`](/guide/commands#variant-init) in the working directory of the server.
 It returns what each step did, and `bun`, the check that the Bun on `PATH` is the one Mise pins with a hint when it is not.
 It acts in-process, not through the editor.
-Each of `file`, `gitignore` and `mise` is on unless `false`.
 
 | Parameter | Type | Description |
 | --- | --- | --- |
 | `prefix` | string | Worktree directory prefix, default `_v-` |
-| `file` | boolean | Write `variants.yaml` |
-| `gitignore` | boolean | Add the worktree pattern to `.gitignore` |
-| `mise` | boolean | Add the variant CLI to the Mise configuration |
+| `file` | boolean | Write `variants.yaml`. On unless `false` |
+| `gitignore` | boolean | Add the worktree pattern to `.gitignore`. On unless `false` |
+| `mise` | boolean | Add the variant CLI to the Mise configuration. On unless `false` |
 | `force` | boolean | Replace the `variants.yaml` of this directory when it exists |
 
 ### `variant_config`
@@ -108,29 +107,26 @@ With [`db.multi`](/guide/configuration#db-multi) set it carries `schemas`.
 
 ### `variant_create`
 
-[`variant create`](/guide/commands#variant-create).
-`miseInstall` is `bg`, `sync` or `no`; omitted it is `bg`, and `bg` writes `{worktree}/.cache/variant/mise-install.log`.
-A failure includes the command to run again.
+[`variant create`](/guide/commands#variant-create). A failure includes the command to run again.
 
 | Parameter | Type | Description |
 | --- | --- | --- |
 | `slug` | string | Variant slug; defaults to the current git worktree |
 | `from` | string | Commit, tag, or branch a new variant branch starts at. Omitted, it starts at [`variant.baseBranch`](/guide/configuration#variant-basebranch) |
 | `pullFf` | boolean | Fast-forward the start branch before a new variant branch is created |
-| `miseInstall` | string | `bg`, `sync` or `no` |
+| `miseInstall` | string | `bg`, `sync` or `no`. Omitted, it is `bg`, and `bg` writes `{worktree}/.cache/variant/mise-install.log` |
 | `verbose` | boolean | Full output of quiet steps |
 
 ### `variant_provision`
 
 [`variant provision`](/guide/commands#variant-provision): install, env file, `up`, step and seed commands.
-`miseInstall` is passed through to the create; omitted it is `sync`.
 
 | Parameter | Type | Description |
 | --- | --- | --- |
 | `slug` | string | Variant slug; defaults to the current git worktree |
 | `from` | string | Commit, tag, or branch a new variant branch starts at |
 | `pullFf` | boolean | Fast-forward the start branch before a new variant branch is created |
-| `miseInstall` | string | `bg`, `sync` or `no` |
+| `miseInstall` | string | `bg`, `sync` or `no`. Passed through to create; omitted, it is `sync` |
 | `verbose` | boolean | Full output of quiet steps |
 
 ### `variant_up`
@@ -150,19 +146,19 @@ It returns the mode, worktree, database target, and the port, URL and container 
 
 [`variant watch`](/guide/commands#variant-watch), always detached: a tool call cannot stay attached to a console, so `detach` is fixed and is not a parameter.
 It returns the pids, ports and URLs.
-Each output line is prefixed `[name]` and appended to `.cache/variant/watch.log` in the worktree (see `log` of `variant_status`).
-A detached watch writes no ready-probe line.
-[`output.mode`](/guide/configuration#variant-watches-key-output-mode) `tty` gives a watch a terminal, so color is in that log, and an omitted mode stays `no-tty` here, because this server does not see editor extensions.
-`miseInstall` is passed through to the create; omitted it is `sync`.
 
 | Parameter | Type | Description |
 | --- | --- | --- |
 | `slug` | string | Variant slug; defaults to the current git worktree |
 | `from` | string | Commit, tag, or branch a new variant branch starts at |
 | `pullFf` | boolean | Fast-forward the start branch before a new variant branch is created |
-| `miseInstall` | string | `bg`, `sync` or `no` |
+| `miseInstall` | string | `bg`, `sync` or `no`. Passed through to create; omitted, it is `sync` |
 | `reprovision` | boolean | Drop the schemas before provisioning again |
 | `verbose` | boolean | Full output of quiet steps |
+
+Each output line is prefixed `[name]` and appended to `.cache/variant/watch.log` in the worktree (see `log` of `variant_status`).
+A detached watch writes no ready-probe line.
+[`output.mode`](/guide/configuration#variant-watches-key-output-mode) `tty` gives a watch a terminal, so color is in that log, and an omitted mode stays `no-tty` here, because this server does not see editor extensions.
 
 ### `variant_down`
 
@@ -186,7 +182,6 @@ A `deprovision` step replaces the drop. It refuses `main` and leaves the worktre
 ### `variant_implode`
 
 [`variant implode`](/guide/commands#variant-implode).
-`branchRm` is `yes` or `no`; omitted it is `yes`, and `no` keeps the local branch.
 It refuses `main` and work that is not merged into [`variant.baseBranch`](/guide/configuration#variant-basebranch), including a branch started with `from`; the error names `force`, which overrides the gate.
 There is no `variant_destroy`; `variant_implode` replaces it.
 
@@ -194,5 +189,5 @@ There is no `variant_destroy`; `variant_implode` replaces it.
 | --- | --- | --- |
 | `slug` | string | Variant slug; defaults to the current git worktree |
 | `force` | boolean | Implode work that is not merged and a worktree with local changes |
-| `branchRm` | `yes` or `no` | Remove the local branch after the worktree. Default `yes` |
+| `branchRm` | `yes` or `no` | `yes` or `no`. Omitted, it is `yes`, and `no` keeps the local branch |
 | `verbose` | boolean | Full output of quiet steps |
