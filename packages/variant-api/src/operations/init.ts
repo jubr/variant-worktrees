@@ -35,6 +35,8 @@ export interface InitContext {
   cwd: string;
   /** The Mise executable the caller was given. */
   miseBinPath?: string;
+  /** Replaces `renameSync` for the checkout move. Callers leave it unset. */
+  rename?: (from: string, to: string) => void;
 }
 
 const validatePrefix = (prefix: string): void => {
@@ -157,11 +159,18 @@ const migrateProject = (context: InitContext, options: InitOptions): InitResult 
   }
   const names = symlinkNames(options.symlinks ?? DEFAULT_SYMLINKS);
   mkdirSync(main);
+  const rename = context.rename ?? renameSync;
   for (const entry of readdirSync(directory)) {
     if (entry === name || entry === "mise.local.toml") {
       continue;
     }
-    renameSync(join(directory, entry), join(main, entry));
+    const from = join(directory, entry);
+    try {
+      rename(from, join(main, entry));
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      throw new Error(`Cannot migrate: failed to move ${entry}. ${detail}`);
+    }
   }
   warnTemporaryDirectory(directory);
   const report = () => {};

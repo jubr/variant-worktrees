@@ -10,17 +10,19 @@ import {
   readFileSync,
   readlinkSync,
   realpathSync,
+  renameSync,
   rmSync,
   statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { loadConfig, migrateFile } from "variant-config";
 import { parse as parseYaml } from "yaml";
 import { createVariantClient } from "../index.js";
 import { type LogEvent, setLogSink } from "../log.js";
 import { fakeMise } from "../test/mise-mock.js";
+import { initProject } from "./init.js";
 
 /** Specification: openspec/specs/variant-api/init/spec.md */
 
@@ -730,5 +732,43 @@ describe("init migrates a root checkout", () => {
       miseTrust: { status: "skipped" },
     });
     expect(result.layout?.symlinks?.some((link) => link.name === "AGENTS.md" && link.status === "created")).toBe(true);
+  });
+
+  it("stops a failed second rename, names that entry, and keeps the root", () => {
+    const checkout = checkoutOf(origin);
+    writeFileSync(join(checkout, "aaa.txt"), "a\n");
+    writeFileSync(join(checkout, "zzz.txt"), "z\n");
+    const main = join(checkout, "shop-api");
+    let moved: string | undefined;
+    let failing: string | undefined;
+    let calls = 0;
+
+    let message = "";
+    try {
+      initProject(
+        {
+          cwd: checkout,
+          rename: (from, to) => {
+            calls += 1;
+            const entry = basename(from);
+            if (calls === 2) {
+              failing = entry;
+              throw new Error("EPERM");
+            }
+            moved = entry;
+            renameSync(from, to);
+          },
+        },
+        { bootstrap: "yes", mise: false },
+      );
+    } catch (error) {
+      message = error instanceof Error ? error.message : String(error);
+    }
+
+    expect(message).toContain(`Cannot migrate: failed to move ${failing}`);
+    expect(moved).toBeDefined();
+    expect(existsSync(join(main, moved ?? ""))).toBe(true);
+    expect(existsSync(join(checkout, failing ?? ""))).toBe(true);
+    expect(existsSync(checkout)).toBe(true);
   });
 });
