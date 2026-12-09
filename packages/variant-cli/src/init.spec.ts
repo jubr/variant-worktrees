@@ -95,4 +95,67 @@ describe("variant init", () => {
     expect(result.stderr).toContain("a/b");
     expect(existsSync(join(directory, "variants.yaml"))).toBe(false);
   });
+
+  it("lists the layout flags in help, naming yes and no, with no short flag", async () => {
+    const result = await init("--help");
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain("--bootstrap");
+    expect(result.stdout).toContain("--symlinks");
+    expect(result.stdout).toContain("--main-dir");
+    expect(result.stdout).toContain("--mise-trust");
+    expect(result.stdout).toMatch(/--bootstrap\b[\s\S]*?\byes\b[\s\S]*?\bno\b/);
+    expect(result.stdout).toMatch(/--mise-trust\b[\s\S]*?\byes\b[\s\S]*?\bno\b/);
+    expect(result.stdout).not.toMatch(/-[a-zA-Z], --bootstrap\b/);
+    expect(result.stdout).not.toMatch(/-[a-zA-Z], --symlinks\b/);
+    expect(result.stdout).not.toMatch(/-[a-zA-Z], --main-dir\b/);
+    expect(result.stdout).not.toMatch(/-[a-zA-Z], --mise-trust\b/);
+  });
+
+  it("rejects --bootstrap=true and --mise-trust=true naming yes and no", async () => {
+    const bootstrap = await init("--bootstrap=true");
+
+    expect(bootstrap.exitCode).not.toBe(0);
+    expect(bootstrap.stderr).toMatch(/--bootstrap.*yes.*no/);
+    expect(existsSync(join(directory, "variants.yaml"))).toBe(false);
+
+    const trust = await init("--bootstrap=yes", "--mise-trust=true");
+
+    expect(trust.exitCode).not.toBe(0);
+    expect(trust.stderr).toMatch(/--mise-trust.*yes.*no/);
+    expect(existsSync(join(directory, "variants.yaml"))).toBe(false);
+  });
+
+  it("refuses --symlinks, --main-dir, or --mise-trust without --bootstrap=yes and writes nothing", async () => {
+    for (const args of [["--symlinks", "AGENTS.md"], ["--main-dir", "api"], ["--mise-trust=yes"]]) {
+      const fresh = realpathSync(mkdtempSync(join("/tmp", "variant-cli-init-")));
+      try {
+        const result = await runCommand(
+          ["bun", "run", `${import.meta.dir}/../src/cli.ts`, "init", ...args],
+          [],
+          {},
+          fresh,
+        );
+        expect(result.exitCode).not.toBe(0);
+        expect(result.stderr).toContain("--bootstrap=yes");
+        expect(existsSync(join(fresh, "variants.yaml"))).toBe(false);
+      } finally {
+        rmSync(fresh, { recursive: true, force: true });
+      }
+    }
+  });
+
+  it("moves nothing and omits layout when --bootstrap is omitted", async () => {
+    writeFileSync(join(directory, "README.md"), "stay\n");
+    writeFileSync(join(directory, ".gitignore"), "keep\n");
+
+    const result = await init("--json", "--mise=false");
+    const json = JSON.parse(result.stdout);
+
+    expect(result.exitCode).toBe(0);
+    expect(json).not.toHaveProperty("layout");
+    expect(existsSync(join(directory, "README.md"))).toBe(true);
+    expect(readFileSync(join(directory, ".gitignore"), "utf8")).toContain("keep");
+    expect(readFileSync(join(directory, ".gitignore"), "utf8")).toContain("_v-*");
+  });
 });

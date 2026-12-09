@@ -300,6 +300,14 @@ export interface InitOptions {
   force?: boolean;
   /** The `variant.abbr` to write; derived from the directory name by default. `bootstrap` sets it, the command `init` does not offer it. */
   abbr?: string;
+  /** `yes` migrates the directory into the workspace layout. Omitted and `no` leave the directory as it is. */
+  bootstrap?: "yes" | "no";
+  /** Comma-separated names linked from the root into the checkout. Refused unless `bootstrap` is `yes`. */
+  symlinks?: string;
+  /** Directory name of the checkout inside the root. Refused unless `bootstrap` is `yes`. */
+  mainDir?: string;
+  /** `yes` runs `mise trust --all` in the checkout. Refused unless `bootstrap` is `yes`. */
+  miseTrust?: "yes" | "no";
 }
 
 /** What `init` did, step by step. */
