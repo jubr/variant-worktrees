@@ -7,11 +7,11 @@ The system SHALL provide the command `init` in `variant-api`, reachable as `vari
 (default `_v-`), three booleans that default to true and turn one step off each when false (`file`: write
 `variants.yaml`; `gitignore`: add the worktree pattern to `.gitignore`; `mise`: augment the mise configuration with the CLI), a
 boolean `force`, the choice `bootstrap` with the tokens `yes` and `no` (the CLI flag is `--bootstrap`; omitted it is `no`),
-the optional string `symlinks`, and the choice `miseTrust` with the tokens `yes` and `no` (the CLI flag is `--mise-trust`;
+the optional strings `symlinks` and `mainDir` (the CLI flag is `--main-dir`), and the choice `miseTrust` with the tokens `yes` and `no` (the CLI flag is `--mise-trust`;
 omitted it is `no`). `--bootstrap` and `--mise-trust` SHALL follow
 [specs/variant-api/commands | Choice flags use yes and no](../commands/spec.md#requirement-choice-flags-use-yes-and-no)
-and SHALL have no short flag. `--symlinks` SHALL have no short flag. The MCP tool `variant_init` SHALL accept
-`bootstrap`, `symlinks`, and `miseTrust`, and SHALL NOT require them. When `bootstrap` is `no`, `init` SHALL act on the
+and SHALL have no short flag. `--symlinks` and `--main-dir` SHALL have no short flag. The MCP tool `variant_init` SHALL accept
+`bootstrap`, `symlinks`, `mainDir`, and `miseTrust`, and SHALL NOT require them. When `bootstrap` is `no`, `init` SHALL act on the
 current directory. When `bootstrap` is `yes`, the layout steps of
 [Init migrates a root checkout into the workspace layout](#requirement-init-migrates-a-root-checkout-into-the-workspace-layout)
 SHALL use that directory as the workspace root, and the file, gitignore, mise, and bun-check steps SHALL run in `{main}`
@@ -19,7 +19,7 @@ rather than in the root. When the editor runs it, that directory SHALL be the on
 directory in [specs/variant-vscode/onboarding | Init runs in the main checkout](../../variant-vscode/onboarding/spec.md#requirement-init-runs-in-the-main-checkout).
 The CLI and the MCP tool SHALL keep using the process working directory. It SHALL return what each
 step did: the path of the written file or `null`, whether `.gitignore` and the mise configuration changed, and the detected
-values. A `prefix` that is empty or contains a path separator SHALL be refused before anything is written. `symlinks` or
+values. A `prefix` that is empty or contains a path separator SHALL be refused before anything is written. `symlinks`, `mainDir`, or
 `miseTrust` passed while `bootstrap` is `no` SHALL be refused before anything is written, and the error SHALL name
 `--bootstrap=yes`.
 
@@ -58,7 +58,7 @@ values. A `prefix` that is empty or contains a path separator SHALL be refused b
 
 #### Scenario: Layout flags need bootstrap
 
-- **WHEN** a person runs `variant init --symlinks AGENTS.md` or `variant init --mise-trust=yes`
+- **WHEN** a person runs `variant init --symlinks AGENTS.md`, `variant init --main-dir api`, or `variant init --mise-trust=yes`
 - **THEN** the command fails naming `--bootstrap=yes` and writes nothing
 
 #### Scenario: Invalid bootstrap token
@@ -69,9 +69,9 @@ values. A `prefix` that is empty or contains a path separator SHALL be refused b
 #### Scenario: Help and tool
 
 - **WHEN** `variant init --help` and the MCP tool list are read
-- **THEN** the help lists `--bootstrap`, `--symlinks`, and `--mise-trust`, and `--bootstrap` and `--mise-trust` name `yes` and `no`
-- **AND** none of those three flags has a short flag
-- **AND** `variant_init` offers `bootstrap`, `symlinks`, and `miseTrust`, none required
+- **THEN** the help lists `--bootstrap`, `--symlinks`, `--main-dir`, and `--mise-trust`, and `--bootstrap` and `--mise-trust` name `yes` and `no`
+- **AND** none of those four flags has a short flag
+- **AND** `variant_init` offers `bootstrap`, `symlinks`, `mainDir`, and `miseTrust`, none required
 
 ### Requirement: Existing configuration
 
@@ -108,9 +108,11 @@ command and SHALL NOT by itself undo a move. The file step then follows
 
 When `bootstrap` is `yes`, `init` SHALL turn the directory it acts on into the workspace root of
 [specs/variant-api/bootstrap](../bootstrap/spec.md) without renaming or removing that directory. The directory's device
-and inode SHALL stay unchanged. `{root}` SHALL be that directory. `{main}` SHALL be the last path segment of the URL of
-the remote `origin`, by the rule of
-[specs/variant-api/bootstrap | Names of the layout](../bootstrap/spec.md#requirement-names-of-the-layout), when
+and inode SHALL stay unchanged. `{root}` SHALL be that directory. `{main}` SHALL be `mainDir` when given. A `mainDir` SHALL be a plain
+directory name, not empty, not `.` or `..`, and without a path separator, or be refused before anything is created, by the rule of
+[specs/variant-api/bootstrap | Names of the layout](../bootstrap/spec.md#requirement-names-of-the-layout). When `mainDir` is
+omitted, `{main}` SHALL be the last path segment of the URL of
+the remote `origin`, by that same rule, when
 `git remote get-url origin` succeeds and that segment is a plain directory name. Otherwise `{main}` SHALL be the
 basename of the directory. No fetch SHALL be performed. A `{main}` that is empty, `.`, `..`, or contains a path
 separator SHALL be refused before anything is created.
@@ -126,8 +128,10 @@ already exists, `init` SHALL refuse before moving anything with `Cannot migrate:
 path. An unsafe `symlinks` entry SHALL be refused before anything is created, by the rule of
 [specs/variant-api/bootstrap | Symlinks into the checkout](../bootstrap/spec.md#requirement-symlinks-into-the-checkout).
 
-On success `init` SHALL create `{root}/{main}` and move every other directory entry into it, including names that start
-with `.`, except a `mise.local.toml` already at `{root}`, which SHALL stay at `{root}` unchanged. It SHALL then create
+On success `init` SHALL create `{root}/{main}` and move every other directory entry into it. Every name that starts
+with `.` SHALL move with the rest, including `.git`, `.gitignore`, and any other such name. A move that skips those
+names SHALL NOT satisfy this requirement. The only exception is a `mise.local.toml` already at `{root}`, which SHALL
+stay at `{root}` unchanged. It SHALL then create
 the symlinks of `symlinks` (default `.agents,.vscode,AGENTS.md,CONTRIBUTING.md,CLAUDE.md`) and write
 `{root}/mise.local.toml` as
 [specs/variant-api/bootstrap | Symlinks into the checkout](../bootstrap/spec.md#requirement-symlinks-into-the-checkout)
@@ -166,10 +170,22 @@ SHALL render `layout`.
 - **THEN** `{main}` is `var-work`
 - **AND** the entries are in `/work/var-work/var-work`
 
+#### Scenario: Explicit checkout directory
+
+- **WHEN** `origin` ends in `shop-api.git` and a person runs `variant init --bootstrap=yes --main-dir api`
+- **THEN** `{main}` is `api`
+- **AND** the abbreviation written for the checkout is the abbreviation of `api`
+
+#### Scenario: Invalid checkout directory
+
+- **WHEN** a person runs `variant init --bootstrap=yes --main-dir a/b`, `--main-dir ..`, or `--main-dir ""`
+- **THEN** the command fails naming `mainDir` and moves nothing
+
 #### Scenario: Dotfiles move
 
-- **WHEN** the checkout holds `.gitignore` and `src`
-- **THEN** both are in `{main}` and neither remains at `{root}`
+- **WHEN** the checkout holds `.git`, `.gitignore`, `.github`, and `src`
+- **THEN** all four are in `{main}`
+- **AND** none of them remains at `{root}`
 
 #### Scenario: Existing mise file stays at the root
 

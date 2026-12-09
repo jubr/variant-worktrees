@@ -4,7 +4,7 @@
 
 The `variant init` section of the Commands page SHALL explain `--bootstrap` (`yes` or `no`, default `no`): with `yes`
 the directory is not renamed or removed, its entries move into `{main}`, `{main}` is the last segment of the `origin`
-URL or else the directory's basename, and `--symlinks`, `mise.local.toml`, and `--mise-trust` then follow
+URL or else the directory's basename, unless `--main-dir` names it, and `--symlinks`, `mise.local.toml`, and `--mise-trust` then follow
 `variant bootstrap` before the other init steps run in `{main}`. That section SHALL link to the Workspace page. The
 Workspace page SHALL say that `variant init --bootstrap=yes` migrates a checkout that is already the open folder, that
 the folder is not renamed, and SHALL link to `/guide/commands#variant-init`.
@@ -12,7 +12,7 @@ the folder is not renamed, and SHALL link to `/guide/commands#variant-init`.
 #### Scenario: Commands page
 
 - **WHEN** the `variant init` section of the built Commands page is read
-- **THEN** it contains `--bootstrap`, `--symlinks`, `--mise-trust`, and `mise.local.toml`
+- **THEN** it contains `--bootstrap`, `--symlinks`, `--main-dir`, `--mise-trust`, and `mise.local.toml`
 - **AND** it says the folder is not renamed
 - **AND** it links to `/guide/workspace`
 

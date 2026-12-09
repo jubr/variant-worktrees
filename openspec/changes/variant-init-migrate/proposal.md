@@ -4,17 +4,16 @@ A git checkout that is already the editor workspace sits at that folder's root. 
 
 ## What Changes
 
-- `variant init` gains `--bootstrap=yes|no` (default `no`). With `yes`, the directory it acts on (`-C`, otherwise the working directory) becomes the workspace root and is not renamed or removed. The command creates `{main}` inside it and moves every other entry into `{main}`, including `.git` and other dotfiles. `{main}` is the last path segment of the `origin` URL, by the same rule as `variant bootstrap`, or the directory's basename when there is no `origin`.
-- That step then creates the symlinks of `--symlinks` and writes `mise.local.toml`, both as `variant bootstrap` does, and honors `--mise-trust` (`yes|no`, default `no`) the same way. The existing init steps then run in `{main}`.
-- The onboarding dialog gains an unchecked checkbox above the `variants.yaml` checkbox, labelled `Migrate to workspace layout.`, with the word `workspace` linking to `https://jubr.github.io/variant-worktrees/guide/workspace`. Checked, Initialize runs `init` with `--bootstrap=yes`, the default symlink list, and `--mise-trust=no`. The checkbox is unchecked and disabled when that directory is not a simple root checkout.
+- `variant init` gains `--bootstrap=yes|no` (default `no`). With `yes`, the directory it acts on (`-C`, otherwise the working directory) becomes the workspace root and is not renamed or removed. The command creates `{main}` inside it and moves every other entry into `{main}`, including every name that starts with `.`: `.git`, `.gitignore`, and the rest. A move that skips dotfiles does not count. `{main}` is the last path segment of the `origin` URL, by the same rule as `variant bootstrap`, or the directory's basename when there is no `origin`.
+- That step then creates the symlinks of `--symlinks` and writes `mise.local.toml`, both as `variant bootstrap` does, and honors `--mise-trust` (`yes|no`, default `no`) and `--main-dir` the same way. The existing init steps then run in `{main}`.
+- The onboarding dialog keeps migration opt-in: an unchecked checkbox above the `variants.yaml` checkbox, labelled `Migrate to workspace layout.`, with the word `workspace` linking to `https://jubr.github.io/variant-worktrees/guide/workspace`. Checking it shows an indented block of rows in the same shape as the Prefix row: a `Symlinks` csv prefilled with the default symlink names that exist in the checkout, a `main-dir` input prefilled with the derived name, and `Mise` radios with `don't trust` selected and `trust` unselected. The checkbox order under that is `variants.yaml`, then `Add variant-cli to mise.toml`, then `.gitignore`.
 - The Commands page, the Workspace page, the READMEs, and the changelog describe the flag.
 
 Not in this change:
 
 - Changing `variant bootstrap`. It still clones a URL into a new root folder.
 - Renaming or deleting the directory the editor has open.
-- Dialog controls for `--symlinks` or `--mise-trust`. The checkbox uses the defaults; the CLI can pass either flag.
-- Installing Mise tools. `mise trust` runs only when `--mise-trust=yes`.
+- Installing Mise tools. `mise trust` runs only when `trust` is chosen. The CLI and the onboarding radios both default to not trusting.
 - Moving a linked worktree, or a checkout that already has other worktrees.
 
 ## Capabilities
@@ -23,8 +22,8 @@ Not in this change:
 
 ### Modified Capabilities
 
-- `variant-api/init`: `--bootstrap=yes` moves a root git checkout into `{main}` inside the same directory, then links, writes `mise.local.toml`, optionally trusts Mise, and runs the existing init steps in `{main}`. `--symlinks` and `--mise-trust` match `variant bootstrap`.
-- `variant-vscode/onboarding`: the first checkbox is `Migrate to workspace layout.`, unchecked, with `workspace` linked to the Workspace guide, and enabled only for a simple root checkout.
+- `variant-api/init`: `--bootstrap=yes` moves a root git checkout into `{main}` inside the same directory, including every dotfile (`.git`, `.gitignore`, and the rest), then links, writes `mise.local.toml`, optionally trusts Mise, and runs the existing init steps in `{main}`. `--symlinks`, `--main-dir`, and `--mise-trust` match `variant bootstrap`.
+- `variant-vscode/onboarding`: migration is an unchecked first checkbox. Checking it shows indented `Symlinks`, `main-dir`, and `Mise` trust radios. `Add variant-cli to mise.toml` sits above the `.gitignore` checkbox.
 - `docs/site`: the `variant init` section explains `--bootstrap` and links to the Workspace page.
 
 ## Impact

@@ -7,11 +7,12 @@ the Variant Worktrees section of the Explorer: the section SHALL show the dialog
 the dialog is open, be revealed, expanded and focused (the Explorer opens when it is hidden), and take the most space
 the host allows a section; running the command again SHALL focus that section. The dialog SHALL fit a narrow sidebar
 and scroll when it is taller than the section. Its heading SHALL be `Initialize into workspace`. It SHALL show that
-heading, an intro of two sentences, and the extension icon at 40×40 CSS pixels at the top right, four checkboxes. The
-first checkbox SHALL be unchecked and labelled `Migrate to workspace layout.`; the word `workspace` in that label SHALL
-be a link to `https://jubr.github.io/variant-worktrees/guide/workspace`. The other three SHALL be checked, labelled
-`Write variants.yaml with autodetected values`, `Add _v-* to .gitignore` (the pattern follows the
-prefix as it is typed) and `Add variant-cli to mise.toml`, a collapsed disclosure labelled `Detected values`
+heading, an intro of two sentences, and the extension icon at 40×40 CSS pixels at the top right, four checkboxes, in this
+order. The first checkbox SHALL be unchecked and labelled `Migrate to workspace layout.`; the word `workspace` in that
+label SHALL be a link to `https://jubr.github.io/variant-worktrees/guide/workspace`. Migration SHALL be opt-in: the
+checkbox starts unchecked, and its suboptions stay hidden until the person checks it. The next three SHALL be checked,
+labelled `Write variants.yaml with autodetected values`, `Add variant-cli to mise.toml`, and `Add _v-* to .gitignore`
+(the pattern follows the prefix as it is typed), a collapsed disclosure labelled `Detected values`
 immediately under the `Write variants.yaml with autodetected values` checkbox (after the note that explains an existing `variants.yaml`, when that note is
 shown), a collapsed disclosure labelled `Advanced` immediately above the buttons, and the buttons `Cancel` and
 `Initialize` aligned to the right of that row. Prose in this dialog SHALL name the product `Variant Worktrees` and SHALL NOT call the product `Variant`
@@ -47,7 +48,8 @@ The migrate checkbox SHALL follow
 #### Scenario: Open
 
 - **WHEN** the command runs in a workspace without `variants.yaml`
-- **THEN** the Variant Worktrees section is expanded and focused and shows the heading `Initialize into workspace`, the intro, the extension icon at 40×40 CSS pixels at the top right, the unchecked checkbox `Migrate to workspace layout.`, three checked checkboxes, a collapsed `Detected values`, a collapsed `Advanced`, and the buttons `Cancel` and `Initialize`
+- **THEN** the Variant Worktrees section is expanded and focused and shows the heading `Initialize into workspace`, the intro, the extension icon at 40×40 CSS pixels at the top right, the unchecked checkbox `Migrate to workspace layout.`, then the checked checkboxes `Write variants.yaml with autodetected values`, `Add variant-cli to mise.toml`, and `Add _v-* to .gitignore`, a collapsed `Detected values`, a collapsed `Advanced`, and the buttons `Cancel` and `Initialize`
+- **AND** the Symlinks, main-dir, and Mise rows are not shown
 - **AND** the Prefix input is not shown until `Advanced` is opened
 - **AND** the detected-value lines are not shown until `Detected values` is opened
 
@@ -118,7 +120,7 @@ The migrate checkbox SHALL follow
 #### Scenario: Prefix changed
 
 - **WHEN** a person opens `Advanced` and types `wt-` as the prefix
-- **THEN** the second of the three checked labels reads `Add wt-* to .gitignore` and `Initialize` writes `variant.prefix: wt-`
+- **THEN** the `.gitignore` checkbox label reads `Add wt-* to .gitignore` and `Initialize` writes `variant.prefix: wt-`
 
 #### Scenario: Unchecked step
 
@@ -247,14 +249,30 @@ When the opened workspace folder has no `.git` directory, onboarding SHALL choos
 The first checkbox of the initialization dialog SHALL be labelled `Migrate to workspace layout.` The word `workspace`
 SHALL be a link to `https://jubr.github.io/variant-worktrees/guide/workspace`. Activating that link SHALL open the URL
 outside the webview and SHALL NOT toggle the checkbox, close the dialog, navigate the webview, or write a file. The
-checkbox SHALL start unchecked. It SHALL be enabled only when
-[specs/variant-api/init | Init migrates a root checkout into the workspace layout](../../variant-api/init/spec.md#requirement-init-migrates-a-root-checkout-into-the-workspace-layout)
-would accept `--bootstrap=yes` for the onboarding directory. When it is enabled, a note under it SHALL read
-`Moves this checkout into <main> and leaves this folder in place.` with `<main>` the `{main}` that command would use.
-When it is disabled, that note SHALL be hidden and the checkbox SHALL show the same sentence the command would fail
-with, in the same order of conditions. A disabled checkbox SHALL NOT be checkable, and `Initialize` SHALL then run
-`init` with `bootstrap` omitted. When the person checks it, `Initialize` SHALL run `init` with `bootstrap` `yes`, the
-default symlink list, and `miseTrust` omitted, together with the other checkbox choices and the typed prefix. On
+checkbox SHALL start unchecked. It SHALL be enabled only when the onboarding directory is a simple root checkout as
+specified in
+[specs/variant-api/init | Init migrates a root checkout into the workspace layout](../../variant-api/init/spec.md#requirement-init-migrates-a-root-checkout-into-the-workspace-layout).
+An existing derived `{main}` SHALL NOT disable the checkbox. When it is disabled, the checkbox SHALL show the same
+sentence that command would fail with for not being a checkout, having other worktrees, or already being the main
+checkout, in that order. Checking it is what opts into migration. While it is unchecked or disabled, the indented
+suboptions SHALL be hidden and `Initialize` SHALL omit `bootstrap`, `symlinks`, `mainDir`, and `miseTrust`. While it is
+checked, an indented block SHALL appear under the checkbox and above the `variants.yaml` checkbox. The block SHALL hold
+a note and three rows. Each row SHALL place its label and its control on one line, and the control SHALL fill the rest
+of the line, as the `Prefix` row does. The note SHALL read `Moves this checkout into <main> and leaves this folder in
+place.`, and `<main>` SHALL be the current `main-dir` input. The rows, in order, SHALL be:
+
+1. Label `Symlinks` and a text input holding a comma-separated list. Its initial value SHALL be the names from the
+   default list `.agents,.vscode,AGENTS.md,CONTRIBUTING.md,CLAUDE.md` that exist in the checkout, in that order, joined
+   by `,`. Absent names SHALL be omitted. The person MAY edit the list.
+2. Label `main-dir` and a text input. Its initial value SHALL be the `{main}` derived for the directory. The person MAY
+   edit it. An empty value, `.`, `..`, or a path separator SHALL disable `Initialize` and show the reason. A value whose
+   directory already exists SHALL disable `Initialize` and show `Cannot migrate: <path> already exists.`
+3. Label `Mise` and two radio buttons, `trust` and `don't trust`. When the block appears, `don't trust` SHALL be selected.
+   Exactly one SHALL be selected.
+
+`Initialize` with the checkbox checked SHALL pass `bootstrap` `yes`, `symlinks` as the current Symlinks field, `mainDir`
+as the current main-dir field, and `miseTrust` `yes` when `trust` is selected and `no` when `don't trust` is selected,
+together with the other checkbox choices and the typed prefix. On
 success the confirmation SHALL name the folder that stayed and `{main}`, the opened `variants.yaml` SHALL be the one in
 `{main}`, and the opened folder SHALL be the same directory as before. Checking the box and pressing `Cancel` SHALL
 move nothing. A failure SHALL leave the dialog open with the command's message and SHALL NOT move entries back.
@@ -269,7 +287,24 @@ move nothing. A failure SHALL leave the dialog open with the command's message a
 
 - **WHEN** the onboarding directory is `/work/var-work`, a simple root checkout whose `origin` ends in `shop-api.git`, and `/work/var-work/shop-api` does not exist
 - **THEN** the migrate checkbox is enabled and unchecked
+- **AND** the Symlinks, main-dir, and Mise rows are not shown
+
+#### Scenario: Checking shows the suboptions
+
+- **WHEN** the onboarding directory is `/work/var-work`, a simple root checkout whose `origin` ends in `shop-api.git`, it has `AGENTS.md` and `CONTRIBUTING.md` and no `.agents`, `.vscode`, or `CLAUDE.md`, and a person checks the box
+- **THEN** the three rows are indented under the checkbox, each label and control on one line
+- **AND** `Symlinks` holds `AGENTS.md,CONTRIBUTING.md`
+- **AND** `main-dir` holds `shop-api`
+- **AND** `don't trust` is selected and `trust` is not
 - **AND** the note reads `Moves this checkout into shop-api and leaves this folder in place.`
+- **AND** no file was written
+
+#### Scenario: Edited suboptions
+
+- **WHEN** the onboarding directory is `/work/var-work`, a simple root checkout whose `origin` ends in `shop-api.git`, and the person checks the box, sets `Symlinks` to `AGENTS.md`, sets `main-dir` to `api`, selects `trust`, and presses `Initialize`
+- **THEN** `init` receives `symlinks` `AGENTS.md`, `mainDir` `api`, and `miseTrust` `yes`
+- **AND** the checkout is in `api`
+- **AND** the note reads `Moves this checkout into api and leaves this folder in place.`
 
 #### Scenario: Disabled when the folder is not a root checkout
 
@@ -289,18 +324,20 @@ move nothing. A failure SHALL leave the dialog open with the command's message a
 - **THEN** the migrate checkbox is unchecked and disabled
 - **AND** the reason is `This folder is already the main checkout of a workspace.`
 
-#### Scenario: Disabled when the checkout directory exists
+#### Scenario: Checkout directory already exists
 
-- **WHEN** the onboarding directory is a simple root checkout and `{main}` already exists
-- **THEN** the migrate checkbox is unchecked and disabled
+- **WHEN** the onboarding directory is a simple root checkout and the derived `{main}` already exists, and a person checks the box
+- **THEN** the checkbox stays enabled
+- **AND** `Initialize` is disabled
 - **AND** the reason is `Cannot migrate: <path> already exists.` naming that path
+- **AND** typing a `main-dir` whose directory does not exist enables `Initialize`
 
 #### Scenario: Initialize migrates
 
 - **WHEN** a person checks `Migrate to workspace layout.` and presses `Initialize` with the other defaults
-- **THEN** the opened folder is the same directory as before, its entries are in `{main}`, the default symlinks and `mise.local.toml` are at that folder, and `variants.yaml` in `{main}` opens in the editor
+- **THEN** the opened folder is the same directory as before, its entries are in `{main}`, the links match the `Symlinks` field, `mise trust --all` has not run, `mise.local.toml` is at that folder, and `variants.yaml` in `{main}` opens in the editor
 - **AND** the confirmation names the folder that stayed and `{main}`
-- **AND** `init` was run with `bootstrap` `yes` and without a custom `symlinks` or `miseTrust`
+- **AND** `init` was run with `bootstrap` `yes`, `mainDir` `shop-api`, `miseTrust` `no`, and `symlinks` equal to the detected names
 
 #### Scenario: Cancel after checking
 

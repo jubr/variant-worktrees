@@ -10,12 +10,11 @@ See proposal.md for why an already-open checkout needs a different root.
 
 - Add `--bootstrap=yes|no` to `init` so the directory the editor has open becomes `{root}` and the checkout moves to `{root}/{main}`.
 - Reuse the bootstrap symlink, `mise.local.toml`, trust, and temporary-directory behavior instead of a second copy of those rules.
-- Surface the same choice as the first onboarding checkbox, with `workspace` opening the published Workspace guide.
+- Surface migration as an opt-in onboarding checkbox. Checking it reveals indented `Symlinks`, `main-dir`, and `Mise` trust radios. `workspace` opens the published Workspace guide.
 
 **Non-Goals:**
 
 - A new root folder named by the abbreviation. That remains `variant bootstrap`.
-- Dialog fields for `--symlinks` or `--mise-trust`.
 - Rolling a partial move back.
 - Teaching the editor to retarget tabs that pointed at files in the old root.
 
@@ -23,11 +22,11 @@ See proposal.md for why an already-open checkout needs a different root.
 
 ### The open directory is `{root}`
 
-`--bootstrap=yes` uses the directory `init` already acts on (`-C`, the working directory, or the onboarding directory). It creates `{main}` inside it and renames every other entry into that child. It does not `rename` the directory itself, so the editor's workspace path stays. Alternative considered: call `bootstrap`'s "create `{abbr}/` then clone" path and delete the old checkout. That changes the path VS Code and Cursor have open, which is the constraint this change exists to keep.
+`--bootstrap=yes` uses the directory `init` already acts on (`-C`, the working directory, or the onboarding directory). It creates `{main}` inside it and renames every other entry into that child, reading names that start with `.` as well as the rest. `.git`, `.gitignore`, and every other dotfile move. A shell glob that skips dotfiles does not implement this. It does not `rename` the directory itself, so the editor's workspace path stays. Alternative considered: call `bootstrap`'s "create `{abbr}/` then clone" path and delete the old checkout. That changes the path VS Code and Cursor have open, which is the constraint this change exists to keep.
 
 ### `{main}` comes from `origin`, then the basename
 
-`git remote get-url origin` with no fetch, then `checkoutName`. No `origin`, or a URL `checkoutName` cannot name, falls back to `basename` of the directory. No `--main-dir` on `init`: the checkbox has no room for it, and a wrong name is fixed by renaming the child after a refused run (the command refuses when that child already exists). Alternative considered: also accept `--main-dir`. Left off so the CLI and the checkbox stay the same operation.
+`git remote get-url origin` with no fetch, then `checkoutName`. No `origin`, or a URL `checkoutName` cannot name, falls back to `basename` of the directory. `--main-dir` overrides that name with the same plain-name rule as `variant bootstrap`. The dialog input is that override: it starts as the derived name and `Initialize` sends the current text as `mainDir`. An invalid name, or a name whose directory already exists, disables `Initialize` and leaves the checkbox checked so the person can type another name.
 
 ### Reuse the bootstrap steps after the move
 
@@ -35,11 +34,11 @@ After the renames, call the existing link, Mise-file, trust, and warn helpers wi
 
 `mise.local.toml` is the one entry that does not move. The next step writes that path at `{root}`; moving it first would hide a real credential file inside the checkout and replace it with placeholders. An existing file stays and is reported `exists`.
 
-`--symlinks` and `--mise-trust` are the bootstrap arguments, copied onto the `init` command definition. They are refused unless `--bootstrap=yes`, so a plain `variant init --mise-trust=yes` does not start trusting a checkout that was not migrated. Both stay `yes|no` choices. The init step flags stay booleans.
+`--symlinks`, `--main-dir`, and `--mise-trust` are the bootstrap arguments, copied onto the `init` command definition. They are refused unless `--bootstrap=yes`. `--mise-trust` stays a `yes|no` choice, omitted means `no`. The init step flags stay booleans. The dialog uses the same default: when the block appears, `don't trust` is selected, and `Initialize` sends `no` until the person picks `trust`. The `Symlinks` input is a csv, prefilled with the default names that exist in the checkout, in default-list order. The person can edit it. An empty field sends `--symlinks ""`.
 
 ### One predicate for the CLI and the checkbox
 
-A directory is a simple root checkout when it is the git toplevel, `.git` is a directory, `git worktree list` has no other worktree, and the parent has none of the default symlink names pointing into it. `init` and the dialog use that predicate and the same four sentences (not a checkout, other worktrees, already the main checkout, `{main}` exists), first match wins. The dialog computes this when it opens and does not write. The checkbox is disabled when the predicate fails or `{main}` exists; `Initialize` then omits `bootstrap`. Checked, it sends `bootstrap: "yes"` and omits `symlinks` and `miseTrust`.
+A directory is a simple root checkout when it is the git toplevel, `.git` is a directory, `git worktree list` has no other worktree, and the parent has none of the default symlink names pointing into it. `init` and the dialog use that predicate and the same four sentences (not a checkout, other worktrees, already the main checkout, `{main}` exists), first match wins. The dialog computes this when it opens and does not write. The checkbox is disabled when the predicate fails. An existing `{main}` does not disable it: checking the box shows the rows, and `Initialize` stays disabled until `main-dir` names a free directory. Unchecked, `Initialize` omits `bootstrap`, `symlinks`, `mainDir`, and `miseTrust`. Checked, it sends those three fields with `bootstrap: "yes"`. The rows are indented under the checkbox, each label and control on one line like `Prefix`, and they stay hidden until the box is checked. The checkbox order under the block is `variants.yaml`, `Add variant-cli to mise.toml`, then the `.gitignore` line.
 
 The link is an anchor whose href is `https://jubr.github.io/variant-worktrees/guide/workspace`. The click posts that URL to the extension host, which opens it with the editor's external opener. The webview does not navigate, so the content security policy gains no new origin.
 
