@@ -59,6 +59,7 @@ Any extra commands or functionality that you add must also be added to the [`REA
   Links to a command read ``[`variant <name>`](…#variant-<name>)``
 - a new flag, output format, or configuration key appears wherever its command or section is described.
   Record the change in `CHANGELOG.md`.
+- A command's options are that table (parameters on the MCP server page), with the mandatory mark instead of a Required column.
 - Binary-like flags are added as `yes|no` (not `true|false`) to facilitate future additional values.
 
 ## Tool execution
