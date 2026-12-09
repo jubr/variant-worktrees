@@ -8,6 +8,8 @@
 
 ### Changed
 
+- `variant init` and `variant bootstrap` take `--variants-yaml`, `--gitignore` and `--mise-variant` as `yes` or `no` (MCP `variantsYaml`, `gitignore`, `miseVariant`). Default `yes`. The library options stay the booleans `file`, `gitignore` and `mise`.
+- Commands, the CLI page, and the MCP server list each option in a table. A mandatory type is followed by an orange `*`, and those tables have no Required column. Each command section opens with what the command does, then example command lines, then that table; longer notes follow it. The MCP server groups tools under Basic commands and Lifecycle commands. Registered lifecycle commands list `watch` before `down`.
 - The Variants tree shows no play control on a down row whose directory has no watches. A watch is one that row's play would start. Dropping those watches hides play without a reload.
 - The onboarding dialog is titled **Initialize into workspace**. Its intro names Variant Worktrees and says database and watches only when those would be written, without naming the type or the watch keys, and always ports. The mise checkbox reads `Add variant-cli to mise.toml`. Cancel and Initialize sit at the right. A `test:watch` script is not a detected watch. A collapsed **Detected values** list under the variants.yaml checkbox shows the preview. Prefix and its input sit on one row. The dialog icon is 40×40. The tree welcomes stay `viewsWelcome` with no icon: `Variant Worktrees is not initialized in this workspace.` and `Variant Worktrees is not initialized, but no worktrees have been created yet.` The notification is `Detected <detected>, want to bootstrap Variant Worktrees in this repo?` with **Bootstrap Variant Worktrees**.
 

@@ -95,19 +95,25 @@ const miseInstallOf = (
 
 const stepArg = (name: string, description: string): ArgDefinition => ({
   name,
-  description: `${description}; on unless turned off with --${name}=false`,
-  type: "boolean",
+  description: `${description}: yes or no. Default yes`,
+  type: "choice",
+  values: ["yes", "no"],
   required: false,
 });
 
-const initSteps = ["file", "gitignore", "mise"] as const;
+/** CLI and MCP names, and the library booleans `execute()` passes to `init`. */
+const initStepArgs = [
+  ["variantsYaml", "file"],
+  ["gitignore", "gitignore"],
+  ["miseVariant", "mise"],
+] as const;
 
 /** The options of `init`, which `bootstrap` takes over for the init steps in the clone. */
 const initArgs: ArgDefinition[] = [
   { name: "prefix", description: "Worktree directory prefix, default _v-", type: "string", required: false },
-  stepArg("file", "Write variants.yaml"),
+  stepArg("variantsYaml", "Write variants.yaml"),
   stepArg("gitignore", "Add the worktree pattern to .gitignore"),
-  stepArg("mise", "Add the variant CLI to the Mise configuration"),
+  stepArg("miseVariant", "Add the variant CLI to the Mise configuration"),
   {
     name: "force",
     description: "Replace the variants.yaml of this directory when it exists",
@@ -122,7 +128,7 @@ const stringOf = (args: Record<string, unknown>, name: string): Record<string, s
 const initOptionsOf = (args: Record<string, unknown>) => ({
   ...(args.prefix === undefined ? {} : { prefix: args.prefix as string }),
   ...Object.fromEntries(
-    initSteps.filter((step) => args[step] !== undefined).map((step) => [step, args[step] === true]),
+    initStepArgs.filter(([arg]) => args[arg] !== undefined).map(([arg, option]) => [option, args[arg] === "yes"]),
   ),
   ...(args.force === undefined ? {} : { force: args.force === true }),
 });
@@ -293,20 +299,6 @@ export const commands: CommandDefinition[] = [
     execute: (client, args) => client.up(slugString(args), { ...verbose(args), ...fromOf(args), ...pullFfOf(args) }),
   },
   {
-    name: "down",
-    section: "lifecycle",
-    description: "Stop the processes and containers of a variant and keep its data",
-    args: [slugArg, verboseArg],
-    execute: (client, args) => client.down(slugString(args)),
-  },
-  {
-    name: "deprovision",
-    section: "lifecycle",
-    description: "Stop a variant and drop its schemas. A deprovision script replaces the drop",
-    args: [slugArg, verboseArg],
-    execute: (client, args) => client.deprovision(slugString(args), verbose(args)),
-  },
-  {
     name: "watch",
     section: "lifecycle",
     description: "Run the watches of a variant as supervised host processes",
@@ -340,6 +332,20 @@ export const commands: CommandDefinition[] = [
         ...(typeof args.onStarted === "function" ? { onStarted: args.onStarted as (result: WatchResult) => void } : {}),
       }),
     mcpFixed: { detach: true },
+  },
+  {
+    name: "down",
+    section: "lifecycle",
+    description: "Stop the processes and containers of a variant and keep its data",
+    args: [slugArg, verboseArg],
+    execute: (client, args) => client.down(slugString(args)),
+  },
+  {
+    name: "deprovision",
+    section: "lifecycle",
+    description: "Stop a variant and drop its schemas. A deprovision script replaces the drop",
+    args: [slugArg, verboseArg],
+    execute: (client, args) => client.deprovision(slugString(args), verbose(args)),
   },
   {
     name: "implode",

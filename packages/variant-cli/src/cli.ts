@@ -16,6 +16,7 @@ import {
 import { commands, LIFECYCLE_COMMANDS } from "variant-api/commands";
 import pkg from "../package.json" with { type: "json" };
 import { takeDirectory } from "./chdir.js";
+import { rewriteDeprecatedInitFlags } from "./commands/deprecated-init-flags.js";
 import { CLI_ONLY_COMMANDS, cliOnlyCommands } from "./commands/index.js";
 import { lifecycleCommand } from "./commands/lifecycle.js";
 import { renderHelp, renderTopHelp } from "./help.js";
@@ -58,8 +59,15 @@ if (process.argv.includes("--internal-watch-relay")) {
     const { args: withoutDir } = takeDirectory(process.argv.slice(2));
     const { args: withoutLevel, level } = takeLogLevel(withoutDir);
     const { args: withoutSlug, slug } = takeSlug(withoutLevel);
-    const { args, format } = takeFormat(withoutSlug);
-    const requested = args.find((arg) => !arg.startsWith("-"));
+    const { args: parsedArgs, format } = takeFormat(withoutSlug);
+    const requested = parsedArgs.find((arg) => !arg.startsWith("-"));
+    // AIDEV-NOTE: --file and --mise stay out of the command definition so help and docs omit them
+    const rewritten =
+      requested === "init" || requested === "bootstrap" ? rewriteDeprecatedInitFlags(parsedArgs) : undefined;
+    const args = rewritten?.args ?? parsedArgs;
+    for (const warning of rewritten?.warnings ?? []) {
+      console.error(`warning: ${warning}`);
+    }
     // AIDEV-NOTE: `variant mcp` owns standard output and its own log sink, so the CLI's sink and its end line stay off.
     servesMcp = requested === "mcp" && !args.includes("--help") && !args.includes("-h");
     if (!servesMcp) {

@@ -83,3 +83,18 @@ pre {
 .vp-doc hr.option-sep + h3 {
   margin-top: 20px;
 }
+
+/* Mandatory option mark: orange on the light shell and on the dark shell */
+.vp-doc .mandatory {
+  color: #c2410c;
+}
+
+.dark .vp-doc .mandatory {
+  color: #fb923c;
+}
+
+/* Option, Parameter, Flag and Variable tables: the name column stays on one line */
+.vp-doc table.first-col-nowrap th:first-child,
+.vp-doc table.first-col-nowrap td:first-child {
+  white-space: nowrap;
+}

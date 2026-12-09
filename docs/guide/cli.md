@@ -4,6 +4,9 @@
 The commands of a variant are explained in [Commands](./commands), and the lists below link to them.
 This page holds what belongs to the command line itself: the commands only it offers and the [global flags](#global-flags) that work on every command, such as `-s` for the slug.
 
+
+Options marked <span class="mandatory">*</span> are mandatory.
+
 ## Basic commands
 
 - [`variant bootstrap`](./commands#variant-bootstrap)
@@ -27,8 +30,7 @@ This page holds what belongs to the command line itself: the commands only it of
 ### `variant mcp`
 
 Start the MCP server on standard input and output, for an MCP client such as Cursor or Claude.
-It serves one [tool](/vscode/mcp) per lifecycle command, with the results as JSON text, and it is what the `mcp.json` of a client runs.
-It is part of `variant`: the `variant-cli` package and every compiled executable carry it, and there is no `variant-mcp` executable to install next to them.
+It serves one [tool](/vscode/mcp) per lifecycle command, with the results as JSON text.
 
 ```bash
 variant mcp
@@ -36,17 +38,33 @@ variant mcp --config /workspace/variants.yaml
 variant -C /workspace mcp
 ```
 
-- `--config <path>` loads that `variants.yaml`.
-  Omitted, the configuration of the working directory is loaded.
-- `-C <path>` changes the working directory first, as it does for every command.
-- Standard output carries only the MCP protocol, so `mcp` prints no banner, warning or log line there.
-  The server's logs go to the client as MCP logging notifications, and to the editor.
-  The other [global flags](#global-flags) (`-s`, `-v`, `--log-level`, `--json`, `--yaml`) are accepted and change nothing.
-- An unknown option fails before the server starts, with the error on standard error.
+| Option | Type | Description |
+| --- | --- | --- |
+| `--config` | string | Path of the `variants.yaml` to load. Omitted, the configuration of the working directory is loaded |
+
+It is what the `mcp.json` of a client runs.
+It is part of `variant`: the `variant-cli` package and every compiled executable carry it, and there is no `variant-mcp` executable to install next to them.
+`-C` changes the working directory first, as it does for every command.
+Standard output carries only the MCP protocol, so `mcp` prints no banner, warning or log line there.
+The server's logs go to the client as MCP logging notifications, and to the editor.
+The other [global flags](#global-flags) (`-s`, `-v`, `--log-level`, `--json`, `--yaml`) are accepted and change nothing.
+An unknown option fails before the server starts, with the error on standard error.
 
 ### `variant ui`
 
-Serve the variants app as a web page on a local port, the same app as the Variant Worktrees view and panel of the VS Code extension.
+Serve the variants app as a web page on a local port, the same app as the Variant Worktrees view and panel.
+
+```bash
+variant ui
+variant ui --detach
+variant ui --stop
+```
+
+| Option | Type | Description |
+| --- | --- | --- |
+| `--detach` | boolean | Start the server in the background and return after printing the URL. Without it, the server stays attached until interrupted |
+| `--stop` | boolean | Stop the server of the project and exit 0 when there is none |
+
 It lists every variant with its state (watching, up, down). `main` stays pinned first.
 The run control is the play icon **variant watch** when the variant is down and that directory has a watch play would start.
 A down row with no watches shows no play control. A square stop shows when it is watching or up.
@@ -61,15 +79,7 @@ A failed watch, down, or implode shows that error in a notification.
 **Sort** (also the setting `variant.sort`) uses the labels `Name (A→Z)`, `Name (Z→A)`, `Created (old→new)`, `Created (new→old)`, `Changed (old→new)`, and `Changed (new→old)`.
 Created order uses `runtime.createdAt` (`YYYY-MM-DD_HH:MM:SS`).
 
-```bash
-variant ui
-variant ui --detach
-variant ui --stop
-```
-
 The port is `VARIANT_UI_PORT`, else [`variant.ui.port`](./configuration#variant-ui-port) from `variants.yaml`, else a free port picked the way a watch's is (from [`variant.ports.range`](./configuration#variant-ports-range)), listens on loopback only and prints `http://ui.<abbr>.localhost:<port>/?token=<token>`.
-Without `--detach` it stays attached until interrupted; `--detach` starts it in the background and returns after printing the URL.
-`--stop` ends the server of the project and exits 0 when there is none.
 
 There is one server per project.
 While it runs, `variant ui` prints its URL and exits 0 instead of starting another, and a recorded server whose process is gone is replaced.
@@ -92,13 +102,7 @@ Security model:
 
 ### `variant completions`
 
-Print a completion script for `zsh`, `bash`, or `fish` to stdout.
-It needs no configuration, database, or git repository, and it writes nothing.
-The shell argument is required: an unsupported or missing shell fails and names the supported ones.
-
-The scripts complete the subcommands, the flags of each one, and the slugs of existing variants, read live from the local variant state and `_v-*` worktrees (never the database).
-Regenerate the script after you upgrade `variant`; the `eval`/`source` forms do it on every shell start.
-The signed [packslip](https://packslip.dev) release bundle also declares these completions for `bash`, `zsh`, and `fish`, so a tool that installs `variant` from it can generate them by running `variant completions <shell>`.
+Print a completion script for `zsh`, `bash`, or `fish` to stdout. The shell argument is required.
 
 ```bash
 # zsh: after compinit, in ~/.zshrc
@@ -112,22 +116,33 @@ source <(variant completions bash)
 variant completions fish > ~/.config/fish/completions/variant.fish
 ```
 
-`variant completions --list-slugs` prints the slugs of existing variants, one per line.
-The scripts call it while you complete a slug, in the background in `zsh` and in `bash` 4.1 or newer.
-The result is kept in shell variables for 30 seconds, never in a file.
-It reads local files only, uses the autodetected settings when there is no `variants.yaml`, and prints nothing when the configuration is invalid.
+| Option | Type | Description |
+| --- | --- | --- |
+| `--list-slugs` | boolean | Print the slugs of existing variants, one per line. The scripts call it while you complete a slug, in the background in `zsh` and in `bash` 4.1 or newer. The result is kept in shell variables for 30 seconds, never in a file. It reads local files only, uses the autodetected settings when there is no `variants.yaml`, and prints nothing when the configuration is invalid |
+
+It needs no configuration, database, or git repository, and it writes nothing.
+An unsupported or missing shell fails and names the supported ones.
+The scripts complete the subcommands, the flags of each one, and the slugs of existing variants, read live from the local variant state and `_v-*` worktrees (never the database).
+Regenerate the script after you upgrade `variant`; the `eval`/`source` forms do it on every shell start.
+The signed [packslip](https://packslip.dev) release bundle also declares these completions for `bash`, `zsh`, and `fish`, so a tool that installs `variant` from it can generate them by running `variant completions <shell>`.
 
 ### `variant chat`
 
 Report the spec phase of the chat you work in: `variant chat phase <phase>`.
-The `vw-spec-*` skills call it when they start and when they finish, so a variant records the highest phase reached and the Cursor chats that reported it.
-The phase is the row icon of the Variant Worktrees view, drawn at 50% saturation and centered in a gray square that is dark gray in a dark theme and a darker light gray in a light theme, and an emoji before the slug in the [app](/vscode/extension#variants-view).
+The `vw-spec-*` skills call it when they start and when they finish.
 
 ```bash
 variant chat phase iterate -s demo
 variant chat phase iterate-done --json
 variant chat phase start --chat-id 1b4c0a3e --title "My chat"
 ```
+
+| Option | Type | Description |
+| --- | --- | --- |
+| `--chat-id` | string | Cursor chat id. Omitted, `CURSOR_CONVERSATION_ID`, else the chat that reported last for that variant. An empty value counts as unset. Without any chat the phase is still recorded, and a warning says no chat was found |
+| `--title` | string | Title to record for that chat |
+
+The phase is the row icon of the Variant Worktrees view, drawn at 50% saturation and centered in a gray square that is dark gray in a dark theme and a darker light gray in a light theme, and an emoji before the slug in the [app](/vscode/extension#variants-view).
 
 | Phase           | Emoji |
 | --------------- | ----- |
@@ -142,23 +157,19 @@ variant chat phase start --chat-id 1b4c0a3e --title "My chat"
 
 [`variant.phase.emoji`](./configuration#variant-phase-emoji) in `variants.yaml` replaces the emoji of any of these phases.
 
-- The command records the phase for the variant of `-s <slug>`, else of the current worktree.
-  It keeps the highest phase: a lower one changes nothing about `phase`, and the order is the table's.
-  An unknown or missing phase exits with code 1 and names the eight phases.
-- The chat is `--chat-id <id>`, else the environment variable `CURSOR_CONVERSATION_ID`, else the chat that reported last for that variant.
-  An empty value counts as unset.
-  Without any chat the phase is still recorded, and a warning says no chat was found.
-- `--title <text>` records a title for the chat.
-- When the reported phase is that chat's phase and [`variant.phase.titleEmoji`](./configuration#variant-phase-titleemoji) is `update`, the command asks the editor over the [socket](/vscode/socket-ipc#set-chat-emoji) to put that phase's emoji in front of the chat title, also when the variant's phase did not rise.
-  A report below the chat's phase leaves the title alone.
-  `ignore` records the phase and does not touch the title.
-  Without an editor, or when it fails or takes longer than five seconds, the command still exits with code 0 and reports the emoji as `failed` with the reason.
-- With `--log-level=debug` the command writes to stderr where the chat id came from (`--chat-id`, `CURSOR_CONVERSATION_ID` or the last chat of the variant) and the exchange with the editor: `ipc send:` with the request and `ipc recv:` with the answer, or `ipc recv failed:` with the reason.
-- The text output is one line, such as `demo: iterate-done 🧪 (was iterate), chat emoji set`.
-  `--json` and `--yaml` print `slug`, `reported`, `previous`, `phase`, `phaseEmoji`, `changed`, `chat` and `emoji`.
-- The phase and the chats live in `runtime.phase` and `runtime.chats.cursor` of `.cache/variant/state.yaml`, most recent chat first.
-  `variant down` keeps them, and `variant implode` removes them with the rest of the state.
-  `list --json` and `status --json` carry `phase` and `phaseEmoji`.
+The command records the phase for the variant of `-s`, else of the current worktree, and keeps the highest phase reached and the Cursor chats that reported it.
+A lower phase changes nothing about `phase`, and the order is the table's.
+An unknown or missing phase exits with code 1 and names the eight phases.
+When the reported phase is that chat's phase and [`variant.phase.titleEmoji`](./configuration#variant-phase-titleemoji) is `update`, the command asks the editor over the [socket](/vscode/socket-ipc#set-chat-emoji) to put that phase's emoji in front of the chat title, also when the variant's phase did not rise.
+A report below the chat's phase leaves the title alone.
+`ignore` records the phase and does not touch the title.
+Without an editor, or when it fails or takes longer than five seconds, the command still exits with code 0 and reports the emoji as `failed` with the reason.
+With `--log-level=debug` the command writes to stderr where the chat id came from (`--chat-id`, `CURSOR_CONVERSATION_ID` or the last chat of the variant) and the exchange with the editor: `ipc send:` with the request and `ipc recv:` with the answer, or `ipc recv failed:` with the reason.
+The text output is one line, such as `demo: iterate-done 🧪 (was iterate), chat emoji set`.
+`--json` and `--yaml` print `slug`, `reported`, `previous`, `phase`, `phaseEmoji`, `changed`, `chat` and `emoji`.
+The phase and the chats live in `runtime.phase` and `runtime.chats.cursor` of `.cache/variant/state.yaml`, most recent chat first.
+`variant down` keeps them, and `variant implode` removes them with the rest of the state.
+`list --json` and `status --json` carry `phase` and `phaseEmoji`.
 
 ## Global flags
 

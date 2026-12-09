@@ -110,7 +110,7 @@ describe("describeCli", () => {
     expect(byName("list").flags.find((flag) => flag.long === "json")?.takesValue).toBe(false);
   });
 
-  it("describes the flags of init: prefix takes a value, the steps and force are switches", () => {
+  it("describes the flags of init: prefix and the steps take a value, force is a switch", () => {
     const flags = byName("init").flags;
 
     expect(flags.flatMap((flag) => (flag.long ? [flag.long] : []))).toEqual([
@@ -119,18 +119,27 @@ describe("describeCli", () => {
       "main-dir",
       "mise-trust",
       "prefix",
-      "file",
+      "variants-yaml",
       "gitignore",
-      "mise",
+      "mise-variant",
       "force",
       "json",
       "yaml",
       "log-level",
     ]);
-    for (const name of ["bootstrap", "symlinks", "main-dir", "mise-trust", "prefix"]) {
+    for (const name of [
+      "bootstrap",
+      "symlinks",
+      "main-dir",
+      "mise-trust",
+      "prefix",
+      "variants-yaml",
+      "gitignore",
+      "mise-variant",
+    ]) {
       expect(flags.find((flag) => flag.long === name)?.takesValue).toBe(true);
     }
-    expect(flags.find((flag) => flag.long === "gitignore")?.takesValue).toBe(false);
+    expect(flags.find((flag) => flag.long === "force")?.takesValue).toBe(false);
     expect(byName("init").takesSlug).toBe(false);
   });
 

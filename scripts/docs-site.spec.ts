@@ -688,26 +688,61 @@ describe("runtime page, watching and up", () => {
   });
 });
 
+type RegistryArg = {
+  name: string;
+  description: string;
+  type: "string" | "number" | "boolean" | "choice";
+  required: boolean;
+  short?: string;
+  values?: readonly string[];
+};
+type RegistryCommand = {
+  name: string;
+  section: string;
+  args: RegistryArg[];
+  mcpFixed?: Record<string, unknown>;
+};
 const { commands } = (await import(new URL("./commands.ts", import.meta.resolve("variant-api/bundle")).href)) as {
-  commands: { name: string; section: string; args: { name: string }[]; mcpFixed?: Record<string, unknown> }[];
+  commands: RegistryCommand[];
 };
 const { CLI_ONLY_COMMANDS } = (await import(new URL("./commands/index.ts", import.meta.resolve("variant-cli/bundle")).href)) as {
   CLI_ONLY_COMMANDS: readonly string[];
 };
+const { describeCli } = (await import(new URL("./commands/completions.ts", import.meta.resolve("variant-cli/bundle")).href)) as {
+  describeCli: () => { name: string; flags: { long?: string; short?: string; takesValue: boolean }[] }[];
+};
+
+/** Third-level headings under one second-level heading, stopping at the next `h2`. */
+const h3ObjectsUnder = (html: string, group: string): { level: number; id: string; text: string }[] => {
+  const all = headingsOf(html);
+  const start = all.findIndex((heading) => heading.level === 2 && heading.text === group);
+  if (start < 0) return [];
+  const rest = all.slice(start + 1);
+  const end = rest.findIndex((heading) => heading.level <= 2);
+  return (end === -1 ? rest : rest.slice(0, end)).filter((heading) => heading.level === 3);
+};
+const h3Under = (html: string, group: string): string[] => h3ObjectsUnder(html, group).map((heading) => heading.text);
 
 describe("mcp tools have a heading each", () => {
   const html = () => page("vscode/mcp.html");
-  const toolHeadings = () => {
-    const all = headingsOf(html());
-    const start = all.findIndex((heading) => heading.level === 2 && heading.text === "Available tools");
-    expect(start, "Available tools").toBeGreaterThanOrEqual(0);
-    const after = all.slice(start + 1);
-    const end = after.findIndex((heading) => heading.level <= 2);
-    return (end === -1 ? after : after.slice(0, end)).filter((heading) => heading.level === 3);
-  };
+  const toolHeadings = () => [
+    ...h3ObjectsUnder(html(), "Basic commands"),
+    ...h3ObjectsUnder(html(), "Lifecycle commands"),
+  ];
 
-  test("one third-level heading per registered command, in registration order", () => {
-    expect(toolHeadings().map((heading) => heading.text)).toEqual(commands.map((command) => `variant_${command.name}`));
+  test("groups tools under Basic commands and Lifecycle commands, with no Available tools", () => {
+    const pageHtml = html();
+    const names = (section: string) =>
+      commands.filter((command) => command.section === section).map((command) => `variant_${command.name}`);
+    expect({
+      availableTools: h3Under(pageHtml, "Available tools"),
+      basic: h3Under(pageHtml, "Basic commands"),
+      lifecycle: h3Under(pageHtml, "Lifecycle commands"),
+    }).toEqual({
+      availableTools: [],
+      basic: names("basic"),
+      lifecycle: names("lifecycle"),
+    });
   });
 
   for (const command of commands) {
@@ -720,6 +755,167 @@ describe("mcp tools have a heading each", () => {
       expect(firstCells(section)).toEqual(offered);
     });
   }
+});
+
+const cellText = (html: string): string => decodeEntities(html.replace(/<[^>]+>/g, "")).replace(/\s+/g, " ").trim();
+
+type DocTable = { header: string[]; rows: { html: string[]; text: string[] }[] };
+
+/** Body tables of an HTML fragment. Header cells come from `th`; body rows from `td`. */
+const tablesIn = (html: string): DocTable[] =>
+  [...html.matchAll(/<table\b[^>]*>([\s\S]*?)<\/table>/g)].map((match) => {
+    const table = match[1] ?? "";
+    const header = [...table.matchAll(/<th\b[^>]*>([\s\S]*?)<\/th>/g)].map((cell) => cellText(cell[1] ?? ""));
+    const rows = [...table.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)]
+      .map((row) => [...row[1].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/g)].map((cell) => cell[1] ?? ""))
+      .filter((cells) => cells.length > 0)
+      .map((cells) => ({ html: cells, text: cells.map(cellText) }));
+    return { header, rows };
+  });
+
+const kebab = (name: string): string => name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+
+const optionLabel = (arg: { name: string; short?: string }): string =>
+  arg.short === undefined ? `--${kebab(arg.name)}` : `-${arg.short}, --${kebab(arg.name)}`;
+
+const typeTextOf = (arg: { type: string; values?: readonly string[] }): string =>
+  arg.type === "choice" ? (arg.values ?? []).join(" or ") : arg.type;
+
+/** Flags `describeCli()` appends for every command, plus the global output and help flags. */
+const SHARED_LONG = new Set(["json", "yaml", "log-level", "help", "version"]);
+const ownCliFlags = (name: string): { long?: string; short?: string; takesValue: boolean }[] => {
+  const command = describeCli().find((entry) => entry.name === name);
+  if (!command) throw new Error(`describeCli has no ${name}`);
+  return command.flags.filter(
+    (flag) => flag.short !== "C" && flag.short !== "v" && (flag.long === undefined || !SHARED_LONG.has(flag.long)),
+  );
+};
+
+const cliOptionLabel = (flag: { long?: string; short?: string }): string => {
+  const long = flag.long === undefined ? "" : `--${flag.long}`;
+  const short = flag.short === undefined ? "" : `-${flag.short}`;
+  return short !== "" && long !== "" ? `${short}, ${long}` : long || short;
+};
+
+type ExpectedRow = { name: string; typeText: string; required: boolean; choice?: readonly string[] };
+
+const tableNamed = (section: string, firstHeader: string, missing: string): DocTable => {
+  const table = tablesIn(section).find((candidate) => candidate.header[0] === firstHeader);
+  expect(table, missing).toBeDefined();
+  if (!table) throw new Error(missing);
+  return table;
+};
+
+/** Row order, type text, and the mandatory span. A mismatch names the option. */
+const expectRows = (table: DocTable, header: string[], rows: ExpectedRow[]): void => {
+  expect(table.header, rows[0]?.name).toEqual(header);
+  expect(table.header, rows[0]?.name).not.toContain("Required");
+  expect(
+    table.rows.map((row) => row.text[0]),
+    rows.map((row) => row.name).join(" "),
+  ).toEqual(rows.map((row) => row.name));
+  for (const [index, row] of rows.entries()) {
+    const cell = table.rows[index];
+    const raw = cell?.html[1] ?? "";
+    expect(cellText(raw).replace(/ \*$/, ""), row.name).toBe(row.typeText);
+    if (row.required) expect(raw, row.name).toContain('<span class="mandatory">*</span>');
+    else expect(raw, row.name).not.toContain("mandatory");
+    for (const value of row.choice ?? []) expect(raw, row.name).toContain(`<code>${value}</code>`);
+  }
+};
+
+const registryRows = (command: RegistryCommand): ExpectedRow[] =>
+  command.args.map((arg) => ({
+    name: optionLabel(arg),
+    typeText: typeTextOf(arg),
+    required: arg.required,
+    ...(arg.type === "choice" ? { choice: arg.values } : {}),
+  }));
+
+const mcpRows = (command: RegistryCommand): ExpectedRow[] =>
+  command.args
+    .filter((arg) => !(arg.name in (command.mcpFixed ?? {})))
+    .map((arg) => ({
+      name: arg.name,
+      typeText: typeTextOf(arg),
+      required: arg.required,
+      ...(arg.type === "choice" ? { choice: arg.values } : {}),
+    }));
+
+describe("command options and MCP parameters share one table shape", () => {
+  const opening = (path: string): string => {
+    const body = bodyOf(page(path));
+    return body.slice(0, body.search(/<h2\b/));
+  };
+
+  test("each page opening names the mandatory mark", () => {
+    const mark = '<span class="mandatory">*</span>';
+    expect(opening("vscode/mcp.html"), "Parameters").toContain(`Parameters marked ${mark} are mandatory.`);
+    expect(opening("guide/commands.html"), "Options").toContain(`Options marked ${mark} are mandatory.`);
+    expect(opening("guide/cli.html"), "Options").toContain(`Options marked ${mark} are mandatory.`);
+  });
+
+  test("the mandatory mark is orange in both shells", () => {
+    const css = linkedStylesheet(page("guide/commands.html"), "guide/commands.html");
+    expect(css).toMatch(/\.vp-doc \.mandatory[^{]*\{[^}]*#c2410c/);
+    expect(css).toMatch(/\.dark \.vp-doc \.mandatory[^{]*\{[^}]*#fb923c/);
+  });
+
+  test("each command has an options table in argument order", () => {
+    const html = page("guide/commands.html");
+    for (const command of commands) {
+      const heading = headingsOf(html).find((item) => item.level === 3 && item.text === `variant ${command.name}`);
+      expect(heading, command.name).toBeDefined();
+      const rows = registryRows(command);
+      const table = tableNamed(
+        sectionOf(html, heading?.id ?? ""),
+        "Option",
+        `missing Commands table for ${rows[0]?.name ?? command.name}`,
+      );
+      expectRows(table, ["Option", "Type", "Description"], rows);
+    }
+  });
+
+  test("each tool parameter table follows args order, without a fixed argument or a global flag", () => {
+    const html = page("vscode/mcp.html");
+    const globals = ["-C", "--json", "--yaml", "--log-level", "-v", "--help", "--version"];
+    for (const command of commands) {
+      const heading = headingsOf(html).find((item) => item.level === 3 && item.text === `variant_${command.name}`);
+      expect(heading, command.name).toBeDefined();
+      const rows = mcpRows(command);
+      const names = rows.map((row) => row.name);
+      if (names.includes("slug") && names.includes("verbose")) {
+        expect(names[0], command.name).toBe("slug");
+        expect(names.at(-1), command.name).toBe("verbose");
+      }
+      const table = tableNamed(sectionOf(html, heading?.id ?? ""), "Parameter", `missing MCP table for ${names[0] ?? command.name}`);
+      expectRows(table, ["Parameter", "Type", "Description"], rows);
+      expect(table.rows.map((row) => row.text[0]).some((name) => globals.includes(name)), command.name).toBe(false);
+    }
+  });
+
+  test("each CLI-only command lists its own flags and not global flags or positionals", () => {
+    const html = page("guide/cli.html");
+    for (const name of CLI_ONLY_COMMANDS) {
+      const heading = headingsOf(html).find((item) => item.level === 3 && item.text === `variant ${name}`);
+      expect(heading, name).toBeDefined();
+      const rows: ExpectedRow[] = ownCliFlags(name).map((flag) => ({
+        name: cliOptionLabel(flag),
+        typeText: flag.takesValue ? "string" : "boolean",
+        required: false,
+      }));
+      const table = tableNamed(
+        sectionOf(html, heading?.id ?? ""),
+        "Option",
+        `missing CLI table for ${rows[0]?.name ?? name}`,
+      );
+      expectRows(table, ["Option", "Type", "Description"], rows);
+      const labels = table.rows.map((row) => row.text[0]);
+      for (const global of ["-C", "--json", "--yaml", "--log-level", "-v", "--help", "--version", "phase", "zsh", "bash", "fish"]) {
+        expect(labels, name).not.toContain(global);
+      }
+    }
+  });
 });
 
 describe("chat renamer configuration page and schema coverage", () => {
@@ -757,6 +953,45 @@ describe("chat renamer configuration page and schema coverage", () => {
 
 const builtPages = (): string[] =>
   (readdirSync(dist, { recursive: true }) as string[]).filter((file) => file.endsWith(".html")).sort();
+
+describe("option tables keep the first column on one line", () => {
+  const NAME_HEADERS = new Set(["Option", "Parameter", "Flag", "Variable"]);
+
+  test("only Option, Parameter, Flag and Variable tables nowrap the first column", () => {
+    const css = linkedStylesheet(page("guide/commands.html"), "guide/commands.html");
+    const classes = [
+      ...new Set(
+        [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+          .filter((match) => match[2].replace(/\s+/g, "").includes("white-space:nowrap"))
+          .flatMap((match) => match[1].split(","))
+          .filter((selector) => selector.includes(":first-child"))
+          .flatMap((selector) => [...selector.matchAll(/\.([a-z0-9_-]+)/g)].map((match) => match[1]))
+          .filter((name) => name !== "vp-doc"),
+      ),
+    ];
+    expect(classes, "stylesheet nowrap for a table's first column").not.toEqual([]);
+
+    let named = 0;
+    let other = 0;
+    for (const file of builtPages()) {
+      for (const match of page(file).matchAll(/<table\b([^>]*)>([\s\S]*?)<\/table>/g)) {
+        const header = cellText((match[2].match(/<th\b[^>]*>([\s\S]*?)<\/th>/) ?? [])[1] ?? "");
+        if (header === "") continue;
+        const classAttr = /\bclass="([^"]*)"/.exec(match[1])?.[1] ?? "";
+        const marked = classes.some((name) => classAttr.split(/\s+/).includes(name));
+        if (NAME_HEADERS.has(header)) {
+          expect(marked, `${file} ${header}`).toBe(true);
+          named += 1;
+        } else {
+          expect(marked, `${file} ${header}`).toBe(false);
+          other += 1;
+        }
+      }
+    }
+    expect(named).toBeGreaterThan(0);
+    expect(other).toBeGreaterThan(0);
+  });
+});
 
 type BuiltLink = { from: string; href: string; file: string; hash: string };
 

@@ -88,7 +88,7 @@ describe("MCP server", () => {
             jsonrpc: "2.0",
             id: 3,
             method: "tools/call",
-            params: { name: "variant_init", arguments: { prefix: "wt-", mise: false } },
+            params: { name: "variant_init", arguments: { prefix: "wt-", miseVariant: "no" } },
           },
         ],
         join(directory, "none.yaml"),
@@ -107,13 +107,19 @@ describe("MCP server", () => {
         "mainDir",
         "miseTrust",
         "prefix",
-        "file",
+        "variantsYaml",
         "gitignore",
-        "mise",
+        "miseVariant",
         "force",
       ]);
       expect(init?.inputSchema.required ?? []).toEqual([]);
-      expect(JSON.stringify(init?.inputSchema.properties)).toContain('"yes"');
+      expect(init?.inputSchema.properties).toMatchObject({
+        bootstrap: { enum: ["yes", "no"] },
+        miseTrust: { enum: ["yes", "no"] },
+        variantsYaml: { enum: ["yes", "no"] },
+        gitignore: { enum: ["yes", "no"] },
+        miseVariant: { enum: ["yes", "no"] },
+      });
       const result = JSON.parse(JSON.parse(lines[2] ?? "{}").result.content[0].text);
       expect(result).toMatchObject({ directory: realpathSync(directory), prefix: "wt-", mise: { status: "skipped" } });
       expect(readFileSync(join(directory, "variants.yaml"), "utf8")).toContain("prefix: wt-");
@@ -154,9 +160,9 @@ describe("MCP server", () => {
         "symlinks",
         "miseTrust",
         "prefix",
-        "file",
+        "variantsYaml",
         "gitignore",
-        "mise",
+        "miseVariant",
         "force",
       ]);
       expect(bootstrap?.inputSchema.required).toEqual(["url"]);
@@ -188,9 +194,9 @@ describe("MCP server", () => {
         "variant_status",
         "variant_provision",
         "variant_up",
+        "variant_watch",
         "variant_down",
         "variant_deprovision",
-        "variant_watch",
         "variant_implode",
       ]);
       expect(names).not.toContain("variant_free");
