@@ -23,7 +23,7 @@ describe("buildOnboardingHtml", () => {
     expect(policy).not.toMatch(/https?:/);
     expect(html).not.toMatch(/<script(?![^>]*nonce="N0NCE")/);
     expect(html).not.toMatch(/<style(?![^>]*nonce="N0NCE")/);
-    expect(html).not.toMatch(/\s(?:src|href)="https?:/);
+    expect(html).not.toMatch(/\ssrc="https?:/);
   });
 
   it("shows the intro, the icon, the prefix, three checked checkboxes and the buttons", () => {
@@ -223,6 +223,88 @@ describe("buildOnboardingHtml", () => {
     for (const type of ["cancel", "init", "trust", "failed", "config"]) {
       expect(html).toContain(`"${type}"`);
     }
+  });
+
+  it("puts an unchecked migrate checkbox first, then variants.yaml, variant-cli, and .gitignore", () => {
+    const html = page();
+    const migrate = html.indexOf("Migrate to ");
+    const file = html.indexOf("Write variants.yaml with autodetected values");
+    const cli = html.indexOf("Add variant-cli to mise.toml");
+    const gitignore = html.indexOf('Add <span id="pattern">_v-*</span> to .gitignore');
+
+    expect(migrate).toBeGreaterThan(-1);
+    expect(file).toBeGreaterThan(migrate);
+    expect(cli).toBeGreaterThan(file);
+    expect(gitignore).toBeGreaterThan(cli);
+    expect(html).toMatch(/<input id="migrate" type="checkbox"(?! checked)/);
+    expect(html).toContain('href="https://jubr.github.io/variant-worktrees/guide/workspace"');
+    expect(html).toContain(">workspace</a>");
+    expect(html.match(/type="checkbox"[^>]* checked/g)).toHaveLength(3);
+  });
+
+  it("hides the layout rows and lines each label with its control", () => {
+    const html = buildOnboardingHtml({
+      nonce: "N0NCE",
+      cspSource: "vscode-webview-resource:",
+      iconUri: "vscode-resource:/media/icon-128.png",
+      hasConfig: false,
+      migrate: { symlinks: "AGENTS.md,CONTRIBUTING.md", mainDir: "shop-api" },
+    });
+    const block = html.indexOf('id="migrate-options"');
+    const file = html.indexOf('id="file"');
+
+    expect(html).toMatch(/id="migrate-options"[^>]*hidden/);
+    expect(block).toBeGreaterThan(html.indexOf('id="migrate"'));
+    expect(block).toBeLessThan(file);
+    expect(html).toMatch(/#migrate-options \{[^}]*(margin-left|padding-left)/);
+    expect(html).toContain('id="symlinks" type="text" value="AGENTS.md,CONTRIBUTING.md"');
+    expect(html).toContain('id="main-dir" type="text" value="shop-api"');
+    expect(html).toContain("Moves this checkout into shop-api and leaves this folder in place.");
+    expect(html).toMatch(/id="symlinks"[\s\S]*label class="field"/);
+    expect(html).toContain("don't trust");
+    expect(html).toMatch(/id="mise-trust-no"[^>]*checked/);
+    expect(html).not.toMatch(/id="mise-trust-yes"[^>]*checked/);
+  });
+
+  it("disables migrate and shows why the folder cannot move", () => {
+    const html = buildOnboardingHtml({
+      nonce: "N0NCE",
+      cspSource: "vscode-webview-resource:",
+      iconUri: "vscode-resource:/media/icon-128.png",
+      hasConfig: false,
+      migrate: {
+        reason: "Migrate to workspace layout needs a git checkout at this folder.",
+        symlinks: "",
+        mainDir: "var-work",
+      },
+    });
+
+    expect(html).toMatch(/<input id="migrate" type="checkbox" disabled/);
+    expect(html).toContain("Migrate to workspace layout needs a git checkout at this folder.");
+    expect(html).toMatch(/id="migrate-options"[^>]*hidden/);
+  });
+
+  it("keeps migrate enabled when the derived directory exists and names that path", () => {
+    const html = buildOnboardingHtml({
+      nonce: "N0NCE",
+      cspSource: "vscode-webview-resource:",
+      iconUri: "vscode-resource:/media/icon-128.png",
+      hasConfig: false,
+      migrate: { symlinks: "AGENTS.md", mainDir: "shop-api", occupied: "/work/var-work/shop-api" },
+    });
+
+    expect(html).not.toMatch(/<input id="migrate" type="checkbox" disabled/);
+    expect(html).toContain("Cannot migrate: /work/var-work/shop-api already exists.");
+  });
+
+  it("posts the workspace URL without navigating, and sends the layout fields when checked", () => {
+    const html = page();
+
+    expect(html).toContain('"open"');
+    expect(html).toContain("preventDefault");
+    expect(html).toContain("bootstrap");
+    expect(html).toContain("mainDir");
+    expect(html).toContain("miseTrust");
   });
 });
 

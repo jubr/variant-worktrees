@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, spyOn } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import type { InitOptions, InitResult } from "variant-api";
@@ -26,6 +27,7 @@ const executeCommand = spyOn(vscode.commands, "executeCommand");
 const showInformationMessage = spyOn(vscode.window, "showInformationMessage");
 const showTextDocument = spyOn(vscode.window, "showTextDocument");
 const openTextDocument = spyOn(vscode.workspace, "openTextDocument");
+const openExternal = spyOn(vscode.env, "openExternal");
 
 const result = (extra: Partial<InitResult> = {}): InitResult => ({
   directory: "/work",
@@ -131,9 +133,11 @@ beforeEach(() => {
     showInformationMessage,
     showTextDocument,
     openTextDocument,
+    openExternal,
   ]) {
     mocked.mockClear();
   }
+  openExternal.mockImplementation((async () => true) as never);
   executeCommand.mockImplementation((async () => undefined) as never);
   showInformationMessage.mockImplementation((async () => undefined) as never);
   showTextDocument.mockImplementation((async () => undefined) as never);
@@ -236,6 +240,76 @@ describe("the onboarding view", () => {
     expect(html).toContain("Watch: web (vite)");
     expect(html).toContain("its own watches and ports.");
   });
+
+  it("fills the hidden migrate rows from a simple root checkout", () => {
+    const checkout = realpathSync(mkdtempSync(join(tmpdir(), "onboard-migrate-")));
+    try {
+      execFileSync("git", ["init", "-q", "-b", "main", checkout]);
+      execFileSync("git", ["-C", checkout, "remote", "add", "origin", "git@github.com:acme/shop-api.git"]);
+      writeFileSync(join(checkout, "AGENTS.md"), "a\n");
+      writeFileSync(join(checkout, "CONTRIBUTING.md"), "c\n");
+      const { page } = setup(() => result(), undefined, { directory: () => checkout });
+      const html = page.view.webview.html;
+
+      expect(html).toMatch(/<input id="migrate" type="checkbox"(?! disabled)/);
+      expect(html).toMatch(/id="migrate-options"[^>]*hidden/);
+      expect(html).toContain('value="AGENTS.md,CONTRIBUTING.md"');
+      expect(html).toContain('value="shop-api"');
+    } finally {
+      rmSync(checkout, { recursive: true, force: true });
+    }
+  });
+
+  it("disables migrate when the directory is not a checkout", () => {
+    const checkout = realpathSync(mkdtempSync(join(tmpdir(), "onboard-plain-")));
+    try {
+      const { page } = setup(() => result(), undefined, { directory: () => checkout });
+      const html = page.view.webview.html;
+
+      expect(html).toMatch(/<input id="migrate" type="checkbox" disabled/);
+      expect(html).toContain("Migrate to workspace layout needs a git checkout at this folder.");
+    } finally {
+      rmSync(checkout, { recursive: true, force: true });
+    }
+  });
+
+  it("disables migrate when another worktree is registered", () => {
+    const parent = realpathSync(mkdtempSync(join(tmpdir(), "onboard-worktrees-")));
+    const checkout = join(parent, "var-work");
+    try {
+      execFileSync("git", ["init", "-q", "-b", "main", checkout]);
+      execFileSync("git", ["-C", checkout, "config", "user.email", "variant@example.test"]);
+      execFileSync("git", ["-C", checkout, "config", "user.name", "Variant Tests"]);
+      writeFileSync(join(checkout, "README.md"), "hi\n");
+      execFileSync("git", ["-C", checkout, "add", "README.md"]);
+      execFileSync("git", ["-C", checkout, "commit", "-q", "-m", "init"]);
+      execFileSync("git", ["-C", checkout, "worktree", "add", "-q", "-b", "other", join(parent, "other")]);
+      const { page } = setup(() => result(), undefined, { directory: () => checkout });
+      const html = page.view.webview.html;
+
+      expect(html).toMatch(/<input id="migrate" type="checkbox" disabled/);
+      expect(html).toContain("Migrate to workspace layout needs a checkout with no other worktrees.");
+    } finally {
+      rmSync(parent, { recursive: true, force: true });
+    }
+  });
+
+  it("disables migrate when a parent link points into the checkout", () => {
+    const parent = realpathSync(mkdtempSync(join(tmpdir(), "onboard-parent-")));
+    const checkout = join(parent, "var-work");
+    try {
+      execFileSync("git", ["init", "-q", "-b", "main", checkout]);
+      writeFileSync(join(checkout, "inside.txt"), "x\n");
+      symlinkSync(join(checkout, "inside.txt"), join(parent, "AGENTS.md"));
+      const { page } = setup(() => result(), undefined, { directory: () => checkout });
+      const html = page.view.webview.html;
+
+      expect(html).toMatch(/<input id="migrate" type="checkbox" disabled/);
+      expect(html).toContain("This folder is already the main checkout of a workspace.");
+    } finally {
+      rmSync(parent, { recursive: true, force: true });
+    }
+  });
 });
 
 describe("variant.onboardingInit", () => {
@@ -326,6 +400,69 @@ describe("dialog messages", () => {
 
     expect(showInformationMessage.mock.calls[0]?.[0]).not.toContain("bun");
     expect(logged).toEqual(["init"]);
+  });
+
+  it("omits bootstrap, symlinks, mainDir, and miseTrust when the message does not opt in", async () => {
+    const { command, page, calls } = setup();
+    await command();
+
+    await page.send(init());
+
+    expect(calls[0]).not.toHaveProperty("bootstrap");
+    expect(calls[0]).not.toHaveProperty("symlinks");
+    expect(calls[0]).not.toHaveProperty("mainDir");
+    expect(calls[0]).not.toHaveProperty("miseTrust");
+  });
+
+  it("passes the layout fields when Initialize opts in", async () => {
+    const { command, page, calls } = setup();
+    await command();
+
+    await page.send(init({ bootstrap: "yes", symlinks: "AGENTS.md", mainDir: "api", miseTrust: "yes" }));
+
+    expect(calls[0]).toMatchObject({
+      bootstrap: "yes",
+      symlinks: "AGENTS.md",
+      mainDir: "api",
+      miseTrust: "yes",
+      prefix: "_v-",
+      file: true,
+      gitignore: true,
+      mise: true,
+    });
+  });
+
+  it("opens the workspace guide outside the webview and writes nothing", async () => {
+    const { command, page, calls } = setup();
+    await command();
+
+    await page.send({ type: "open", url: "https://jubr.github.io/variant-worktrees/guide/workspace" });
+
+    expect(String(openExternal.mock.calls[0]?.[0])).toBe("https://jubr.github.io/variant-worktrees/guide/workspace");
+    expect(calls).toEqual([]);
+    expect(contexts().at(-1)).toEqual(["variant.onboardingOpen", true]);
+  });
+
+  it("names the folder that stayed and the checkout in the confirmation", async () => {
+    const laid = result({
+      directory: "/work/var-work/shop-api",
+      file: "/work/var-work/shop-api/variants.yaml",
+      layout: {
+        root: "/work/var-work",
+        main: "/work/var-work/shop-api",
+        symlinks: [],
+        miseLocal: { status: "created", file: "/work/var-work/mise.local.toml" },
+        miseTrust: { status: "skipped", message: "not trusted" },
+      },
+    });
+    const { command, page } = setup(() => laid);
+    await command();
+
+    await page.send(init({ bootstrap: "yes", symlinks: "AGENTS.md", mainDir: "shop-api", miseTrust: "no" }));
+
+    const message = showInformationMessage.mock.calls[0]?.[0] as string;
+    expect(message).toContain("Keeping /work/var-work and moving the checkout into shop-api");
+    expect(openTextDocument).toHaveBeenCalledWith("/work/var-work/shop-api/variants.yaml");
   });
 
   it("does not open a file when the file step was off, and leaves skipped steps out of the confirmation", async () => {

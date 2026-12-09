@@ -71,9 +71,9 @@ const sourcesOf = (directory: string, binary: string | undefined): Record<string
 
 const skipped = { changed: false, file: null, message: "skipped" } as const;
 
-const NOT_CHECKOUT = "Migrate to workspace layout needs a git checkout at this folder.";
-const OTHER_WORKTREES = "Migrate to workspace layout needs a checkout with no other worktrees.";
-const ALREADY_MAIN = "This folder is already the main checkout of a workspace.";
+export const MIGRATE_NOT_CHECKOUT = "Migrate to workspace layout needs a git checkout at this folder.";
+export const MIGRATE_OTHER_WORKTREES = "Migrate to workspace layout needs a checkout with no other worktrees.";
+export const MIGRATE_ALREADY_MAIN = "This folder is already the main checkout of a workspace.";
 
 const gitText = (cwd: string, args: string[]): string | undefined => {
   const result = spawnSync("git", args, {
@@ -108,12 +108,12 @@ const assertCanMigrate = (directory: string): void => {
   const toplevel = gitText(directory, ["rev-parse", "--show-toplevel"]);
   const gitDirectory = entryExists(join(directory, ".git")) && lstatSync(join(directory, ".git")).isDirectory();
   if (toplevel === undefined || realpathSync(toplevel) !== realpathSync(directory) || !gitDirectory) {
-    throw new Error(NOT_CHECKOUT);
+    throw new Error(MIGRATE_NOT_CHECKOUT);
   }
   const listed = gitText(directory, ["worktree", "list", "--porcelain"]) ?? "";
   const worktrees = listed.split("\n").filter((line) => line.startsWith("worktree ")).length;
   if (worktrees > 1) {
-    throw new Error(OTHER_WORKTREES);
+    throw new Error(MIGRATE_OTHER_WORKTREES);
   }
   const parent = dirname(directory);
   for (const name of DEFAULT_SYMLINKS.split(",")) {
@@ -128,10 +128,29 @@ const assertCanMigrate = (directory: string): void => {
       continue;
     }
     if (isInside(directory, target)) {
-      throw new Error(ALREADY_MAIN);
+      throw new Error(MIGRATE_ALREADY_MAIN);
     }
   }
 };
+
+/** The first reason this directory cannot become a workspace root, or nothing when it can. */
+export const migrateRefusal = (directory: string): string | undefined => {
+  try {
+    assertCanMigrate(directory);
+    return undefined;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+};
+
+/** Default symlink names that are already in the directory, in default-list order. */
+export const presentSymlinks = (directory: string): string =>
+  DEFAULT_SYMLINKS.split(",")
+    .filter((name) => entryExists(join(directory, name)))
+    .join(",");
+
+/** `{main}` from the origin URL, else the directory basename. No fetch. */
+export const derivedMainName = (directory: string): string => mainNameOf(directory, undefined);
 
 /** `{main}` from `--main-dir`, else the origin URL, else the directory basename. No fetch. */
 const mainNameOf = (directory: string, mainDir: string | undefined): string => {
