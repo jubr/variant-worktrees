@@ -83,3 +83,12 @@ pre {
 .vp-doc hr.option-sep + h3 {
   margin-top: 20px;
 }
+
+/* Mandatory option mark: orange on the light shell and on the dark shell */
+.vp-doc .mandatory {
+  color: #c2410c;
+}
+
+.dark .vp-doc .mandatory {
+  color: #fb923c;
+}

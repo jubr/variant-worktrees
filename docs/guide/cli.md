@@ -4,6 +4,9 @@
 The commands of a variant are explained in [Commands](./commands), and the lists below link to them.
 This page holds what belongs to the command line itself: the commands only it offers and the [global flags](#global-flags) that work on every command, such as `-s` for the slug.
 
+
+Options marked <span class="mandatory">*</span> are mandatory.
+
 ## Basic commands
 
 - [`variant bootstrap`](./commands#variant-bootstrap)
@@ -43,6 +46,10 @@ variant -C /workspace mcp
   The server's logs go to the client as MCP logging notifications, and to the editor.
   The other [global flags](#global-flags) (`-s`, `-v`, `--log-level`, `--json`, `--yaml`) are accepted and change nothing.
 - An unknown option fails before the server starts, with the error on standard error.
+
+| Option | Type | Description |
+| --- | --- | --- |
+| `--config` | string | Path of the variants.yaml to load; omitted, the working directory's is used |
 
 ### `variant ui`
 
@@ -90,6 +97,11 @@ Security model:
 - `implode` needs `confirm: true` in the request body, and `main` is never imploded.
 - A content security policy allows scripts and styles from the server's own origin only.
 
+| Option | Type | Description |
+| --- | --- | --- |
+| `--detach` | boolean | Start the server in the background and return after printing the URL |
+| `--stop` | boolean | Stop the server of the project |
+
 ### `variant completions`
 
 Print a completion script for `zsh`, `bash`, or `fish` to stdout.
@@ -116,6 +128,10 @@ variant completions fish > ~/.config/fish/completions/variant.fish
 The scripts call it while you complete a slug, in the background in `zsh` and in `bash` 4.1 or newer.
 The result is kept in shell variables for 30 seconds, never in a file.
 It reads local files only, uses the autodetected settings when there is no `variants.yaml`, and prints nothing when the configuration is invalid.
+
+| Option | Type | Description |
+| --- | --- | --- |
+| `--list-slugs` | boolean | Print the slugs of existing variants, one per line |
 
 ### `variant chat`
 
@@ -159,6 +175,11 @@ variant chat phase start --chat-id 1b4c0a3e --title "My chat"
 - The phase and the chats live in `runtime.phase` and `runtime.chats.cursor` of `.cache/variant/state.yaml`, most recent chat first.
   `variant down` keeps them, and `variant implode` removes them with the rest of the state.
   `list --json` and `status --json` carry `phase` and `phaseEmoji`.
+
+| Option | Type | Description |
+| --- | --- | --- |
+| `--chat-id` | string | Cursor chat id; omitted, CURSOR_CONVERSATION_ID, else the last chat of the variant |
+| `--title` | string | Title of the chat to record |
 
 ## Global flags
 

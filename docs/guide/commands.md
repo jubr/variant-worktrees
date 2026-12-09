@@ -5,6 +5,9 @@
 The [MCP server](/vscode/mcp) and the [library](/development/library) offer the same commands.
 The CLI-only commands (`ui`, `mcp`, `completions`) are on the [CLI](./cli) page.
 
+
+Options marked <span class="mandatory">*</span> are mandatory.
+
 ## Basic commands
 
 ### `variant bootstrap`
@@ -69,6 +72,21 @@ The result names `root`, `main`, `abbr`, each symlink with its status (`created`
 The MCP tool is `variant_bootstrap`.
 The command runs in-process in the CLI, the MCP server and the library; the editor does not take it.
 
+| Option | Type | Description |
+| --- | --- | --- |
+| `--url` | string <span class="mandatory">*</span> | Git URL to clone |
+| `--branch` | string | Branch or tag to check out; default is the default branch of the remote |
+| `--root` | string | Root folder, relative to the working directory; default is the abbreviation of the checkout name |
+| `--main-dir` | string | Directory name of the checkout in the root; default is the last segment of the URL |
+| `--abbr` | string | Project abbreviation (variant.abbr); default is derived from the checkout name |
+| `--symlinks` | string | Comma-separated names linked from the root into the checkout; default .agents,.vscode,AGENTS.md,CONTRIBUTING.md,CLAUDE.md |
+| `--mise-trust` | `yes` or `no` | Run mise trust --all in the clone before the init steps: yes or no. Default no |
+| `--prefix` | string | Worktree directory prefix, default _v- |
+| `--file` | boolean | Write variants.yaml; on unless turned off with --file=false |
+| `--gitignore` | boolean | Add the worktree pattern to .gitignore; on unless turned off with --gitignore=false |
+| `--mise` | boolean | Add the variant CLI to the Mise configuration; on unless turned off with --mise=false |
+| `--force` | boolean | Replace the variants.yaml of this directory when it exists |
+
 ### `variant init`
 
 Bootstrap the current directory for Variant in up to three steps, each of which `--<step>=false` turns off:
@@ -104,6 +122,14 @@ The check never fails `init` and changes nothing.
 With `--json` or `--yaml` it is the returned object. The MCP tool is `variant_init`.
 The [extension](/vscode/extension#onboarding) command **Variant: Initialize in this Repo** shows the same steps; its confirm button is **Initialize**, and **Prefix** sits in a collapsed **Advanced** disclosure.
 Without a config file the Explorer section offers **Onboard**, which opens that dialog; an activity-bar **Variant Worktrees** tree lists the same rows.
+
+| Option | Type | Description |
+| --- | --- | --- |
+| `--prefix` | string | Worktree directory prefix, default _v- |
+| `--file` | boolean | Write variants.yaml; on unless turned off with --file=false |
+| `--gitignore` | boolean | Add the worktree pattern to .gitignore; on unless turned off with --gitignore=false |
+| `--mise` | boolean | Add the variant CLI to the Mise configuration; on unless turned off with --mise=false |
+| `--force` | boolean | Replace the variants.yaml of this directory when it exists |
 
 ### `variant config`
 
@@ -142,6 +168,10 @@ A password is `***` in all three.
 variant config
 ```
 
+| Option | Type | Description |
+| --- | --- | --- |
+| `--verbose` | boolean | Print the full output of quiet provisioning steps; for list, all meta information of every variant |
+
 ### `variant list`
 
 List the known database variants as a table, one row per variant, with the columns `slug`, `mode`, `uptime`, `url`, `log`, `dir` and `database`.
@@ -169,6 +199,10 @@ variant list --json   # the records, without the runtime object
 variant list --verbose --json
 ```
 
+| Option | Type | Description |
+| --- | --- | --- |
+| `--verbose` | boolean | Print the full output of quiet provisioning steps; for list, all meta information of every variant |
+
 ### `variant status`
 
 Show everything known about one variant: the facts `list` shows plus `.cache/variant/runtime.yaml`: `mode`, the worktree directory, the `database` (the same value as `create` prints, with the password as `***`), the database settings (the password is shown as `***`), and for every watch its port, pid, URL, whether the process is `alive`, and its uptime.
@@ -179,6 +213,11 @@ It also shows the path of that file and the log file of a running `watch`.
 variant status -s feature-forty-two
 variant status -s feature-forty-two --json
 ```
+
+| Option | Type | Description |
+| --- | --- | --- |
+| `-s`, `--slug` | string | Variant slug; defaults to the current git worktree |
+| `--verbose` | boolean | Print the full output of quiet provisioning steps; for list, all meta information of every variant |
 
 ## Lifecycle commands
 
@@ -235,6 +274,14 @@ variant create -s feature-forty-two --pull-ff
 variant create -s feature-forty-two --mise-install=sync
 ```
 
+| Option | Type | Description |
+| --- | --- | --- |
+| `-s`, `--slug` | string | Variant slug; defaults to the current git worktree |
+| `--from` | string | Commit, tag, or branch a new variant branch starts at. Omitted, it starts at variant.baseBranch |
+| `--pull-ff` | boolean | Fast-forward the start branch before a new variant branch is created. A conflict or other error leaves that checkout un-pulled |
+| `--mise-install` | string | Install Mise tools in the worktree: bg, sync, or no. Omit on create to install in the background. Omit on provision and watch to wait |
+| `--verbose` | boolean | Print the full output of quiet provisioning steps; for list, all meta information of every variant |
+
 ### `variant provision`
 
 Create the schema `v_<slug>`, or every schema of [`db.multi`](./configuration#db-multi) in one pass, and run the configured install, env file, `up`, step, and seed commands.
@@ -252,6 +299,14 @@ variant provision -s feature-forty-two --from feat/other
 `--from` starts a new branch at that commit. `--pull-ff` fast-forwards the start branch first.
 `--mise-install` installs Mise tools in the new worktree. See [`variant create`](#variant-create).
 
+| Option | Type | Description |
+| --- | --- | --- |
+| `-s`, `--slug` | string | Variant slug; defaults to the current git worktree |
+| `--from` | string | Commit, tag, or branch a new variant branch starts at. Omitted, it starts at variant.baseBranch |
+| `--pull-ff` | boolean | Fast-forward the start branch before a new variant branch is created. A conflict or other error leaves that checkout un-pulled |
+| `--mise-install` | string | Install Mise tools in the worktree: bg, sync, or no. Omit on create to install in the background. Omit on provision and watch to wait |
+| `--verbose` | boolean | Print the full output of quiet provisioning steps; for list, all meta information of every variant |
+
 ### `variant up`
 
 Run the watches as containers.
@@ -266,6 +321,13 @@ variant up -s feature-forty-two --from feat/other
 
 `--from` starts a new branch at that commit. `--pull-ff` fast-forwards the start branch first.
 See [`variant create`](#variant-create).
+
+| Option | Type | Description |
+| --- | --- | --- |
+| `-s`, `--slug` | string | Variant slug; defaults to the current git worktree |
+| `--from` | string | Commit, tag, or branch a new variant branch starts at. Omitted, it starts at variant.baseBranch |
+| `--pull-ff` | boolean | Fast-forward the start branch before a new variant branch is created. A conflict or other error leaves that checkout un-pulled |
+| `--verbose` | boolean | Print the full output of quiet provisioning steps; for list, all meta information of every variant |
 
 ### `variant watch`
 
@@ -323,6 +385,16 @@ Status 204 does not count.
 Detach writes no try line and opens nothing.
 State is written to `.cache/variant/state.yaml` and `.cache/variant/runtime.yaml`.
 
+| Option | Type | Description |
+| --- | --- | --- |
+| `-s`, `--slug` | string | Variant slug; defaults to the current git worktree |
+| `--from` | string | Commit, tag, or branch a new variant branch starts at. Omitted, it starts at variant.baseBranch |
+| `--pull-ff` | boolean | Fast-forward the start branch before a new variant branch is created. A conflict or other error leaves that checkout un-pulled |
+| `--mise-install` | string | Install Mise tools in the worktree: bg, sync, or no. Omit on create to install in the background. Omit on provision and watch to wait |
+| `--detach` | boolean | Start the processes in the background and return |
+| `--reprovision` | boolean | Drop the schemas before provisioning again |
+| `--verbose` | boolean | Print the full output of quiet provisioning steps; for list, all meta information of every variant |
+
 ### `variant down`
 
 Stop the processes and containers of a variant and keep its data, database, and worktree.
@@ -330,6 +402,11 @@ Stop the processes and containers of a variant and keep its data, database, and 
 ```bash
 variant down -s feature-forty-two
 ```
+
+| Option | Type | Description |
+| --- | --- | --- |
+| `-s`, `--slug` | string | Variant slug; defaults to the current git worktree |
+| `--verbose` | boolean | Print the full output of quiet provisioning steps; for list, all meta information of every variant |
 
 ### `variant deprovision`
 
@@ -343,6 +420,11 @@ The worktree, the storage directory and the state stay. It refuses `main`.
 ```bash
 variant deprovision -s feature-forty-two
 ```
+
+| Option | Type | Description |
+| --- | --- | --- |
+| `-s`, `--slug` | string | Variant slug; defaults to the current git worktree |
+| `--verbose` | boolean | Print the full output of quiet provisioning steps; for list, all meta information of every variant |
 
 ### `variant implode`
 
@@ -363,3 +445,10 @@ variant implode -s feature-forty-two
 variant implode -s feature-forty-two --branch-rm=no
 variant implode -s feature-forty-two --force
 ```
+
+| Option | Type | Description |
+| --- | --- | --- |
+| `-s`, `--slug` | string | Variant slug; defaults to the current git worktree |
+| `--force` | boolean | Implode work that is not merged and a worktree with local changes |
+| `--branch-rm` | `yes` or `no` | Remove the local branch after the worktree: yes or no. Default yes |
+| `--verbose` | boolean | Print the full output of quiet provisioning steps; for list, all meta information of every variant |
