@@ -247,20 +247,6 @@ export const commands: CommandDefinition[] = [
     execute: (client, args) => client.up(slugString(args), { ...verbose(args), ...fromOf(args), ...pullFfOf(args) }),
   },
   {
-    name: "down",
-    section: "lifecycle",
-    description: "Stop the processes and containers of a variant and keep its data",
-    args: [slugArg, verboseArg],
-    execute: (client, args) => client.down(slugString(args)),
-  },
-  {
-    name: "deprovision",
-    section: "lifecycle",
-    description: "Stop a variant and drop its schemas. A deprovision script replaces the drop",
-    args: [slugArg, verboseArg],
-    execute: (client, args) => client.deprovision(slugString(args), verbose(args)),
-  },
-  {
     name: "watch",
     section: "lifecycle",
     description: "Run the watches of a variant as supervised host processes",
@@ -294,6 +280,20 @@ export const commands: CommandDefinition[] = [
         ...(typeof args.onStarted === "function" ? { onStarted: args.onStarted as (result: WatchResult) => void } : {}),
       }),
     mcpFixed: { detach: true },
+  },
+  {
+    name: "down",
+    section: "lifecycle",
+    description: "Stop the processes and containers of a variant and keep its data",
+    args: [slugArg, verboseArg],
+    execute: (client, args) => client.down(slugString(args)),
+  },
+  {
+    name: "deprovision",
+    section: "lifecycle",
+    description: "Stop a variant and drop its schemas. A deprovision script replaces the drop",
+    args: [slugArg, verboseArg],
+    execute: (client, args) => client.deprovision(slugString(args), verbose(args)),
   },
   {
     name: "implode",

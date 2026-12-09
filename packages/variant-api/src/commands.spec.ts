@@ -50,7 +50,7 @@ describe("command sections", () => {
     const names = (section: string) => commands.filter((command) => command.section === section).map((c) => c.name);
 
     expect(names("basic")).toEqual(["bootstrap", "init", "config", "list", "status"]);
-    expect(names("lifecycle")).toEqual(["create", "provision", "up", "down", "deprovision", "watch", "implode"]);
+    expect(names("lifecycle")).toEqual(["create", "provision", "up", "watch", "down", "deprovision", "implode"]);
     expect(commands.every((command) => command.section === "basic" || command.section === "lifecycle")).toBe(true);
   });
 });
@@ -66,9 +66,9 @@ describe("command registry", () => {
       "status",
       "provision",
       "up",
+      "watch",
       "down",
       "deprovision",
-      "watch",
       "implode",
     ]);
     expect(commands.some((command) => String(command.name) === "destroy")).toBe(false);

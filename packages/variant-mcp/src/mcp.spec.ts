@@ -174,9 +174,9 @@ describe("MCP server", () => {
         "variant_status",
         "variant_provision",
         "variant_up",
+        "variant_watch",
         "variant_down",
         "variant_deprovision",
-        "variant_watch",
         "variant_implode",
       ]);
       expect(names).not.toContain("variant_free");
