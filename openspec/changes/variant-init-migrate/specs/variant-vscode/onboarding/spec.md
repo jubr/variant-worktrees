@@ -335,7 +335,7 @@ move nothing. A failure SHALL leave the dialog open with the command's message a
 #### Scenario: Initialize migrates
 
 - **WHEN** a person checks `Migrate to workspace layout.` and presses `Initialize` with the other defaults
-- **THEN** the opened folder is the same directory as before, its entries are in `{main}`, the links match the `Symlinks` field, `mise trust --all` has not run, `mise.local.toml` is at that folder, and `variants.yaml` in `{main}` opens in the editor
+- **THEN** the opened folder is the same directory as before, its entries other than `mise.local.toml`, `.specstory`, `_ref`, `_reference`, and names that start with `_v-` are in `{main}`, the links match the `Symlinks` field, `mise trust --all` has not run, `mise.local.toml` is at that folder, and `variants.yaml` in `{main}` opens in the editor
 - **AND** the confirmation names the folder that stayed and `{main}`
 - **AND** `init` was run with `bootstrap` `yes`, `mainDir` `shop-api`, `miseTrust` `no`, and `symlinks` equal to the detected names
 

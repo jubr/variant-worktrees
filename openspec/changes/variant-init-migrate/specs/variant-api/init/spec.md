@@ -128,10 +128,11 @@ already exists, `init` SHALL refuse before moving anything with `Cannot migrate:
 path. An unsafe `symlinks` entry SHALL be refused before anything is created, by the rule of
 [specs/variant-api/bootstrap | Symlinks into the checkout](../bootstrap/spec.md#requirement-symlinks-into-the-checkout).
 
-On success `init` SHALL create `{root}/{main}` and move every other directory entry into it. Every name that starts
-with `.` SHALL move with the rest, including `.git`, `.gitignore`, and any other such name. A move that skips those
-names SHALL NOT satisfy this requirement. The only exception is a `mise.local.toml` already at `{root}`, which SHALL
-stay at `{root}` unchanged. It SHALL then create
+On success `init` SHALL create `{root}/{main}` and move every other directory entry into it, except the entries that
+stay. Every name that starts with `.` SHALL move with the rest, including `.git` and `.gitignore`. A move that skips
+`.git` SHALL NOT satisfy this requirement. These entries SHALL stay at `{root}` unchanged: an existing
+`mise.local.toml`, `.specstory`, `_ref`, `_reference`, and every name that starts with `_v-`. A name that only starts
+with `_ref`, or that is `_v` without the hyphen, SHALL move. It SHALL then create
 the symlinks of `symlinks` (default `.agents,.vscode,AGENTS.md,CONTRIBUTING.md,CLAUDE.md`) and write
 `{root}/mise.local.toml` as
 [specs/variant-api/bootstrap | Symlinks into the checkout](../bootstrap/spec.md#requirement-symlinks-into-the-checkout)
@@ -186,6 +187,13 @@ SHALL render `layout`.
 - **WHEN** the checkout holds `.git`, `.gitignore`, `.github`, and `src`
 - **THEN** all four are in `{main}`
 - **AND** none of them remains at `{root}`
+
+#### Scenario: Workspace entries stay at the root
+
+- **WHEN** the checkout holds `README.md`, `.specstory`, `_ref`, `_reference`, `_v-feature`, `_refresh`, and `_v`
+- **THEN** `.specstory`, `_ref`, `_reference`, and `_v-feature` are still at `{root}`
+- **AND** `README.md`, `_refresh`, and `_v` are in `{main}`
+- **AND** none of the stayed names is inside `{main}`
 
 #### Scenario: Existing mise file stays at the root
 
