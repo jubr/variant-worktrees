@@ -4,7 +4,7 @@
 
 ### Added
 
-- `variant init --bootstrap=yes` moves an already-open checkout into the workspace layout. The open folder is not renamed. `--main-dir` names the checkout directory. `--symlinks` and `--mise-trust` follow `variant bootstrap`.
+- `variant init --bootstrap=yes` moves an already-open checkout into the workspace layout. The open folder is not renamed. `--main-dir` names the checkout directory. `--symlinks` and `--mise-trust` follow `variant bootstrap`. `mise.local.toml`, `.specstory`, `_ref`, `_reference`, and names that start with `_v-` stay at the open folder.
 
 ### Changed
 

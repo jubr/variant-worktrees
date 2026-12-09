@@ -168,6 +168,14 @@ const mainNameOf = (directory: string, mainDir: string | undefined): string => {
   return basename(directory);
 };
 
+/** Entries that belong at the workspace root, not inside the moved checkout. `_v-` is that literal prefix. */
+const staysAtRoot = (entry: string): boolean =>
+  entry === "mise.local.toml" ||
+  entry === ".specstory" ||
+  entry === "_ref" ||
+  entry === "_reference" ||
+  entry.startsWith("_v-");
+
 const migrateProject = (context: InitContext, options: InitOptions): InitResult => {
   const directory = resolve(context.cwd);
   assertCanMigrate(directory);
@@ -180,7 +188,7 @@ const migrateProject = (context: InitContext, options: InitOptions): InitResult 
   mkdirSync(main);
   const rename = context.rename ?? renameSync;
   for (const entry of readdirSync(directory)) {
-    if (entry === name || entry === "mise.local.toml") {
+    if (entry === name || staysAtRoot(entry)) {
       continue;
     }
     const from = join(directory, entry);

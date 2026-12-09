@@ -1120,6 +1120,10 @@ describe("follow-up edits of the pages", () => {
       expect(plain, word).toContain(word);
     }
     expect(plain).toContain("not renamed");
+    expect(plain).toMatch(/\.specstory\b/);
+    expect(plain).toMatch(/_ref\b/);
+    expect(plain).toContain("_reference");
+    expect(plain).toMatch(/starts with _v-/);
     expect(linksOf(section, "guide/commands.html").map((link) => link.path)).toContain("/guide/workspace");
   });
 

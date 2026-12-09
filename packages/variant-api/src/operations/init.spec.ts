@@ -431,6 +431,31 @@ describe("init migrates a root checkout", () => {
     }
   });
 
+  it("leaves .specstory, _ref, _reference, and _v-* at the root", async () => {
+    const checkout = checkoutOf("git@github.com:acme/shop-api.git");
+    mkdirSync(join(checkout, ".specstory"));
+    writeFileSync(join(checkout, ".specstory", "history.md"), "note\n");
+    mkdirSync(join(checkout, "_ref"));
+    writeFileSync(join(checkout, "_ref", "note.md"), "ref\n");
+    mkdirSync(join(checkout, "_reference"));
+    mkdirSync(join(checkout, "_v-feature"));
+    writeFileSync(join(checkout, "_refresh"), "move\n");
+    writeFileSync(join(checkout, "_v"), "move\n");
+    writeFileSync(join(checkout, "README.md"), "hi\n");
+
+    await clientFor(checkout).init({ bootstrap: "yes", mise: false });
+
+    for (const name of [".specstory", "_ref", "_reference", "_v-feature"]) {
+      expect(existsSync(join(checkout, name)), name).toBe(true);
+      expect(existsSync(join(checkout, "shop-api", name)), name).toBe(false);
+    }
+    expect(readFileSync(join(checkout, ".specstory", "history.md"), "utf8")).toBe("note\n");
+    for (const name of ["README.md", "_refresh", "_v"]) {
+      expect(existsSync(join(checkout, "shop-api", name)), name).toBe(true);
+      expect(existsSync(join(checkout, name)), name).toBe(false);
+    }
+  });
+
   it("leaves an existing mise.local.toml at the root and reports exists", async () => {
     const checkout = checkoutOf("git@github.com:acme/shop-api.git");
     writeFileSync(join(checkout, "mise.local.toml"), "secret = true\n");

@@ -102,6 +102,8 @@ variant init --bootstrap=yes --main-dir api --symlinks AGENTS.md --mise-trust=ye
 With `yes`, the folder is not renamed or removed.
 Its entries move into `{main}`: the last segment of the `origin` URL, or else the directory's basename, unless `--main-dir` names that directory.
 `--symlinks` (default `.agents,.vscode,AGENTS.md,CONTRIBUTING.md,CLAUDE.md`), `mise.local.toml` at the folder that stayed, and `--mise-trust` (`yes` or `no`, default `no`) then follow [`variant bootstrap`](#variant-bootstrap), and the other init steps run in `{main}`.
+`mise.local.toml`, `.specstory`, `_ref`, and `_reference` stay at the folder.
+Every name that starts with `_v-` stays there too.
 
 `--prefix` (default `_v-`) must not be empty or contain a path separator.
 `init` refuses to run when a `variants.yaml` or `variants.yml` is found (the lookup of every other command) and changes nothing, unless `--file=false` skips that step or `--force` replaces the `variants.yaml` of this directory.
