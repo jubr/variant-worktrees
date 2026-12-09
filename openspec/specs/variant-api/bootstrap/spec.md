@@ -17,8 +17,9 @@ the command SHALL take no positional argument), the optional strings `branch` (t
 `miseTrust` with the tokens `yes` and `no` (the CLI flag is `--mise-trust`; omitted it is `no`). The CLI flags of `url`
 and `miseTrust` SHALL have no short flag, and `--mise-trust` SHALL follow
 [specs/variant-api/commands | Choice flags use yes and no](../commands/spec.md#requirement-choice-flags-use-yes-and-no).
-It SHALL also take the options of `init` (`prefix`, and the booleans `file`,
-`gitignore`, `mise` and `force`) with their meaning there. The directory it acts in (`{dir}`) is the working directory,
+It SHALL also take the options of `init` (`prefix`, and the choices `variantsYaml`,
+`gitignore`, `miseVariant` and the boolean `force`) with their meaning there, including the deprecated CLI flags
+`--file` and `--mise`. The directory it acts in (`{dir}`) is the working directory,
 which `-C {dir}` sets for the CLI. It SHALL be a section `basic` command. It SHALL return what each step did: the
 `root`, the `main` checkout, the `abbr`, the clone, each symlink, the root Mise file, whether the clone's Mise
 configuration was trusted, and the `InitResult` of the init steps. It SHALL change nothing when it refuses.
@@ -50,12 +51,14 @@ configuration was trusted, and the `InitResult` of the init steps. It SHALL chan
 - **WHEN** the command registry, the CLI help and the MCP tool list are read
 - **THEN** each names `bootstrap` before `init`
 - **AND** the MCP tool `variant_bootstrap` requires `url`
-- **AND** `variant bootstrap --help` lists `--url` and `--mise-trust` and names `yes` and `no`
+- **AND** `variant bootstrap --help` lists `--url`, `--variants-yaml`, `--gitignore`, `--mise-variant` and `--mise-trust` and names `yes` and `no`
+- **AND** that help does not list `--file` or `--mise`
 
 #### Scenario: Invalid trust token
 
 - **WHEN** a person runs `variant bootstrap --url <url> --mise-trust=true`
-- **THEN** the CLI rejects the flag, the error names `--mise-trust`, `yes` and `no`, and nothing is created
+- **THEN** the CLI accepts the flag as `yes`
+- **AND** a token other than `yes`, `no`, `true`, `false`, `1` or `0` is rejected, the error names `--mise-trust`, `yes` and `no`, and nothing is created
 
 #### Scenario: Not routed to the editor
 
@@ -248,7 +251,7 @@ created. A failing `mise trust` SHALL fail `bootstrap` with Mise's message and k
 
 #### Scenario: Inherited options
 
-- **WHEN** a person runs `variant bootstrap --url <url> --prefix wt- --mise=false`
+- **WHEN** a person runs `variant bootstrap --url <url> --prefix wt- --mise-variant=no`
 - **THEN** the file has `variant.prefix: wt-`, `.gitignore` gains `wt-*` and the Mise step is skipped
 
 #### Scenario: Repository with a configuration
@@ -278,7 +281,6 @@ created. A failing `mise trust` SHALL fail `bootstrap` with Mise's message and k
 
 - **WHEN** a person runs `variant bootstrap --url <url> --mise-trust=no` and the clone has no Mise configuration
 - **THEN** the result reports the clone configuration as not trusted and the init steps run
-
 ### Requirement: Text and structured output
 
 The text output SHALL be printed while the steps run, each line when its step starts and in the present tense, and

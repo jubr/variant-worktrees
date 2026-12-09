@@ -12,13 +12,20 @@ blank one.
 
 The system SHALL provide the command `init` in `variant-api`, reachable as `variant init` and as the MCP tool
 `variant_init`, which runs in-process and not through the editor socket. It SHALL take an optional string `prefix`
-(default `_v-`), three booleans that default to true and turn one step off each when false (`file`: write
-`variants.yaml`; `gitignore`: add the worktree pattern to `.gitignore`; `mise`: augment the mise configuration with the CLI), and a
-boolean `force`. It SHALL act on the current directory. When the editor runs it, that directory SHALL be the onboarding
-directory in [specs/variant-vscode/onboarding | Init runs in the main checkout](../../variant-vscode/onboarding/spec.md#requirement-init-runs-in-the-main-checkout).
+(default `_v-`) and a boolean `force`. The library options that turn a step off SHALL stay the booleans `file`
+(write `variants.yaml`), `gitignore` (add the worktree pattern to `.gitignore`) and `mise` (augment the mise
+configuration with the CLI), each defaulting to true. The CLI and the MCP tool SHALL take those steps as the choices
+`variantsYaml` (`--variants-yaml`), `gitignore` (`--gitignore`) and `miseVariant` (`--mise-variant`), each `yes` or
+`no`. Omitted, the step stays on. `yes` SHALL map to the library boolean true and `no` to false. The CLI SHALL also
+accept `true` and `1` as `yes`, and `false` and `0` as `no`, without a warning. Help, docs, completions and the MCP
+schema SHALL list `yes` and `no` only. It SHALL act on the current directory. When the editor runs it, that directory
+SHALL be the onboarding directory in
+[specs/variant-vscode/onboarding | Init runs in the main checkout](../../variant-vscode/onboarding/spec.md#requirement-init-runs-in-the-main-checkout).
 The CLI and the MCP tool SHALL keep using the process working directory. It SHALL return what each
 step did: the path of the written file or `null`, whether `.gitignore` and the mise configuration changed, and the detected
 values. A `prefix` that is empty or contains a path separator SHALL be refused before anything is written.
+
+On the CLI, `--file` and `--mise` (including `--no-file`, `--no-mise`, and a value `yes`, `no`, `true`, `false`, `1` or `0`) SHALL still select the same steps as `--variants-yaml` and `--mise-variant`. The command SHALL print `warning: --file is deprecated; use --variants-yaml` or `warning: --mise is deprecated; use --mise-variant` on standard error. Those old flags SHALL NOT appear in help, docs, completions or the MCP schema. When the old flag and the new flag are both set to different values, the command SHALL fail before it writes anything.
 
 #### Scenario: Defaults
 
@@ -38,8 +45,22 @@ values. A `prefix` that is empty or contains a path separator SHALL be refused b
 
 #### Scenario: Skipping a step
 
-- **WHEN** a person runs `variant init --gitignore=false --mise=false`
+- **WHEN** a person runs `variant init --gitignore=no --mise-variant=no`
 - **THEN** only `variants.yaml` is written, and each other step can be skipped the same way
+- **AND** standard error does not warn about a deprecated flag
+
+#### Scenario: A boolean token skips a step
+
+- **WHEN** a person runs `variant init --gitignore=false`
+- **THEN** `.gitignore` is not written
+- **AND** standard error does not warn about a deprecated flag
+
+#### Scenario: Deprecated mise flag
+
+- **WHEN** a person runs `variant init --mise=false`
+- **THEN** the mise step is skipped
+- **AND** standard error contains `warning: --mise is deprecated; use --mise-variant`
+- **AND** `variant init --help` does not list `--mise` or `--file`
 
 #### Scenario: Editor initializes the main checkout
 
@@ -270,14 +291,19 @@ still run when the file step is skipped.
 
 #### Scenario: Other steps only
 
-- **WHEN** `variants.yaml` exists and a person runs `variant init --file=false`
+- **WHEN** `variants.yaml` exists and a person runs `variant init --variants-yaml=no`
 - **THEN** `.gitignore` and the mise configuration are handled and `variants.yaml` is untouched
+
+#### Scenario: Deprecated file flag
+
+- **WHEN** `variants.yaml` exists and a person runs `variant init --file=false`
+- **THEN** `variants.yaml` is untouched
+- **AND** standard error contains `warning: --file is deprecated; use --variants-yaml`
 
 #### Scenario: Text output
 
 - **WHEN** init succeeds
 - **THEN** the text output names each step with what it did, and `--json` and `--yaml` render the returned result
-
 ### Requirement: Bun check
 
 `init` SHALL run the check of [specs/tools/mise | Bun on PATH matches the Bun Mise pins](../../tools/mise/spec.md#requirement-bun-on-path-matches-the-bun-mise-pins) for the directory it acts on, with the process environment, whatever steps are on, and report it in its result as `bun`: a `status` of `matches`, `differs` or `unchecked` (no Mise executable, no Bun pinned, no `bun` on `PATH`, or a failed probe), a one-line `message`, and `hint`, a list of lines that is empty unless the status is `differs`. A `differs` result SHALL carry the same versions, paths and hint lines as the warning. The check SHALL NOT fail `init`, SHALL NOT stop another step and SHALL NOT change any file. The text output of the CLI SHALL show the message and the hint lines, and the editor confirmation SHALL name a difference.
