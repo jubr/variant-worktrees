@@ -1,6 +1,6 @@
 {
   "name": "variant-mcp",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Database variants as an MCP server for AI clients",
   "type": "module",
   "main": "dist/server.js",

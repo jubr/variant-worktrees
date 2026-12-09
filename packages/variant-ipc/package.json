@@ -1,6 +1,6 @@
 {
   "name": "variant-ipc",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Unix domain socket for editor requests",
   "type": "module",
   "main": "dist/index.js",

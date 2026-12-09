@@ -4,12 +4,20 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [0.1.1] - 2026-12-09
 
 ### Changed
 
 - The Variants tree shows no play control on a down row whose directory has no watches. A watch is one that row's play would start. Dropping those watches hides play without a reload.
 - The onboarding dialog is titled **Initialize into workspace**. Its intro names Variant Worktrees and says database and watches only when those would be written, without naming the type or the watch keys, and always ports. The mise checkbox reads `Add variant-cli to mise.toml`. Cancel and Initialize sit at the right. A `test:watch` script is not a detected watch. A collapsed **Detected values** list under the variants.yaml checkbox shows the preview. Prefix and its input sit on one row. The dialog icon is 40×40. The tree welcomes stay `viewsWelcome` with no icon: `Variant Worktrees is not initialized in this workspace.` and `Variant Worktrees is not initialized, but no worktrees have been created yet.` The notification is `Detected <detected>, want to bootstrap Variant Worktrees in this repo?` with **Bootstrap Variant Worktrees**.
+
+### Release notes
+
+- feat(variant-vscode): show detected values in onboarding by @jubr in https://github.com/jubr/variant-worktrees/pull/110
+- feat: migrate an open checkout with variant init by @jubr in https://github.com/jubr/variant-worktrees/pull/111
+- docs: options tables and yes/no init flags by @jubr in https://github.com/jubr/variant-worktrees/pull/112
+
+**Full Changelog**: https://github.com/jubr/variant-worktrees/compare/v0.1.0...v0.1.1
 
 ## [0.1.0] - 2026-12-07
 
