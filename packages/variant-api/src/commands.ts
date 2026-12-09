@@ -122,6 +122,9 @@ const initArgs: ArgDefinition[] = [
   },
 ];
 
+const stringOf = (args: Record<string, unknown>, name: string): Record<string, string> =>
+  typeof args[name] === "string" ? { [name]: args[name] } : {};
+
 const initOptionsOf = (args: Record<string, unknown>) => ({
   ...(args.prefix === undefined ? {} : { prefix: args.prefix as string }),
   ...Object.fromEntries(
@@ -130,8 +133,51 @@ const initOptionsOf = (args: Record<string, unknown>) => ({
   ...(args.force === undefined ? {} : { force: args.force === true }),
 });
 
-const stringOf = (args: Record<string, unknown>, name: string): Record<string, string> =>
-  typeof args[name] === "string" ? { [name]: args[name] } : {};
+/** Layout flags of `init`. Refused unless `bootstrap` is `yes`, and not shared with the `bootstrap` command's own copy. */
+const initLayoutArgs: ArgDefinition[] = [
+  {
+    name: "bootstrap",
+    description: "Move this checkout into a child directory and keep this directory: yes or no. Default no",
+    type: "choice",
+    values: ["yes", "no"],
+    required: false,
+  },
+  {
+    name: "symlinks",
+    description:
+      "Comma-separated names linked from the root into the checkout; default .agents,.vscode,AGENTS.md,CONTRIBUTING.md,CLAUDE.md",
+    type: "string",
+    required: false,
+  },
+  {
+    name: "mainDir",
+    description: "Directory name of the checkout in this directory; default is the last segment of the origin URL",
+    type: "string",
+    required: false,
+  },
+  {
+    name: "miseTrust",
+    description: "Run mise trust --all in the checkout before the init steps: yes or no. Default no",
+    type: "choice",
+    values: ["yes", "no"],
+    required: false,
+  },
+];
+
+const initLayoutOf = (args: Record<string, unknown>) => {
+  if (
+    args.bootstrap !== "yes" &&
+    (args.symlinks !== undefined || args.mainDir !== undefined || args.miseTrust !== undefined)
+  ) {
+    throw new Error("--symlinks, --main-dir, and --mise-trust require --bootstrap=yes");
+  }
+  return {
+    ...(args.bootstrap === undefined ? {} : { bootstrap: args.bootstrap as "yes" | "no" }),
+    ...stringOf(args, "symlinks"),
+    ...stringOf(args, "mainDir"),
+    ...(args.miseTrust === undefined ? {} : { miseTrust: args.miseTrust as "yes" | "no" }),
+  };
+};
 
 export const commands: CommandDefinition[] = [
   {
@@ -200,8 +246,8 @@ export const commands: CommandDefinition[] = [
     name: "init",
     section: "basic",
     description: "Bootstrap the directory: variants.yaml from autodetection, the .gitignore line and the Mise entry",
-    args: initArgs,
-    execute: (client, args) => client.init(initOptionsOf(args)),
+    args: [...initLayoutArgs, ...initArgs],
+    execute: async (client, args) => client.init({ ...initLayoutOf(args), ...initOptionsOf(args) }),
   },
   {
     name: "config",

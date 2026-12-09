@@ -114,6 +114,10 @@ describe("describeCli", () => {
     const flags = byName("init").flags;
 
     expect(flags.flatMap((flag) => (flag.long ? [flag.long] : []))).toEqual([
+      "bootstrap",
+      "symlinks",
+      "main-dir",
+      "mise-trust",
       "prefix",
       "variants-yaml",
       "gitignore",
@@ -123,8 +127,18 @@ describe("describeCli", () => {
       "yaml",
       "log-level",
     ]);
-    expect(flags.find((flag) => flag.long === "prefix")?.takesValue).toBe(true);
-    expect(flags.find((flag) => flag.long === "gitignore")?.takesValue).toBe(true);
+    for (const name of [
+      "bootstrap",
+      "symlinks",
+      "main-dir",
+      "mise-trust",
+      "prefix",
+      "variants-yaml",
+      "gitignore",
+      "mise-variant",
+    ]) {
+      expect(flags.find((flag) => flag.long === name)?.takesValue).toBe(true);
+    }
     expect(flags.find((flag) => flag.long === "force")?.takesValue).toBe(false);
     expect(byName("init").takesSlug).toBe(false);
   });

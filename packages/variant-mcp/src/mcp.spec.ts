@@ -98,15 +98,24 @@ describe("MCP server", () => {
         name: string;
         inputSchema: { properties: object };
       }[];
-      const init = tools.find((tool) => tool.name === "variant_init");
+      const init = tools.find((tool) => tool.name === "variant_init") as {
+        inputSchema: { properties: object; required?: string[] };
+      };
       expect(Object.keys(init?.inputSchema.properties ?? {})).toEqual([
+        "bootstrap",
+        "symlinks",
+        "mainDir",
+        "miseTrust",
         "prefix",
         "variantsYaml",
         "gitignore",
         "miseVariant",
         "force",
       ]);
+      expect(init?.inputSchema.required ?? []).toEqual([]);
       expect(init?.inputSchema.properties).toMatchObject({
+        bootstrap: { enum: ["yes", "no"] },
+        miseTrust: { enum: ["yes", "no"] },
         variantsYaml: { enum: ["yes", "no"] },
         gitignore: { enum: ["yes", "no"] },
         miseVariant: { enum: ["yes", "no"] },

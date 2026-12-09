@@ -27,6 +27,14 @@ export {
   runMiseTrust,
 } from "./mise.js";
 export { type AugmentMiseOptions, type AugmentMiseResult, augmentMiseConfig, MISE_TOOL } from "./mise-augment.js";
+export {
+  derivedMainName,
+  MIGRATE_ALREADY_MAIN,
+  MIGRATE_NOT_CHECKOUT,
+  MIGRATE_OTHER_WORKTREES,
+  migrateRefusal,
+  presentSymlinks,
+} from "./operations/init.js";
 export { readyProbeLine } from "./ready.js";
 export { redacted } from "./redact.js";
 export { resolveSlug, sanitizeSlug } from "./slug.js";

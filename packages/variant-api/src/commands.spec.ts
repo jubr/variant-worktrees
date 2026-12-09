@@ -126,13 +126,11 @@ describe("command registry", () => {
     for (const name of ["variantsYaml", "gitignore", "miseVariant"]) {
       expect(args.find((arg) => arg.name === name)).toMatchObject({ type: "choice", values: ["yes", "no"] });
     }
-    expect(definition("init").args.map((arg) => arg.name)).toEqual([
-      "prefix",
-      "variantsYaml",
-      "gitignore",
-      "miseVariant",
-      "force",
-    ]);
+    expect(
+      definition("init")
+        .args.map((arg) => arg.name)
+        .slice(-5),
+    ).toEqual(["prefix", "variantsYaml", "gitignore", "miseVariant", "force"]);
     expect(args.some((arg) => arg.short !== undefined)).toBe(false);
     expect(args.map((arg) => arg.name)).not.toContain("slug");
   });
@@ -185,6 +183,61 @@ describe("command registry", () => {
     await definition("bootstrap").execute(client, { url: "https://example.test/a.git", onProgress });
 
     expect(calls).toEqual([["bootstrap", { url: "https://example.test/a.git", onProgress }]]);
+  });
+
+  it("declares init with bootstrap, symlinks, mainDir and miseTrust and no short flags", () => {
+    const args = definition("init").args;
+
+    expect(args.map((arg) => arg.name)).toEqual([
+      "bootstrap",
+      "symlinks",
+      "mainDir",
+      "miseTrust",
+      "prefix",
+      "variantsYaml",
+      "gitignore",
+      "miseVariant",
+      "force",
+    ]);
+    expect(args.every((arg) => !arg.required && arg.short === undefined)).toBe(true);
+    expect(args.find((arg) => arg.name === "bootstrap")).toMatchObject({ type: "choice", values: ["yes", "no"] });
+    expect(args.find((arg) => arg.name === "miseTrust")).toMatchObject({ type: "choice", values: ["yes", "no"] });
+    expect(args.find((arg) => arg.name === "symlinks")).toMatchObject({ type: "string" });
+    expect(args.find((arg) => arg.name === "mainDir")).toMatchObject({ type: "string" });
+    for (const name of ["variantsYaml", "gitignore", "miseVariant"]) {
+      expect(args.find((arg) => arg.name === name)).toMatchObject({ type: "choice", values: ["yes", "no"] });
+    }
+  });
+
+  it("hands bootstrap layout arguments to init and refuses them without bootstrap yes", async () => {
+    const { client, calls } = recordingClient();
+
+    await definition("init").execute(client, {});
+    await definition("init").execute(client, { bootstrap: "yes" });
+    await definition("init").execute(client, {
+      bootstrap: "yes",
+      symlinks: "AGENTS.md",
+      mainDir: "api",
+      miseTrust: "no",
+      prefix: "wt-",
+    });
+
+    expect(calls).toEqual([
+      ["init", {}],
+      ["init", { bootstrap: "yes" }],
+      ["init", { bootstrap: "yes", symlinks: "AGENTS.md", mainDir: "api", miseTrust: "no", prefix: "wt-" }],
+    ]);
+
+    const refused = recordingClient();
+    for (const args of [
+      { symlinks: "AGENTS.md" },
+      { mainDir: "api" },
+      { miseTrust: "yes" },
+      { bootstrap: "no", symlinks: "" },
+    ]) {
+      await expect(definition("init").execute(refused.client, args)).rejects.toThrow(/--bootstrap=yes/);
+    }
+    expect(refused.calls).toEqual([]);
   });
 
   it("routes list through the client with the verbose option", async () => {

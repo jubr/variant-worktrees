@@ -86,15 +86,28 @@ Each step is on unless its option is `no`.
 variant init
 variant init --prefix wt- --mise-variant=no
 variant init --force
+variant init --bootstrap=yes
+variant init --bootstrap=yes --main-dir api --symlinks AGENTS.md --mise-trust=yes
 ```
 
 | Option | Type | Description |
 | --- | --- | --- |
+| `--bootstrap` | `yes` or `no` | Move this checkout into a child directory and keep this directory. Default `no` |
+| `--symlinks` | string | Comma-separated names linked from the root into the checkout. Default `.agents,.vscode,AGENTS.md,CONTRIBUTING.md,CLAUDE.md`. Applies when `--bootstrap` is `yes` |
+| `--main-dir` | string | Directory name of the checkout in this directory. Default is the last segment of the origin URL. Applies when `--bootstrap` is `yes` |
+| `--mise-trust` | `yes` or `no` | Run `mise trust --all` in the checkout before the init steps. Default `no`. Applies when `--bootstrap` is `yes` |
 | `--prefix` | string | Worktree directory prefix. Default `_v-`. Must not be empty or contain a path separator |
 | `--variants-yaml` | `yes` or `no` | Write `variants.yaml` with every autodetected value: the database (Postgres, MySQL, MariaDB as type `mysql`, or SQLite), [`variant.abbr`](./configuration#variant-abbr), [`variant.prefix`](./configuration#variant-prefix), the default git branch as [`variant.baseBranch`](./configuration#variant-basebranch), and one watch per Vite or NestJS app and per package with a `watch` script. Default `yes` |
 | `--gitignore` | `yes` or `no` | Append `<prefix>*` to `.gitignore` (created when absent, left alone when the line exists). Default `yes` |
 | `--mise-variant` | `yes` or `no` | Add `packslip:jubr/variant-worktrees` (`latest`) to the closest Mise file inside the git checkout, skipping `*.local.*` files. `mise.toml` is created when there is none. Nothing is installed. Default `yes` |
 | `--force` | boolean | Replace the `variants.yaml` of this directory when it exists. Without it, `init` refuses when a `variants.yaml` or `variants.yml` is found (the lookup of every other command) and changes nothing, unless `--variants-yaml=no` skips that step |
+
+`--bootstrap` (`yes` or `no`, default `no`) migrates a checkout that is already the open folder into the [workspace layout](./workspace).
+With `yes`, the folder is not renamed or removed.
+Its entries move into `{main}`: the last segment of the `origin` URL, or else the directory's basename, unless `--main-dir` names that directory.
+`--symlinks` (default `.agents,.vscode,AGENTS.md,CONTRIBUTING.md,CLAUDE.md`), `mise.local.toml` at the folder that stayed, and `--mise-trust` (`yes` or `no`, default `no`) then follow [`variant bootstrap`](#variant-bootstrap), and the other init steps run in `{main}`.
+`mise.local.toml`, `.specstory`, `_ref`, and `_reference` stay at the folder.
+Every name that starts with `_v-` stays there too.
 
 The `variants.yaml` from `--variants-yaml` starts with the `yaml-language-server` schema header, so editors offer completion and the next command has nothing to migrate.
 When no database is detected there is no `db` key: autodetection resolves SQLite on its own.

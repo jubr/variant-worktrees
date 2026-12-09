@@ -61,12 +61,16 @@ It acts in-process, not through the editor.
 
 ### `variant_init`
 
-[`variant init`](/guide/commands#variant-init) in the working directory of the server.
-It returns what each step did, and `bun`, the check that the Bun on `PATH` is the one Mise pins with a hint when it is not.
+[`variant init`](/guide/commands#variant-init) runs in the server's working directory and returns what each step did, including the Bun check.
+With `bootstrap` `yes` it also returns `layout`: the folder that stayed, the checkout, each symlink, the Mise file and the trust step.
 It acts in-process, not through the editor.
 
 | Parameter | Type | Description |
 | --- | --- | --- |
+| `bootstrap` | `yes` or `no` | Move this checkout into a child directory and keep this directory, default `no` |
+| `symlinks` | string | Comma-separated names linked from the root into the checkout; default `.agents,.vscode,AGENTS.md,CONTRIBUTING.md,CLAUDE.md`. Applies when `bootstrap` is `yes` |
+| `mainDir` | string | Directory name of the checkout in this directory; default is the last segment of the origin URL. Applies when `bootstrap` is `yes` |
+| `miseTrust` | `yes` or `no` | Run `mise trust --all` in the checkout before the init steps, default `no`. Applies when `bootstrap` is `yes` |
 | `prefix` | string | Worktree directory prefix, default `_v-` |
 | `variantsYaml` | `yes` or `no` | Write `variants.yaml`. Default `yes` |
 | `gitignore` | `yes` or `no` | Add the worktree pattern to `.gitignore`. Default `yes` |

@@ -330,6 +330,59 @@ describe("onboarding flow", () => {
     expect(html).toContain("This workspace already has a variants.yaml");
   });
 
+  it("offers migrate for a simple root checkout in the workspace folder", () => {
+    execFileSync("git", ["init", "-q", "-b", "main", root]);
+    execFileSync("git", ["-C", root, "remote", "add", "origin", "git@github.com:acme/shop-api.git"]);
+    writeFileSync(join(root, "AGENTS.md"), "a\n");
+    writeFileSync(join(root, "CONTRIBUTING.md"), "c\n");
+    const context = {
+      subscriptions: [] as { dispose: () => void }[],
+      extensionUri: vscode.Uri.file("/ext"),
+      workspaceState: { get: () => undefined, update: async () => {} },
+    } as unknown as vscode.ExtensionContext;
+    registerOnboardingFlow(context, { root, view: view().view, nonce: () => "N0NCE" });
+    const page = createWebviewViewStub("variant.onboarding");
+    (registerProvider.mock.calls.at(-1)?.[1] as { resolveWebviewView: (view: unknown) => void }).resolveWebviewView(
+      page.view,
+    );
+    const html = page.view.webview.html;
+    const migrate = html.indexOf("Migrate to ");
+    const file = html.indexOf("Write variants.yaml with autodetected values");
+    const cli = html.indexOf("Add variant-cli to mise.toml");
+    const gitignore = html.indexOf("to .gitignore");
+
+    expect(migrate).toBeGreaterThan(-1);
+    expect(file).toBeGreaterThan(migrate);
+    expect(cli).toBeGreaterThan(file);
+    expect(gitignore).toBeGreaterThan(cli);
+    expect(html).toMatch(/<input id="migrate" type="checkbox"(?! disabled)/);
+    expect(html).toContain('href="https://jubr.github.io/variant-worktrees/guide/workspace"');
+    expect(html).toContain('value="AGENTS.md,CONTRIBUTING.md"');
+    expect(html).toContain('value="shop-api"');
+  });
+
+  it("disables migrate when the workspace is already the main checkout", () => {
+    const workspace = join(root, "vw");
+    mkdirSync(workspace);
+    execFileSync("git", ["init", "-q", "-b", "main", workspace]);
+    writeFileSync(join(workspace, "inside.txt"), "x\n");
+    symlinkSync(join(workspace, "inside.txt"), join(root, "AGENTS.md"));
+    const context = {
+      subscriptions: [] as { dispose: () => void }[],
+      extensionUri: vscode.Uri.file("/ext"),
+      workspaceState: { get: () => undefined, update: async () => {} },
+    } as unknown as vscode.ExtensionContext;
+    registerOnboardingFlow(context, { root: workspace, view: view().view, nonce: () => "N0NCE" });
+    const page = createWebviewViewStub("variant.onboarding");
+    (registerProvider.mock.calls.at(-1)?.[1] as { resolveWebviewView: (view: unknown) => void }).resolveWebviewView(
+      page.view,
+    );
+    const html = page.view.webview.html;
+
+    expect(html).toMatch(/<input id="migrate" type="checkbox" disabled/);
+    expect(html).toContain("This folder is already the main checkout of a workspace.");
+  });
+
   it("lists unrelated child checkouts and does not init until one is chosen", async () => {
     const parent = realpathSync(mkdtempSync(join("/tmp", "variant-flow-choice-")));
     const workspace = join(parent, "vw");

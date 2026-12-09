@@ -1,4 +1,4 @@
-import { relative } from "node:path";
+import { basename, join, relative } from "node:path";
 import type {
   BootstrapProgress,
   ChatPhaseResult,
@@ -263,8 +263,41 @@ const initDetails = (result: InitResult, directory?: string): string[] => [
   ...indented(result.bun.hint),
 ];
 
-/** The lines of `init`: the directory and one pair per step. */
-const initLines = (result: InitResult): string[] => [`Initialized ${result.directory}`, ...initDetails(result)];
+/** The lines of `init`: the directory and one pair per step. A layout prefixes the move and the bootstrap steps. */
+const initLines = (result: InitResult): string[] => {
+  const root = result.layout?.root;
+  const main = result.layout?.main;
+  if (root === undefined || main === undefined) {
+    return [`Initialized ${result.directory}`, ...initDetails(result)];
+  }
+  const layout = result.layout;
+  return [
+    `Keeping ${root} and moving the checkout into ${basename(main)}`,
+    ...(layout?.symlinks ?? []).flatMap((link) =>
+      renderBootstrapProgress(
+        {
+          step: "symlink",
+          name: link.name,
+          status: link.status,
+          path: link.path,
+          target: join(basename(main), link.name),
+        },
+        root,
+      ),
+    ),
+    ...(layout?.miseLocal === undefined
+      ? []
+      : renderBootstrapProgress({ step: "mise-local", ...layout.miseLocal }, root)),
+    ...(layout?.miseLocal?.status === "created"
+      ? renderBootstrapProgress({ step: "mise-trust-file", file: layout.miseLocal.file }, root)
+      : []),
+    ...(layout?.miseTrust === undefined
+      ? []
+      : renderBootstrapProgress({ step: "mise-trust-clone", status: layout.miseTrust.status, main }, root)),
+    `Initialized ${shownPath(root, result.directory)}`,
+    ...initDetails(result, root),
+  ];
+};
 
 /** A URL as shown: the user info of an HTTP URL, and a password of any other, is `***`. */
 const displayUrl = (url: string): string =>

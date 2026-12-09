@@ -5,11 +5,33 @@
 
 export const DEFAULT_PREFIX = "_v-";
 
+/** The Workspace guide. The dialog links this and asks the host to open it. */
+export const WORKSPACE_GUIDE = "https://jubr.github.io/variant-worktrees/guide/workspace";
+
+/** What the migrate checkbox shows. A `reason` disables the checkbox. `occupied` is a `{main}` that already exists. */
+export interface MigrateDialog {
+  reason?: string;
+  symlinks: string;
+  mainDir: string;
+  occupied?: string;
+}
+
 /** What the page sends to the extension. */
 export type DialogMessage =
   | { type: "cancel" }
   | { type: "trust" }
-  | { type: "init"; prefix: string; file: boolean; gitignore: boolean; mise: boolean };
+  | { type: "open"; url: string }
+  | {
+      type: "init";
+      prefix: string;
+      file: boolean;
+      gitignore: boolean;
+      mise: boolean;
+      bootstrap?: "yes";
+      symlinks?: string;
+      mainDir?: string;
+      miseTrust?: "yes" | "no";
+    };
 
 /** What the extension sends to the page. */
 export type HostMessage =
@@ -65,10 +87,12 @@ export interface OnboardingHtmlOptions {
   cspSource: string;
   /** The extension icon as the webview loads it. */
   iconUri: string;
-  /** A `variants.yaml` exists: the first checkbox starts unchecked and disabled. */
+  /** A `variants.yaml` exists: the variants.yaml checkbox starts unchecked and disabled. */
   hasConfig: boolean;
   /** Omitted, the intro stays the ports-only sentence and the list is empty of detected lines. */
   detection?: OnboardingPreview;
+  /** Omitted, migration is disabled because the page was not given a checkout. */
+  migrate?: MigrateDialog;
 }
 
 const escapeHtml = (text: string): string =>
@@ -127,6 +151,8 @@ const STYLE = `
   input[type=text] { box-sizing: border-box; width: 100%; padding: 4px 6px; color: var(--vscode-input-foreground); background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border, transparent); }
   input[type=text]:focus { outline: 1px solid var(--vscode-focusBorder); }
   input[type=checkbox] { flex: none; margin: 2px 0 0; }
+  #migrate-options { margin-left: 22px; display: flex; flex-direction: column; gap: 10px; }
+  label.field input[type=radio] { flex: none; }
   .note { color: var(--vscode-descriptionForeground); }
   .problem, .error { color: var(--vscode-errorForeground); }
   .buttons { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
@@ -141,9 +167,12 @@ const SCRIPT = `
   const vscode = acquireVsCodeApi();
   const $ = (id) => document.getElementById(id);
   const prefix = $("prefix"), file = $("file"), gitignore = $("gitignore"), mise = $("mise");
+  const migrate = $("migrate"), migrateOptions = $("migrate-options"), migrateNote = $("migrate-note");
+  const symlinks = $("symlinks"), mainDir = $("main-dir"), trustYes = $("mise-trust-yes");
   const init = $("init"), cancel = $("cancel"), trust = $("trust");
   const problem = $("problem"), error = $("error"), pattern = $("pattern"), fileNote = $("file-note");
   const detectedPrefix = $("detected-prefix");
+  const workspaceLink = $("workspace-link");
   let trustDirectory;
   let busy = false;
 
@@ -154,12 +183,27 @@ const SCRIPT = `
   const prefixLine = (value) => {
     return "Prefix: " + value;
   };
+  const mainProblem = (value) => {
+    const name = value.trim();
+    if (name === "" || name === "." || name === ".." || /[\\\\/]/.test(name)) {
+      return "Invalid mainDir " + JSON.stringify(value) + ": it must be a plain directory name, not empty, . or .., and without a path separator";
+    }
+    const occupied = mainDir.dataset.occupied ?? "";
+    if (occupied !== "" && name === occupied.slice(occupied.lastIndexOf("/") + 1)) {
+      return "Cannot migrate: " + occupied + " already exists.";
+    }
+    return undefined;
+  };
   const refresh = () => {
-    const reason = problemOf(prefix.value);
+    const prefixReason = problemOf(prefix.value);
+    const layoutReason = migrate.checked && !migrate.disabled ? mainProblem(mainDir.value) : undefined;
+    const reason = prefixReason ?? layoutReason;
     problem.textContent = reason ?? "";
     problem.hidden = reason === undefined;
     pattern.textContent = prefix.value + "*";
     if (detectedPrefix !== null) detectedPrefix.textContent = prefixLine(prefix.value);
+    migrateOptions.hidden = !migrate.checked;
+    migrateNote.textContent = "Moves this checkout into " + mainDir.value + " and leaves this folder in place.";
     init.disabled = busy || reason !== undefined;
     cancel.disabled = busy;
   };
@@ -173,10 +217,23 @@ const SCRIPT = `
     trust.hidden = true;
     busy = true;
     refresh();
-    vscode.postMessage({ type: "init", prefix: prefix.value, file: file.checked, gitignore: gitignore.checked, mise: mise.checked });
+    const message = { type: "init", prefix: prefix.value, file: file.checked, gitignore: gitignore.checked, mise: mise.checked };
+    if (migrate.checked && !migrate.disabled) {
+      message.bootstrap = "yes";
+      message.symlinks = symlinks.value;
+      message.mainDir = mainDir.value;
+      message.miseTrust = trustYes.checked ? "yes" : "no";
+    }
+    vscode.postMessage(message);
   };
 
   prefix.addEventListener("input", refresh);
+  migrate.addEventListener("change", refresh);
+  mainDir.addEventListener("input", refresh);
+  workspaceLink.addEventListener("click", (event) => {
+    event.preventDefault();
+    vscode.postMessage({ type: "open", url: "${WORKSPACE_GUIDE}" });
+  });
   init.addEventListener("click", send);
   cancel.addEventListener("click", () => vscode.postMessage({ type: "cancel" }));
   trust.addEventListener("click", () => {
@@ -208,8 +265,33 @@ const SCRIPT = `
  * The page of the dialog. It loads nothing from outside the extension's own files: scripts run only with `nonce`, and
  * the colors are the editor theme variables.
  */
+const MIGRATE_UNAVAILABLE = "Migrate to workspace layout needs a git checkout at this folder.";
+
+const migrateBlock = (migrate: MigrateDialog): string => {
+  const disabled = migrate.reason !== undefined;
+  const occupied =
+    migrate.occupied === undefined ? "" : `Cannot migrate: ${escapeHtml(migrate.occupied)} already exists.`;
+  return `<label><input id="migrate" type="checkbox"${disabled ? " disabled" : ""} /><span>Migrate to <a id="workspace-link" href="${WORKSPACE_GUIDE}">workspace</a> layout.</span></label>
+    <p id="migrate-reason" class="note"${disabled ? "" : " hidden"}>${escapeHtml(migrate.reason ?? "")}</p>
+    <p id="migrate-occupied" hidden>${occupied}</p>
+    <div id="migrate-options" hidden>
+      <p id="migrate-note" class="note">Moves this checkout into ${escapeHtml(migrate.mainDir)} and leaves this folder in place.</p>
+      <label class="field">Symlinks
+        <input id="symlinks" type="text" value="${escapeHtml(migrate.symlinks)}" spellcheck="false" autocomplete="off" />
+      </label>
+      <label class="field">main-dir
+        <input id="main-dir" type="text" value="${escapeHtml(migrate.mainDir)}" data-occupied="${escapeHtml(migrate.occupied ?? "")}" spellcheck="false" autocomplete="off" />
+      </label>
+      <label class="field">Mise
+        <input id="mise-trust-yes" type="radio" name="mise-trust" value="yes" /> trust
+        <input id="mise-trust-no" type="radio" name="mise-trust" value="no" checked /> don't trust
+      </label>
+    </div>`;
+};
+
 export const buildOnboardingHtml = (options: OnboardingHtmlOptions): string => {
   const { nonce, cspSource, hasConfig, detection } = options;
+  const migrate = options.migrate ?? { reason: MIGRATE_UNAVAILABLE, symlinks: "", mainDir: "" };
   const intro = onboardingIntro(detection ?? { abbr: "", baseBranch: null, watches: [] });
   const policy = [
     "default-src 'none'",
@@ -233,11 +315,12 @@ export const buildOnboardingHtml = (options: OnboardingHtmlOptions): string => {
       <img class="icon" src="${escapeHtml(options.iconUri)}" alt="" />
     </header>
     <p id="intro">${escapeHtml(intro)}</p>
+    ${migrateBlock(migrate)}
     <label><input id="file" type="checkbox"${hasConfig ? " disabled" : " checked"} /><span>Write variants.yaml with autodetected values</span></label>
     <p id="file-note" class="note"${hasConfig ? "" : " hidden"}>This workspace already has a variants.yaml, which is left as it is.</p>
     ${detectedBlock(detection)}
-    <label><input id="gitignore" type="checkbox" checked /><span>Add <span id="pattern">${DEFAULT_PREFIX}*</span> to .gitignore</span></label>
     <label><input id="mise" type="checkbox" checked /><span>Add variant-cli to mise.toml</span></label>
+    <label><input id="gitignore" type="checkbox" checked /><span>Add <span id="pattern">${DEFAULT_PREFIX}*</span> to .gitignore</span></label>
     <p id="error" class="error" role="alert" hidden></p>
     <p id="problem" class="problem" role="alert" hidden></p>
     <details>
