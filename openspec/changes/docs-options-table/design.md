@@ -16,7 +16,7 @@ Registry arguments live on `CommandDefinition.args` (`type`, `required`, optiona
 
 - A second copy of basic and lifecycle tables on the CLI link lists.
 - Editing the Global flags table, or repeating those flags per command.
-- Asserting that a description cell equals the registry description. The prose around a command stays; the table is the checklist.
+- Asserting that a description cell equals the registry description. Description cells carry the option facts. Notes that do not fit in one cell follow the table.
 - Flattening `choice` to `string` the way the CLI flag model does. The docs show the choice values.
 - Rewriting the CLI-page requirement that still names three CLI-only headings. `chat` is already a fourth heading; this change only adds its options table.
 
@@ -37,7 +37,9 @@ Registry arguments live on `CommandDefinition.args` (`type`, `required`, optiona
    - Type cell: `string`, `boolean`, or `number` as plain text. A `choice` is its values in order, each in code, joined by ` or ` (`` `yes` or `no` ``). A cleye `Boolean` is `boolean`; a cleye `String` is `string`. The asterisk is present only when `required` is true. CLI-only flags do not set `required`, so none of them get the mark.
    - The test compares row sequences. It does not sort names before comparing. Commands and MCP for one registry command are the same `args` sequence. MCP drops global flags, so a command that has `slug` and `verbose` starts with `slug` and ends with `verbose` there, as the tables do today. `mcpFixed` names are omitted in place (`detach` stays between `miseInstall` and `reprovision` on Commands, and is absent on MCP). The remaining MCP rows stay in that order.
 
-6. **The check stays in `scripts/docs-site.spec.ts`.** It already builds the site and reads these tables. A source-only parser would not see the rendered span or the stylesheet colors.
+6. **The check stays in `scripts/docs-site.spec.ts`.** It already builds the site and reads these tables. A source-only parser would not see the rendered span or the stylesheet colors. Section order is markdown block order, so that part of the check reads the source.
+
+7. **Section order.** A Commands section and a CLI-only section open with one paragraph under 60 words, then one `bash` fence, then the options table. Flag-led lists move into Description cells. Anything that does not fit one cell follows the table: procedures, output samples, security notes. An MCP tool section opens with one paragraph under 60 words, then the parameter table, and does not add a command-line example. Parameter sentences that name one argument move into that row. Longer notes follow the table. No new heading inside a command section, so the outline stays the command list.
 
 ## Risks / Trade-offs
 

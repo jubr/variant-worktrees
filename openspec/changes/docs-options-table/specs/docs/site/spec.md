@@ -104,3 +104,29 @@ A repository test SHALL fail when a command argument is missing from its Command
 
 - **WHEN** a command argument, a tool parameter, or a CLI-only flag is added, reordered, or its type or required flag changes, and the tables are left unchanged
 - **THEN** the repository test fails and names that option
+
+### Requirement: A command section leads with its job, then examples, then the options table
+
+Each third-level command section on the Commands page, and each CLI-only command on the CLI page, SHALL open with one paragraph of at most 60 words that says what the command does, then one fenced `bash` block of example command lines, then that command's options table. A list item SHALL NOT begin with a flag. Option-by-option explanations SHALL be Description cells. Text that does not fit in one cell SHALL follow the table.
+
+Each tool section on the MCP server page SHALL open with one paragraph of at most 60 words, then that tool's parameter table. It SHALL NOT open with a command-line example. A note that does not fit in one cell SHALL follow the table.
+
+A repository test SHALL fail when a command section does not follow that order.
+
+#### Scenario: Bootstrap leads with the job
+
+- **WHEN** the `variant bootstrap` section of the Commands page is read
+- **THEN** the first block is a paragraph of at most 60 words
+- **AND** the next block is a `bash` example
+- **AND** the next block is the options table
+
+#### Scenario: Option lists are rows
+
+- **WHEN** a command section on the Commands page or a CLI-only command is read
+- **THEN** no list item begins with a flag
+
+#### Scenario: An MCP tool leads with what differs
+
+- **WHEN** a tool section on the MCP server page is read
+- **THEN** the first block is a paragraph of at most 60 words
+- **AND** the next block is the parameter table
