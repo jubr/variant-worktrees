@@ -98,8 +98,22 @@ describe("MCP server", () => {
         name: string;
         inputSchema: { properties: object };
       }[];
-      const init = tools.find((tool) => tool.name === "variant_init");
-      expect(Object.keys(init?.inputSchema.properties ?? {})).toEqual(["prefix", "file", "gitignore", "mise", "force"]);
+      const init = tools.find((tool) => tool.name === "variant_init") as {
+        inputSchema: { properties: object; required?: string[] };
+      };
+      expect(Object.keys(init?.inputSchema.properties ?? {})).toEqual([
+        "bootstrap",
+        "symlinks",
+        "mainDir",
+        "miseTrust",
+        "prefix",
+        "file",
+        "gitignore",
+        "mise",
+        "force",
+      ]);
+      expect(init?.inputSchema.required ?? []).toEqual([]);
+      expect(JSON.stringify(init?.inputSchema.properties)).toContain('"yes"');
       const result = JSON.parse(JSON.parse(lines[2] ?? "{}").result.content[0].text);
       expect(result).toMatchObject({ directory: realpathSync(directory), prefix: "wt-", mise: { status: "skipped" } });
       expect(readFileSync(join(directory, "variants.yaml"), "utf8")).toContain("prefix: wt-");

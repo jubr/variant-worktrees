@@ -177,6 +177,59 @@ describe("command registry", () => {
     expect(calls).toEqual([["bootstrap", { url: "https://example.test/a.git", onProgress }]]);
   });
 
+  it("declares init with bootstrap, symlinks, mainDir and miseTrust and no short flags", () => {
+    const args = definition("init").args;
+
+    expect(args.map((arg) => arg.name)).toEqual([
+      "bootstrap",
+      "symlinks",
+      "mainDir",
+      "miseTrust",
+      "prefix",
+      "file",
+      "gitignore",
+      "mise",
+      "force",
+    ]);
+    expect(args.every((arg) => !arg.required && arg.short === undefined)).toBe(true);
+    expect(args.find((arg) => arg.name === "bootstrap")).toMatchObject({ type: "choice", values: ["yes", "no"] });
+    expect(args.find((arg) => arg.name === "miseTrust")).toMatchObject({ type: "choice", values: ["yes", "no"] });
+    expect(args.find((arg) => arg.name === "symlinks")).toMatchObject({ type: "string" });
+    expect(args.find((arg) => arg.name === "mainDir")).toMatchObject({ type: "string" });
+    expect(args.find((arg) => arg.name === "file")).toMatchObject({ type: "boolean" });
+  });
+
+  it("hands bootstrap layout arguments to init and refuses them without bootstrap yes", async () => {
+    const { client, calls } = recordingClient();
+
+    await definition("init").execute(client, {});
+    await definition("init").execute(client, { bootstrap: "yes" });
+    await definition("init").execute(client, {
+      bootstrap: "yes",
+      symlinks: "AGENTS.md",
+      mainDir: "api",
+      miseTrust: "no",
+      prefix: "wt-",
+    });
+
+    expect(calls).toEqual([
+      ["init", {}],
+      ["init", { bootstrap: "yes" }],
+      ["init", { bootstrap: "yes", symlinks: "AGENTS.md", mainDir: "api", miseTrust: "no", prefix: "wt-" }],
+    ]);
+
+    const refused = recordingClient();
+    for (const args of [
+      { symlinks: "AGENTS.md" },
+      { mainDir: "api" },
+      { miseTrust: "yes" },
+      { bootstrap: "no", symlinks: "" },
+    ]) {
+      await expect(definition("init").execute(refused.client, args)).rejects.toThrow(/--bootstrap=yes/);
+    }
+    expect(refused.calls).toEqual([]);
+  });
+
   it("routes list through the client with the verbose option", async () => {
     const { client, calls } = recordingClient();
 

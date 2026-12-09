@@ -100,7 +100,9 @@ The Variants view lists them, the agents work in one each, and a chat is named a
 
 ## Starting from this layout
 
-For a new project, one command creates the root folder, clones the project into it, links the shared files, writes `mise.local.toml` and runs `variant init` in the clone:
+For a new project, one command creates the root folder, clones the project into it, links the shared files, writes `mise.local.toml` and runs `variant init` in the clone.
+A checkout that is already the open folder moves in with `variant init --bootstrap=yes`.
+The open folder is not renamed.
 
 ```bash
 variant bootstrap --url <repository>

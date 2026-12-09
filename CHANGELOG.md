@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `variant init --bootstrap=yes` moves an already-open checkout into the workspace layout. The open folder is not renamed. `--main-dir` names the checkout directory. `--symlinks` and `--mise-trust` follow `variant bootstrap`. `mise.local.toml`, `.specstory`, `_ref`, `_reference`, and names that start with `_v-` stay at the open folder.
+
 ### Changed
 
 - The Variants tree shows no play control on a down row whose directory has no watches. A watch is one that row's play would start. Dropping those watches hides play without a reload.

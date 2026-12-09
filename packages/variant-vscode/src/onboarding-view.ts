@@ -1,5 +1,7 @@
 import { randomBytes } from "node:crypto";
-import { type InitResult, miseEnvironment } from "variant-api";
+import { existsSync } from "node:fs";
+import { basename, join } from "node:path";
+import { derivedMainName, type InitResult, migrateRefusal, miseEnvironment, presentSymlinks } from "variant-api";
 import { detectWatchesForInit, type EnvironmentProvider, renderInitConfig, resolveMiseBinary } from "variant-config";
 import * as vscode from "vscode";
 import { type MiseGuard, miseFailureOf } from "./mise-guard.ts";
@@ -7,6 +9,7 @@ import {
   buildOnboardingHtml,
   type DialogMessage,
   type HostMessage,
+  type MigrateDialog,
   type OnboardingPreview,
   prefixProblem,
 } from "./onboarding-html.ts";
@@ -107,9 +110,37 @@ const readPreview = (deps: OnboardingDeps): OnboardingPreview | undefined => {
   }
 };
 
+const migrateDialog = (directory: string | undefined): MigrateDialog => {
+  if (directory === undefined) {
+    return { reason: "Migrate to workspace layout needs a git checkout at this folder.", symlinks: "", mainDir: "" };
+  }
+  const reason = migrateRefusal(directory);
+  let mainDir = "";
+  try {
+    mainDir = derivedMainName(directory);
+  } catch {
+    mainDir = "";
+  }
+  const occupiedPath = mainDir === "" ? undefined : join(directory, mainDir);
+  const occupied = occupiedPath !== undefined && existsSync(occupiedPath) ? occupiedPath : undefined;
+  return {
+    ...(reason === undefined ? {} : { reason }),
+    symlinks: presentSymlinks(directory),
+    mainDir,
+    ...(occupied === undefined ? {} : { occupied }),
+  };
+};
+
 /** What each step did, for the confirmation: skipped steps are left out. */
 const summarize = (result: InitResult): string => {
+  const root = result.layout?.root;
+  const main = result.layout?.main;
+  const keeping =
+    root === undefined || main === undefined
+      ? undefined
+      : `Keeping ${root} and moving the checkout into ${basename(main)}`;
   const parts = [
+    keeping,
     result.file === null ? undefined : "wrote variants.yaml",
     result.gitignore.status === "skipped" ? undefined : result.gitignore.message,
     result.mise.status === "skipped" ? undefined : result.mise.message,
@@ -159,6 +190,14 @@ export const registerOnboarding = (context: vscode.ExtensionContext, deps: Onboa
         file: request.file,
         gitignore: request.gitignore,
         mise: request.mise,
+        ...(request.bootstrap === "yes"
+          ? {
+              bootstrap: request.bootstrap,
+              ...(request.symlinks === undefined ? {} : { symlinks: request.symlinks }),
+              ...(request.mainDir === undefined ? {} : { mainDir: request.mainDir }),
+              ...(request.miseTrust === undefined ? {} : { miseTrust: request.miseTrust }),
+            }
+          : {}),
       });
     } catch (error) {
       deps.log?.error("init failed", error);
@@ -196,6 +235,9 @@ export const registerOnboarding = (context: vscode.ExtensionContext, deps: Onboa
       case "cancel":
         await close();
         return;
+      case "open":
+        await vscode.env.openExternal(vscode.Uri.parse(message.url));
+        return;
       case "init":
         await run(message);
         return;
@@ -224,6 +266,7 @@ export const registerOnboarding = (context: vscode.ExtensionContext, deps: Onboa
         cspSource: view.webview.cspSource,
         iconUri: view.webview.asWebviewUri(vscode.Uri.joinPath(media, "icon-128.png")).toString(),
         hasConfig: deps.hasConfig(),
+        migrate: migrateDialog(deps.directory?.()),
         ...(detection !== undefined ? { detection } : {}),
       });
       const target = { post: (message: HostMessage) => void view.webview.postMessage(message) };

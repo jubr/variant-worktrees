@@ -1,7 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { basename, delimiter, join } from "node:path";
 import { parse as parseYaml } from "yaml";
 import { runCommand } from "./test/cli.js";
 
@@ -17,8 +29,25 @@ afterEach(() => {
   rmSync(directory, { recursive: true, force: true });
 });
 
-const init = (...args: string[]) =>
-  runCommand(["bun", "run", `${import.meta.dir}/../src/cli.ts`, "init", ...args], [], {}, directory);
+const cli = ["bun", "run", `${import.meta.dir}/../src/cli.ts`];
+
+const init = (...args: string[]) => runCommand([...cli, "init", ...args], [], {}, directory);
+
+const runAt = (cwd: string, args: string[]) => runCommand([...cli, ...args], [], {}, cwd);
+
+const git = (cwd: string, args: string[]): void => {
+  execFileSync("git", ["-C", cwd, ...args], { stdio: "ignore" });
+};
+
+const initRepo = (cwd: string, origin?: string): void => {
+  mkdirSync(cwd, { recursive: true });
+  execFileSync("git", ["init", "-q", "-b", "main", cwd]);
+  git(cwd, ["config", "user.email", "variant@example.test"]);
+  git(cwd, ["config", "user.name", "Variant Tests"]);
+  if (origin !== undefined) {
+    git(cwd, ["remote", "add", "origin", origin]);
+  }
+};
 
 describe("variant init", () => {
   it("writes the file and .gitignore and names each step in the text output", async () => {
@@ -94,5 +123,300 @@ describe("variant init", () => {
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toContain("a/b");
     expect(existsSync(join(directory, "variants.yaml"))).toBe(false);
+  });
+
+  it("lists the layout flags in help, naming yes and no, with no short flag", async () => {
+    const result = await init("--help");
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain("--bootstrap");
+    expect(result.stdout).toContain("--symlinks");
+    expect(result.stdout).toContain("--main-dir");
+    expect(result.stdout).toContain("--mise-trust");
+    expect(result.stdout).toMatch(/--bootstrap\b[\s\S]*?\byes\b[\s\S]*?\bno\b/);
+    expect(result.stdout).toMatch(/--mise-trust\b[\s\S]*?\byes\b[\s\S]*?\bno\b/);
+    expect(result.stdout).not.toMatch(/-[a-zA-Z], --bootstrap\b/);
+    expect(result.stdout).not.toMatch(/-[a-zA-Z], --symlinks\b/);
+    expect(result.stdout).not.toMatch(/-[a-zA-Z], --main-dir\b/);
+    expect(result.stdout).not.toMatch(/-[a-zA-Z], --mise-trust\b/);
+  });
+
+  it("rejects --bootstrap=true and --mise-trust=true naming yes and no", async () => {
+    const bootstrap = await init("--bootstrap=true");
+
+    expect(bootstrap.exitCode).not.toBe(0);
+    expect(bootstrap.stderr).toMatch(/--bootstrap.*yes.*no/);
+    expect(existsSync(join(directory, "variants.yaml"))).toBe(false);
+
+    const trust = await init("--bootstrap=yes", "--mise-trust=true");
+
+    expect(trust.exitCode).not.toBe(0);
+    expect(trust.stderr).toMatch(/--mise-trust.*yes.*no/);
+    expect(existsSync(join(directory, "variants.yaml"))).toBe(false);
+  });
+
+  it("refuses --symlinks, --main-dir, or --mise-trust without --bootstrap=yes and writes nothing", async () => {
+    for (const args of [["--symlinks", "AGENTS.md"], ["--main-dir", "api"], ["--mise-trust=yes"]]) {
+      const fresh = realpathSync(mkdtempSync(join("/tmp", "variant-cli-init-")));
+      try {
+        const result = await runCommand(
+          ["bun", "run", `${import.meta.dir}/../src/cli.ts`, "init", ...args],
+          [],
+          {},
+          fresh,
+        );
+        expect(result.exitCode).not.toBe(0);
+        expect(result.stderr).toContain("--bootstrap=yes");
+        expect(existsSync(join(fresh, "variants.yaml"))).toBe(false);
+      } finally {
+        rmSync(fresh, { recursive: true, force: true });
+      }
+    }
+  });
+
+  it("moves nothing and omits layout when --bootstrap is omitted", async () => {
+    writeFileSync(join(directory, "README.md"), "stay\n");
+    writeFileSync(join(directory, ".gitignore"), "keep\n");
+
+    const result = await init("--json", "--mise=false");
+    const json = JSON.parse(result.stdout);
+
+    expect(result.exitCode).toBe(0);
+    expect(json).not.toHaveProperty("layout");
+    expect(existsSync(join(directory, "README.md"))).toBe(true);
+    expect(readFileSync(join(directory, ".gitignore"), "utf8")).toContain("keep");
+    expect(readFileSync(join(directory, ".gitignore"), "utf8")).toContain("_v-*");
+  });
+
+  it.each([
+    "git@github.com:acme/shop-api.git",
+    "https://github.com/acme/shop-api.git",
+  ])("keeps the directory and moves the checkout into shop-api for %s", async (origin) => {
+    initRepo(directory, origin);
+    writeFileSync(join(directory, "README.md"), "hi\n");
+    const before = statSync(directory);
+
+    const result = await init("--bootstrap=yes", "--mise=false");
+
+    const after = statSync(directory);
+    expect(result.exitCode).toBe(0);
+    expect(after.dev).toBe(before.dev);
+    expect(after.ino).toBe(before.ino);
+    expect(existsSync(join(directory, "shop-api", ".git"))).toBe(true);
+    expect(existsSync(join(directory, "shop-api", "README.md"))).toBe(true);
+    expect(existsSync(join(directory, ".git"))).toBe(false);
+    expect(existsSync(join(directory, "README.md"))).toBe(false);
+  });
+
+  it("uses the directory basename when the checkout has no origin", async () => {
+    initRepo(directory);
+    writeFileSync(join(directory, "README.md"), "hi\n");
+
+    const result = await init("--bootstrap=yes", "--mise=false");
+
+    expect(result.exitCode).toBe(0);
+    expect(existsSync(join(directory, basename(directory), "README.md"))).toBe(true);
+    expect(existsSync(join(directory, "README.md"))).toBe(false);
+  });
+
+  it("moves into --main-dir and writes the abbreviation of that name", async () => {
+    initRepo(directory, "git@github.com:acme/shop-api.git");
+    writeFileSync(join(directory, "README.md"), "hi\n");
+
+    const result = await init("--bootstrap=yes", "--main-dir", "api", "--mise=false");
+
+    expect(result.exitCode).toBe(0);
+    expect(existsSync(join(directory, "api", "README.md"))).toBe(true);
+    expect(existsSync(join(directory, "shop-api"))).toBe(false);
+    expect(parseYaml(readFileSync(join(directory, "api", "variants.yaml"), "utf8")).variant.abbr).toBe("a");
+  });
+
+  it.each(["a/b", "..", ""])("refuses --main-dir %p before moving", async (mainDir) => {
+    initRepo(directory, "git@github.com:acme/shop-api.git");
+    writeFileSync(join(directory, "README.md"), "hi\n");
+
+    const result = await init("--bootstrap=yes", "--main-dir", mainDir);
+
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stderr).toMatch(/mainDir/);
+    expect(existsSync(join(directory, "README.md"))).toBe(true);
+    expect(existsSync(join(directory, ".git"))).toBe(true);
+    expect(existsSync(join(directory, "shop-api"))).toBe(false);
+    expect(existsSync(join(directory, "a"))).toBe(false);
+  });
+
+  it("moves dotfiles with the rest of the checkout", async () => {
+    initRepo(directory, "git@github.com:acme/shop-api.git");
+    writeFileSync(join(directory, ".gitignore"), "node_modules\n");
+    mkdirSync(join(directory, ".github"));
+    writeFileSync(join(directory, ".github", "workflows.yml"), "name: ci\n");
+    mkdirSync(join(directory, "src"));
+    writeFileSync(join(directory, "src", "index.ts"), "export {};\n");
+
+    const result = await init("--bootstrap=yes", "--mise=false");
+
+    expect(result.exitCode).toBe(0);
+    for (const name of [".git", ".gitignore", ".github", "src"]) {
+      expect(existsSync(join(directory, "shop-api", name))).toBe(true);
+      expect(existsSync(join(directory, name))).toBe(false);
+    }
+  });
+
+  it("leaves an existing mise.local.toml at the root and reports exists", async () => {
+    initRepo(directory, "git@github.com:acme/shop-api.git");
+    writeFileSync(join(directory, "mise.local.toml"), "secret = true\n");
+    writeFileSync(join(directory, "README.md"), "hi\n");
+    // AIDEV-NOTE: a stand-in mise keeps this case off the machine's trust store; the real one refuses the file before init runs.
+    const bin = join(directory, "bin");
+    mkdirSync(bin);
+    writeFileSync(join(bin, "mise"), "#!/bin/sh\nexit 0\n");
+    chmodSync(join(bin, "mise"), 0o755);
+
+    const result = await runCommand(
+      [...cli, "init", "--json", "--bootstrap=yes", "--file=false", "--gitignore=false", "--mise=false"],
+      [],
+      { PATH: `${bin}${delimiter}${process.env.PATH ?? ""}` },
+      directory,
+    );
+
+    expect(result.exitCode).toBe(0);
+    expect(readFileSync(join(directory, "mise.local.toml"), "utf8")).toBe("secret = true\n");
+    expect(existsSync(join(directory, "shop-api", "README.md"))).toBe(true);
+    expect(existsSync(join(directory, "shop-api", "mise.local.toml"))).toBe(false);
+    expect(JSON.parse(result.stdout).layout.miseLocal).toEqual({
+      status: "exists",
+      file: join(directory, "mise.local.toml"),
+    });
+  });
+
+  it("moves the directory of -C and leaves the starting directory", async () => {
+    const start = directory;
+    writeFileSync(join(start, "start.txt"), "stay\n");
+    const checkout = join(start, "var-work");
+    initRepo(checkout, "git@github.com:acme/shop-api.git");
+    writeFileSync(join(checkout, "README.md"), "hi\n");
+    const before = statSync(checkout);
+    const started = process.cwd();
+
+    const result = await runAt(start, ["-C", checkout, "init", "--bootstrap=yes", "--mise=false"]);
+
+    const after = statSync(checkout);
+    expect(result.exitCode).toBe(0);
+    expect(process.cwd()).toBe(started);
+    expect(after.dev).toBe(before.dev);
+    expect(after.ino).toBe(before.ino);
+    expect(readFileSync(join(start, "start.txt"), "utf8")).toBe("stay\n");
+    expect(existsSync(join(start, "shop-api"))).toBe(false);
+    expect(existsSync(join(checkout, "shop-api", "README.md"))).toBe(true);
+    expect(existsSync(join(checkout, "README.md"))).toBe(false);
+    expect(existsSync(join(checkout, ".git"))).toBe(false);
+  });
+
+  it("refuses a directory that is not a git checkout and moves nothing", async () => {
+    writeFileSync(join(directory, "README.md"), "hi\n");
+
+    const result = await init("--bootstrap=yes");
+
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stderr).toContain("Migrate to workspace layout needs a git checkout at this folder.");
+    expect(existsSync(join(directory, "README.md"))).toBe(true);
+    expect(existsSync(join(directory, "variants.yaml"))).toBe(false);
+  });
+
+  it("refuses a checkout whose .git is a file and moves nothing", async () => {
+    const primary = join(directory, "primary");
+    initRepo(primary, "git@github.com:acme/shop-api.git");
+    git(primary, ["commit", "-q", "--allow-empty", "-m", "initial"]);
+    const linked = join(directory, "linked");
+    git(primary, ["worktree", "add", "-q", linked]);
+    writeFileSync(join(linked, "README.md"), "hi\n");
+
+    const result = await runAt(linked, ["init", "--bootstrap=yes"]);
+
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stderr).toContain("Migrate to workspace layout needs a git checkout at this folder.");
+    expect(existsSync(join(linked, "README.md"))).toBe(true);
+    expect(existsSync(join(linked, "shop-api"))).toBe(false);
+  });
+
+  it("refuses a checkout that has another worktree and moves nothing", async () => {
+    initRepo(directory, "git@github.com:acme/shop-api.git");
+    git(directory, ["commit", "-q", "--allow-empty", "-m", "initial"]);
+    const other = mkdtempSync(join("/tmp", "variant-cli-wt-"));
+    try {
+      git(directory, ["worktree", "add", "-q", other]);
+      writeFileSync(join(directory, "README.md"), "hi\n");
+
+      const result = await init("--bootstrap=yes");
+
+      expect(result.exitCode).not.toBe(0);
+      expect(result.stderr).toContain("Migrate to workspace layout needs a checkout with no other worktrees.");
+      expect(existsSync(join(directory, "README.md"))).toBe(true);
+      expect(existsSync(join(directory, ".git"))).toBe(true);
+      expect(existsSync(join(directory, "shop-api"))).toBe(false);
+    } finally {
+      rmSync(other, { recursive: true, force: true });
+    }
+  });
+
+  it.each([
+    ".agents",
+    ".vscode",
+    "AGENTS.md",
+    "CONTRIBUTING.md",
+    "CLAUDE.md",
+  ])("refuses when the parent %s symlink points into the checkout", async (name) => {
+    const checkout = join(directory, "var-work");
+    initRepo(checkout, "git@github.com:acme/shop-api.git");
+    writeFileSync(join(checkout, "inside.txt"), "x\n");
+    symlinkSync(join(checkout, "inside.txt"), join(directory, name));
+    writeFileSync(join(checkout, "README.md"), "hi\n");
+
+    const result = await runAt(checkout, ["init", "--bootstrap=yes"]);
+
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stderr).toContain("This folder is already the main checkout of a workspace.");
+    expect(existsSync(join(checkout, "README.md"))).toBe(true);
+    expect(existsSync(join(checkout, "shop-api"))).toBe(false);
+  });
+
+  it("refuses when the checkout directory already exists and moves nothing", async () => {
+    initRepo(directory, "git@github.com:acme/shop-api.git");
+    mkdirSync(join(directory, "shop-api"));
+    writeFileSync(join(directory, "README.md"), "hi\n");
+
+    const result = await init("--bootstrap=yes");
+
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stderr).toContain(`Cannot migrate: ${join(directory, "shop-api")} already exists.`);
+    expect(existsSync(join(directory, "README.md"))).toBe(true);
+    expect(readdirSync(join(directory, "shop-api"))).toEqual([]);
+  });
+
+  it("prints the keeping line and the declined trust line", async () => {
+    initRepo(directory, "git@github.com:acme/shop-api.git");
+    writeFileSync(join(directory, "README.md"), "hi\n");
+
+    const result = await init("--bootstrap=yes", "--mise=false");
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain(`Keeping ${directory} and moving the checkout into shop-api`);
+    expect(result.stdout).toContain("Not trusting the Mise configuration of shop-api (--mise-trust=no)");
+  });
+
+  it("includes layout in json and sets directory to the checkout", async () => {
+    initRepo(directory, "git@github.com:acme/shop-api.git");
+    writeFileSync(join(directory, "README.md"), "hi\n");
+
+    const result = await init("--json", "--bootstrap=yes", "--mise=false");
+
+    expect(result.exitCode).toBe(0);
+    const json = JSON.parse(result.stdout);
+    expect(json.directory).toBe(join(directory, "shop-api"));
+    expect(json.layout.root).toBe(directory);
+    expect(json.layout.main).toBe(join(directory, "shop-api"));
+    expect(json.layout).toHaveProperty("symlinks");
+    expect(json.layout).toHaveProperty("miseLocal");
+    expect(json.layout).toHaveProperty("miseTrust");
   });
 });

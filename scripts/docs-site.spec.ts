@@ -1113,6 +1113,28 @@ describe("follow-up edits of the pages", () => {
     expect(linksOf(section, "guide/workspace.html")).toContainEqual({ path: "/guide/commands", hash: "variant-bootstrap" });
   });
 
+  test("the init section explains workspace migration and links to the Workspace page", () => {
+    const section = sectionOf(page("guide/commands.html"), "variant-init");
+    const plain = decodeEntities(section.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ");
+    for (const word of ["--bootstrap", "--symlinks", "--main-dir", "--mise-trust", "mise.local.toml"]) {
+      expect(plain, word).toContain(word);
+    }
+    expect(plain).toContain("not renamed");
+    expect(plain).toMatch(/\.specstory\b/);
+    expect(plain).toMatch(/_ref\b/);
+    expect(plain).toContain("_reference");
+    expect(plain).toMatch(/starts with _v-/);
+    expect(linksOf(section, "guide/commands.html").map((link) => link.path)).toContain("/guide/workspace");
+  });
+
+  test("the Workspace page explains init --bootstrap and does not rename the open folder", () => {
+    const section = sectionOf(page("guide/workspace.html"), "starting-from-this-layout");
+    const plain = decodeEntities(section.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ");
+    expect(plain).toContain("variant init --bootstrap=yes");
+    expect(plain).toContain("open folder is not renamed");
+    expect(linksOf(section, "guide/workspace.html")).toContainEqual({ path: "/guide/commands", hash: "variant-init" });
+  });
+
   test("the CLI page ends with the command lists, CLI-only commands and Global flags, and has no Slug section", () => {
     const h2 = headingsOf(page("guide/cli.html"))
       .filter((heading) => heading.level === 2)
