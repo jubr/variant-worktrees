@@ -41,6 +41,12 @@ Registry arguments live on `CommandDefinition.args` (`type`, `required`, optiona
 
 7. **Section order.** A Commands section and a CLI-only section open with one paragraph under 60 words, then one `bash` fence, then the options table. Flag-led lists move into Description cells. Anything that does not fit one cell follows the table: procedures, output samples, security notes. An MCP tool section opens with one paragraph under 60 words, then the parameter table, and does not add a command-line example. Parameter sentences that name one argument move into that row. Longer notes follow the table. No new heading inside a command section, so the outline stays the command list.
 
+8. **Init steps are `yes|no` choices; the library booleans stay.** `variantsYaml`, `gitignore` and `miseVariant` are choices `yes` and `no` on `init` and `bootstrap`. `execute()` maps them to the library booleans `file`, `gitignore` and `mise` (`yes` is true, `no` is false, omitted stays omitted). The editor keeps calling `client.init` with those booleans. Docs tables follow the registry, so they show the new flags and `` `yes` or `no` ``.
+
+9. **Old flag names are a CLI rewrite, not arguments.** Before cleye parses `init` or `bootstrap`, `--file` and `--mise` (including `=value`, a following `yes|no|true|false|1|0`, and `--no-file` / `--no-mise`) become `--variants-yaml` and `--mise-variant`. Stderr prints `warning: --file is deprecated; use --variants-yaml` (and the same for `--mise`). The rewrite does not run for `--help`. The flags are not on the command definition, so help, completions, docs and the MCP schema omit them. Both the old and the new flag with different values is an error and creates nothing. `--mise-trust` and `--mise-install` are not `--mise`.
+
+10. **`true`, `false`, `1` and `0` normalize in `collectArgs` only.** A choice whose tokens are exactly `yes` and `no` maps those four onto `yes` or `no` before `execute()`. The `values` array stays `["yes", "no"]`, so help, docs and the MCP enum do not gain them. Any other token is still an error that names `yes, no`. `miseInstall` stays a string of `bg`, `sync` and `no`. Presence flags (`force`, `detach`, `verbose`, `reprovision`, `pullFf`) stay booleans.
+
 ## Risks / Trade-offs
 
 - [The MCP heading helper stops at the next `h2`] → Update it in the same change as the page, or every tool test fails before the new assertions run.
