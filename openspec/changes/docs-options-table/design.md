@@ -1,0 +1,49 @@
+## Context
+
+See proposal.md for why. The Commands page describes flags in prose. The MCP server page (`docs/vscode/mcp.md`) already has a parameter table per tool, with a Required column of `yes` or `no`. The CLI page documents CLI-only commands in prose and keeps *Basic commands* and *Lifecycle commands* as link lists. `scripts/docs-site.spec.ts` builds the site and asserts MCP tool headings in registration order, stopping at the next second-level heading, and asserts each tool table's first column.
+
+Registry arguments live on `CommandDefinition.args` (`type`, `required`, optional `short`, and `choice` values). `mcpFixed` drops `detach` from `variant_watch`. CLI flag names are the argument name in kebab-case. CLI-only flags are the cleye flags of `ui`, `mcp`, `completions`, and `chat`. `describeCli()` also appends the global output flags and `-C` to every command.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- One table shape for command options and MCP parameters, with the mandatory mark in the type cell.
+- MCP tools grouped the way the Commands page groups commands.
+- The built-site test is the check that every own option is present, with the registry type and the mandatory mark.
+
+**Non-Goals:**
+
+- A second copy of basic and lifecycle tables on the CLI link lists.
+- Editing the Global flags table, or repeating those flags per command.
+- Asserting that a description cell equals the registry description. The prose around a command stays; the table is the checklist.
+- Flattening `choice` to `string` the way the CLI flag model does. The docs show the choice values.
+- Rewriting the CLI-page requirement that still names three CLI-only headings. `chat` is already a fourth heading; this change only adds its options table.
+
+## Decisions
+
+1. **Legend in the page opening, before the first second-level heading.** The CLI test rejects any paragraph under *Basic commands* and *Lifecycle commands*. A sentence there would fail that test. One sentence at the top still sits above every table. MCP uses "Parameters"; Commands and the CLI page use "Options".
+
+2. **Orange through a `mandatory` span, two colors.** Light shell `#c2410c`, dark shell `#fb923c`, so the mark stays orange on `#F7F7F7` and on `#141414`. One hex fails one of those backgrounds. Inline styles would repeat the color on every row. The asterisk is `<span class="mandatory">*</span>` after one space, in the legend and in a mandatory type cell.
+
+3. **MCP groups are second-level headings; tools stay third-level.** *Basic commands* then *Lifecycle commands*, same membership and order as the Commands page (lifecycle follows the flow: `watch` before `down`, which is not registration order). Tool ids stay `variant_<name>`. Replacing *Available tools* avoids a third heading level. The docs-site helper that collects tool headings must walk both groups instead of stopping at the next `h2`.
+
+4. **Row identity.**
+   - Commands: one row per `args` entry, in that order. The option cell is the kebab-case long flag. A `short` is the same cell, short first: `-s`, `--slug`. No value placeholder in the cell.
+   - MCP: one row per argument the tool takes, camelCase name, same order, same type and mark. A `mcpFixed` name is absent.
+   - CLI-only: one row per flag declared on that command, excluding flags added for every command (`-C`, `--json`, `--yaml`, `--log-level`, `-v`, `--help`, `--version`). Positionals (`phase`, the completions shell) stay in the prose and are not rows.
+   - Type cell: `string`, `boolean`, or `number` as plain text. A `choice` is its values in order, each in code, joined by ` or ` (`` `yes` or `no` ``). A cleye `Boolean` is `boolean`; a cleye `String` is `string`. The asterisk is present only when `required` is true. CLI-only flags do not set `required`, so none of them get the mark.
+
+5. **The check stays in `scripts/docs-site.spec.ts`.** It already builds the site and reads these tables. A source-only parser would not see the rendered span or the stylesheet colors.
+
+## Risks / Trade-offs
+
+- [The MCP heading helper stops at the next `h2`] → Update it in the same change as the page, or every tool test fails before the new assertions run.
+- [HTML in a table cell is stripped by `firstCells`] → Assert the `mandatory` span on the raw cell, and compare type text only after stripping tags. Leave the MCP first column as the camelCase name so the existing first-cell check still applies.
+- [The legend line is prose, so the sentence rule applies] → Keep each legend on one line under 100 characters.
+- [`choice` rendered as values, while the CLI flag model calls it `string`] → The test reads `ArgDefinition.type` and `values`, not `flagSpecsFor`'s flattened type.
+- [Light and dark oranges differ] → Scope each hex under the shell that uses it, and assert both in the built stylesheet.
+
+## Migration Plan
+
+Edit the three markdown pages and `custom.css`, and update the docs-site assertions. Command and tool anchors do not change. Rollback is reverting that commit. No data or release step.
