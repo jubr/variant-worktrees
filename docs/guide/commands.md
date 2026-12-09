@@ -94,7 +94,14 @@ Bootstrap the current directory for Variant in up to three steps, each of which 
 variant init
 variant init --prefix wt- --mise=false
 variant init --force
+variant init --bootstrap=yes
+variant init --bootstrap=yes --main-dir api --symlinks AGENTS.md --mise-trust=yes
 ```
+
+`--bootstrap` (`yes` or `no`, default `no`) migrates a checkout that is already the open folder into the [workspace layout](./workspace).
+With `yes`, the folder is not renamed or removed.
+Its entries move into `{main}`: the last segment of the `origin` URL, or else the directory's basename, unless `--main-dir` names that directory.
+`--symlinks` (default `.agents,.vscode,AGENTS.md,CONTRIBUTING.md,CLAUDE.md`), `mise.local.toml` at the folder that stayed, and `--mise-trust` (`yes` or `no`, default `no`) then follow [`variant bootstrap`](#variant-bootstrap), and the other init steps run in `{main}`.
 
 `--prefix` (default `_v-`) must not be empty or contain a path separator.
 `init` refuses to run when a `variants.yaml` or `variants.yml` is found (the lookup of every other command) and changes nothing, unless `--file=false` skips that step or `--force` replaces the `variants.yaml` of this directory.
