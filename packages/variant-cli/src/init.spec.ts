@@ -392,4 +392,31 @@ describe("variant init", () => {
     expect(existsSync(join(directory, "README.md"))).toBe(true);
     expect(readdirSync(join(directory, "shop-api"))).toEqual([]);
   });
+
+  it("prints the keeping line and the declined trust line", async () => {
+    initRepo(directory, "git@github.com:acme/shop-api.git");
+    writeFileSync(join(directory, "README.md"), "hi\n");
+
+    const result = await init("--bootstrap=yes", "--mise=false");
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain(`Keeping ${directory} and moving the checkout into shop-api`);
+    expect(result.stdout).toContain("Not trusting the Mise configuration of shop-api (--mise-trust=no)");
+  });
+
+  it("includes layout in json and sets directory to the checkout", async () => {
+    initRepo(directory, "git@github.com:acme/shop-api.git");
+    writeFileSync(join(directory, "README.md"), "hi\n");
+
+    const result = await init("--json", "--bootstrap=yes", "--mise=false");
+
+    expect(result.exitCode).toBe(0);
+    const json = JSON.parse(result.stdout);
+    expect(json.directory).toBe(join(directory, "shop-api"));
+    expect(json.layout.root).toBe(directory);
+    expect(json.layout.main).toBe(join(directory, "shop-api"));
+    expect(json.layout).toHaveProperty("symlinks");
+    expect(json.layout).toHaveProperty("miseLocal");
+    expect(json.layout).toHaveProperty("miseTrust");
+  });
 });

@@ -10,12 +10,20 @@ import {
   writeFileSync,
 } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
-import { DEFAULT_PREFIX, findConfigFile, renderInitConfig, resolveMiseBinary } from "variant-config";
+import { abbreviate, DEFAULT_PREFIX, findConfigFile, renderInitConfig, resolveMiseBinary } from "variant-config";
 import { miseEnvironment, readVariableSources } from "../mise.js";
 import { augmentMiseConfig } from "../mise-augment.js";
 import { checkBun } from "../mise-bun.js";
 import type { InitOptions, InitResult } from "../types.js";
 import { checkoutName, DEFAULT_SYMLINKS, mainDirName } from "./layout-names.js";
+import {
+  linkNames,
+  symlinkNames,
+  trustClone,
+  untrustedFailure,
+  warnTemporaryDirectory,
+  writeMiseLocal,
+} from "./layout-steps.js";
 
 /**
  * Specification: openspec/specs/variant-api/init/spec.md
@@ -147,21 +155,30 @@ const migrateProject = (context: InitContext, options: InitOptions): InitResult 
   if (entryExists(main)) {
     throw new Error(`Cannot migrate: ${main} already exists.`);
   }
+  const names = symlinkNames(options.symlinks ?? DEFAULT_SYMLINKS);
   mkdirSync(main);
-  const miseLocal = join(directory, "mise.local.toml");
-  const keptMise = entryExists(miseLocal);
   for (const entry of readdirSync(directory)) {
     if (entry === name || entry === "mise.local.toml") {
       continue;
     }
     renameSync(join(directory, entry), join(main, entry));
   }
+  warnTemporaryDirectory(directory);
+  const report = () => {};
+  const symlinks = linkNames(directory, main, names, options.symlinks !== undefined, report);
+  const abbr = abbreviate(name);
+  const miseLocal = writeMiseLocal(directory, abbr, context.miseBinPath, report);
+  const miseTrust = options.miseTrust === "yes" ? "yes" : "no";
+  const trusted = trustClone(main, miseTrust, context.miseBinPath, report);
+  const keepsFile = options.force !== true && findConfigFile(main) !== undefined;
   const { bootstrap: _bootstrap, symlinks: _symlinks, mainDir: _mainDir, miseTrust: _miseTrust, ...rest } = options;
-  const result = initProject({ ...context, cwd: main }, rest);
-  if (!keptMise) {
-    return result;
+  let result: InitResult;
+  try {
+    result = initProject({ ...context, cwd: main }, { ...rest, abbr, file: options.file !== false && !keepsFile });
+  } catch (error) {
+    throw untrustedFailure(error, main);
   }
-  return { ...result, layout: { miseLocal: { status: "exists", file: miseLocal } } };
+  return { ...result, layout: { root: directory, main, symlinks, miseLocal, miseTrust: trusted } };
 };
 
 export const initProject = (context: InitContext, options: InitOptions = {}): InitResult => {
