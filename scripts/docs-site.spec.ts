@@ -954,6 +954,45 @@ describe("chat renamer configuration page and schema coverage", () => {
 const builtPages = (): string[] =>
   (readdirSync(dist, { recursive: true }) as string[]).filter((file) => file.endsWith(".html")).sort();
 
+describe("option tables keep the first column on one line", () => {
+  const NAME_HEADERS = new Set(["Option", "Parameter", "Flag", "Variable"]);
+
+  test("only Option, Parameter, Flag and Variable tables nowrap the first column", () => {
+    const css = linkedStylesheet(page("guide/commands.html"), "guide/commands.html");
+    const classes = [
+      ...new Set(
+        [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+          .filter((match) => match[2].replace(/\s+/g, "").includes("white-space:nowrap"))
+          .flatMap((match) => match[1].split(","))
+          .filter((selector) => selector.includes(":first-child"))
+          .flatMap((selector) => [...selector.matchAll(/\.([a-z0-9_-]+)/g)].map((match) => match[1]))
+          .filter((name) => name !== "vp-doc"),
+      ),
+    ];
+    expect(classes, "stylesheet nowrap for a table's first column").not.toEqual([]);
+
+    let named = 0;
+    let other = 0;
+    for (const file of builtPages()) {
+      for (const match of page(file).matchAll(/<table\b([^>]*)>([\s\S]*?)<\/table>/g)) {
+        const header = cellText((match[2].match(/<th\b[^>]*>([\s\S]*?)<\/th>/) ?? [])[1] ?? "");
+        if (header === "") continue;
+        const classAttr = /\bclass="([^"]*)"/.exec(match[1])?.[1] ?? "";
+        const marked = classes.some((name) => classAttr.split(/\s+/).includes(name));
+        if (NAME_HEADERS.has(header)) {
+          expect(marked, `${file} ${header}`).toBe(true);
+          named += 1;
+        } else {
+          expect(marked, `${file} ${header}`).toBe(false);
+          other += 1;
+        }
+      }
+    }
+    expect(named).toBeGreaterThan(0);
+    expect(other).toBeGreaterThan(0);
+  });
+});
+
 type BuiltLink = { from: string; href: string; file: string; hash: string };
 
 /** Every internal anchor of every built page, resolved to the file it names: `from` is the page that holds it. */

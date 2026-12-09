@@ -3,6 +3,16 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type HeadConfig } from "vitepress";
 
+/** First header cell of a markdown-it table, lowercased. The first inline after `table_open` is that cell. */
+const firstTableHeader = (tokens: { type: string; content: string }[], index: number): string => {
+  for (let cursor = index + 1; cursor < tokens.length; cursor++) {
+    const token = tokens[cursor];
+    if (token.type === "table_close" || token.type === "tbody_open") return "";
+    if (token.type === "inline") return token.content.trim().toLowerCase();
+  }
+  return "";
+};
+
 const packageVersion = (
   JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../../package.json"), "utf8")) as {
     version: string;
@@ -34,6 +44,18 @@ export default defineConfig({
           : rule
             ? rule(tokens, index, options, env, self)
             : self.renderToken(tokens, index, options);
+
+      // AIDEV-NOTE: Option, Parameter, Flag and Variable tables get first-col-nowrap; custom.css sets white-space on that column
+      const tableOpen = md.renderer.rules.table_open;
+      md.renderer.rules.table_open = (tokens, index, options, env, self) => {
+        const header = firstTableHeader(tokens, index);
+        if (header === "option" || header === "parameter" || header === "flag" || header === "variable") {
+          tokens[index].attrJoin("class", "first-col-nowrap");
+        }
+        return tableOpen
+          ? tableOpen(tokens, index, options, env, self)
+          : self.renderToken(tokens, index, options);
+      };
     },
   },
   transformHead({ pageData }) {

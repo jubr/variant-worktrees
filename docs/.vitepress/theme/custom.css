@@ -92,3 +92,9 @@ pre {
 .dark .vp-doc .mandatory {
   color: #fb923c;
 }
+
+/* Option, Parameter, Flag and Variable tables: the name column stays on one line */
+.vp-doc table.first-col-nowrap th:first-child,
+.vp-doc table.first-col-nowrap td:first-child {
+  white-space: nowrap;
+}
