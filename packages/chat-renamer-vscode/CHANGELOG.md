@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.1.1] - 2026-12-09
+
+### Release notes
+
+- feat(variant-vscode): show detected values in onboarding by @jubr in https://github.com/jubr/variant-worktrees/pull/110
+- feat: migrate an open checkout with variant init by @jubr in https://github.com/jubr/variant-worktrees/pull/111
+- docs: options tables and yes/no init flags by @jubr in https://github.com/jubr/variant-worktrees/pull/112
+
+**Full Changelog**: https://github.com/jubr/variant-worktrees/compare/v0.1.0...v0.1.1
+
 ## [0.1.0] - 2026-12-07
 
 ### Added
