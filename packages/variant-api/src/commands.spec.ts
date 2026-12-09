@@ -115,14 +115,24 @@ describe("command registry", () => {
       "symlinks",
       "miseTrust",
       "prefix",
-      "file",
+      "variantsYaml",
       "gitignore",
-      "mise",
+      "miseVariant",
       "force",
     ]);
     expect(args[0]).toMatchObject({ name: "url", type: "string", required: true });
     expect(args.slice(1).every((arg) => !arg.required)).toBe(true);
     expect(args.find((arg) => arg.name === "miseTrust")).toMatchObject({ type: "choice", values: ["yes", "no"] });
+    for (const name of ["variantsYaml", "gitignore", "miseVariant"]) {
+      expect(args.find((arg) => arg.name === name)).toMatchObject({ type: "choice", values: ["yes", "no"] });
+    }
+    expect(definition("init").args.map((arg) => arg.name)).toEqual([
+      "prefix",
+      "variantsYaml",
+      "gitignore",
+      "miseVariant",
+      "force",
+    ]);
     expect(args.some((arg) => arg.short !== undefined)).toBe(false);
     expect(args.map((arg) => arg.name)).not.toContain("slug");
   });
@@ -140,9 +150,9 @@ describe("command registry", () => {
       symlinks: "AGENTS.md",
       miseTrust: "yes",
       prefix: "wt-",
-      file: false,
-      gitignore: true,
-      mise: false,
+      variantsYaml: "no",
+      gitignore: "yes",
+      miseVariant: "no",
       force: true,
     });
 

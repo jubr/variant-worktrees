@@ -35,8 +35,19 @@ describe("command line arguments", () => {
     });
     expect(collectArgs(definition("implode"), { branchRm: "no" }, "demo")).toEqual({ slug: "demo", branchRm: "no" });
     expect(collectArgs(definition("implode"), {}, "demo")).toEqual({ slug: "demo" });
-    expect(() => collectArgs(definition("implode"), { branchRm: "true" }, "demo")).toThrow(/--branch-rm/);
-    expect(() => collectArgs(definition("implode"), { branchRm: "true" }, "demo")).toThrow(/yes, no/);
+    expect(collectArgs(definition("implode"), { branchRm: "true" }, "demo")).toEqual({ slug: "demo", branchRm: "yes" });
+    expect(collectArgs(definition("implode"), { branchRm: "1" }, "demo")).toEqual({ slug: "demo", branchRm: "yes" });
+    expect(collectArgs(definition("implode"), { branchRm: "false" }, "demo")).toEqual({
+      slug: "demo",
+      branchRm: "no",
+    });
+    expect(collectArgs(definition("implode"), { branchRm: "0" }, "demo")).toEqual({ slug: "demo", branchRm: "no" });
+    expect(collectArgs(definition("bootstrap"), { url: "u", miseTrust: "true" })).toEqual({
+      url: "u",
+      miseTrust: "yes",
+    });
+    expect(collectArgs(definition("bootstrap"), { url: "u", miseTrust: "0" })).toEqual({ url: "u", miseTrust: "no" });
+    expect(() => collectArgs(definition("implode"), { branchRm: "maybe" }, "demo")).toThrow(/--branch-rm/);
     expect(() => collectArgs(definition("implode"), { branchRm: "maybe" }, "demo")).toThrow(/yes, no/);
 
     const seen: unknown[] = [];
@@ -147,11 +158,9 @@ describe("command line arguments", () => {
   });
 
   it("rejects --mise-trust values other than yes and no", () => {
-    for (const value of ["true", "false", "maybe"]) {
-      expect(() => collectArgs(definition("bootstrap"), { url: "u", miseTrust: value })).toThrow(
-        /--mise-trust.*yes, no/,
-      );
-    }
+    expect(() => collectArgs(definition("bootstrap"), { url: "u", miseTrust: "maybe" })).toThrow(
+      /--mise-trust.*yes, no/,
+    );
   });
 
   it("does not require a flag of a command that declares none", () => {

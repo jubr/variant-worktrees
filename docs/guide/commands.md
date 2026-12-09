@@ -30,9 +30,9 @@ variant -C ~/work bootstrap --url https://github.com/oven-sh/bun --abbr bs --mai
 | `--symlinks` | string | Comma-separated names linked from `{root}/<name>` to `{main}/<name>`, as a relative link. Default `.agents,.vscode,AGENTS.md,CONTRIBUTING.md,CLAUDE.md`. An empty value links nothing. A missing name is `missing` and one that already exists in `{root}` is `exists`; neither is an error. A missing name from the default list is logged at `debug`, and from an explicit value at `warn` |
 | `--mise-trust` | `yes` or `no` | Run `mise trust --all` in the clone before the init steps. `no` (the default) trusts nothing of the clone and installs nothing |
 | `--prefix` | string | Worktree directory prefix. Default `_v-`. Same as [`variant init`](#variant-init) |
-| `--file` | boolean | Write `variants.yaml`. On unless `--file=false`. Same as [`variant init`](#variant-init). A clone that already has `variants.yaml` keeps it unless `--force` is set |
-| `--gitignore` | boolean | Add the worktree pattern to `.gitignore`. On unless `--gitignore=false`. Same as [`variant init`](#variant-init) |
-| `--mise` | boolean | Add the variant CLI to the Mise configuration. On unless `--mise=false`. Same as [`variant init`](#variant-init) |
+| `--variants-yaml` | `yes` or `no` | Write `variants.yaml`. Default `yes`. Same as [`variant init`](#variant-init). A clone that already has `variants.yaml` keeps it unless `--force` is set |
+| `--gitignore` | `yes` or `no` | Add the worktree pattern to `.gitignore`. Default `yes`. Same as [`variant init`](#variant-init) |
+| `--mise-variant` | `yes` or `no` | Add the variant CLI to the Mise configuration. Default `yes`. Same as [`variant init`](#variant-init) |
 | `--force` | boolean | Replace the `variants.yaml` of the checkout when the clone already has one |
 
 Everything is checked before anything is written: an invalid `--abbr`, an unsafe `--symlinks` entry, a URL without a last segment, a `--mise-trust` that is not `yes` or `no`, an existing `{root}/{main}` and a `{root}` that is not a directory all stop it with nothing created.
@@ -79,24 +79,24 @@ The command runs in-process in the CLI, the MCP server and the library; the edit
 
 ### `variant init`
 
-Bootstrap the current directory for Variant in up to three steps, `file`, `gitignore` and `mise`.
-Each step is on unless `--<step>=false`.
+Bootstrap the current directory for Variant: write `variants.yaml`, add the worktree pattern to `.gitignore`, and add the CLI to Mise.
+Each step is on unless its option is `no`.
 
 ```bash
 variant init
-variant init --prefix wt- --mise=false
+variant init --prefix wt- --mise-variant=no
 variant init --force
 ```
 
 | Option | Type | Description |
 | --- | --- | --- |
 | `--prefix` | string | Worktree directory prefix. Default `_v-`. Must not be empty or contain a path separator |
-| `--file` | boolean | Write `variants.yaml` with every autodetected value: the database (Postgres, MySQL, MariaDB as type `mysql`, or SQLite), [`variant.abbr`](./configuration#variant-abbr), [`variant.prefix`](./configuration#variant-prefix), the default git branch as [`variant.baseBranch`](./configuration#variant-basebranch), and one watch per Vite or NestJS app and per package with a `watch` script. On unless `--file=false` |
-| `--gitignore` | boolean | Append `<prefix>*` to `.gitignore` (created when absent, left alone when the line exists). On unless `--gitignore=false` |
-| `--mise` | boolean | Add `packslip:jubr/variant-worktrees` (`latest`) to the closest Mise file inside the git checkout, skipping `*.local.*` files. `mise.toml` is created when there is none. Nothing is installed. On unless `--mise=false` |
-| `--force` | boolean | Replace the `variants.yaml` of this directory when it exists. Without it, `init` refuses when a `variants.yaml` or `variants.yml` is found (the lookup of every other command) and changes nothing, unless `--file=false` skips that step |
+| `--variants-yaml` | `yes` or `no` | Write `variants.yaml` with every autodetected value: the database (Postgres, MySQL, MariaDB as type `mysql`, or SQLite), [`variant.abbr`](./configuration#variant-abbr), [`variant.prefix`](./configuration#variant-prefix), the default git branch as [`variant.baseBranch`](./configuration#variant-basebranch), and one watch per Vite or NestJS app and per package with a `watch` script. Default `yes` |
+| `--gitignore` | `yes` or `no` | Append `<prefix>*` to `.gitignore` (created when absent, left alone when the line exists). Default `yes` |
+| `--mise-variant` | `yes` or `no` | Add `packslip:jubr/variant-worktrees` (`latest`) to the closest Mise file inside the git checkout, skipping `*.local.*` files. `mise.toml` is created when there is none. Nothing is installed. Default `yes` |
+| `--force` | boolean | Replace the `variants.yaml` of this directory when it exists. Without it, `init` refuses when a `variants.yaml` or `variants.yml` is found (the lookup of every other command) and changes nothing, unless `--variants-yaml=no` skips that step |
 
-The `variants.yaml` from `--file` starts with the `yaml-language-server` schema header, so editors offer completion and the next command has nothing to migrate.
+The `variants.yaml` from `--variants-yaml` starts with the `yaml-language-server` schema header, so editors offer completion and the next command has nothing to migrate.
 When no database is detected there is no `db` key: autodetection resolves SQLite on its own.
 Other accepted values of a setting follow `#` on the same line.
 Secrets are never written: a password or a URL with credentials becomes `${NAME}` with a comment such as `# from ../mise.local.toml`.

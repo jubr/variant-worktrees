@@ -54,9 +54,9 @@ It acts in-process, not through the editor.
 | `symlinks` | string | Comma-separated names linked from the root into the checkout; default `.agents,.vscode,AGENTS.md,CONTRIBUTING.md,CLAUDE.md` |
 | `miseTrust` | `yes` or `no` | Run `mise trust --all` in the clone before the init steps, default `no` |
 | `prefix` | string | Worktree directory prefix, default `_v-` |
-| `file` | boolean | Write `variants.yaml` |
-| `gitignore` | boolean | Add the worktree pattern to `.gitignore` |
-| `mise` | boolean | Add the variant CLI to the Mise configuration |
+| `variantsYaml` | `yes` or `no` | Write `variants.yaml`. Default `yes` |
+| `gitignore` | `yes` or `no` | Add the worktree pattern to `.gitignore`. Default `yes` |
+| `miseVariant` | `yes` or `no` | Add the variant CLI to the Mise configuration. Default `yes` |
 | `force` | boolean | Replace the `variants.yaml` of the clone when it exists |
 
 ### `variant_init`
@@ -68,9 +68,9 @@ It acts in-process, not through the editor.
 | Parameter | Type | Description |
 | --- | --- | --- |
 | `prefix` | string | Worktree directory prefix, default `_v-` |
-| `file` | boolean | Write `variants.yaml`. On unless `false` |
-| `gitignore` | boolean | Add the worktree pattern to `.gitignore`. On unless `false` |
-| `mise` | boolean | Add the variant CLI to the Mise configuration. On unless `false` |
+| `variantsYaml` | `yes` or `no` | Write `variants.yaml`. Default `yes` |
+| `gitignore` | `yes` or `no` | Add the worktree pattern to `.gitignore`. Default `yes` |
+| `miseVariant` | `yes` or `no` | Add the variant CLI to the Mise configuration. Default `yes` |
 | `force` | boolean | Replace the `variants.yaml` of this directory when it exists |
 
 ### `variant_config`

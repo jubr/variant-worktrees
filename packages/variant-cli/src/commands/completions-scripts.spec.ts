@@ -110,21 +110,22 @@ describe("describeCli", () => {
     expect(byName("list").flags.find((flag) => flag.long === "json")?.takesValue).toBe(false);
   });
 
-  it("describes the flags of init: prefix takes a value, the steps and force are switches", () => {
+  it("describes the flags of init: prefix and the steps take a value, force is a switch", () => {
     const flags = byName("init").flags;
 
     expect(flags.flatMap((flag) => (flag.long ? [flag.long] : []))).toEqual([
       "prefix",
-      "file",
+      "variants-yaml",
       "gitignore",
-      "mise",
+      "mise-variant",
       "force",
       "json",
       "yaml",
       "log-level",
     ]);
     expect(flags.find((flag) => flag.long === "prefix")?.takesValue).toBe(true);
-    expect(flags.find((flag) => flag.long === "gitignore")?.takesValue).toBe(false);
+    expect(flags.find((flag) => flag.long === "gitignore")?.takesValue).toBe(true);
+    expect(flags.find((flag) => flag.long === "force")?.takesValue).toBe(false);
     expect(byName("init").takesSlug).toBe(false);
   });
 

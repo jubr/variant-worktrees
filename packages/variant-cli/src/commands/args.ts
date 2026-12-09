@@ -7,6 +7,21 @@ import type { CommandDefinition } from "variant-api/commands";
  */
 const flagOf = (name: string): string => name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
 
+/** `true`/`1` and `false`/`0` are `yes` and `no`. Anything else stays for the choice check. */
+const yesNoToken = (value: unknown): string => {
+  const token = String(value);
+  if (token === "true" || token === "1") {
+    return "yes";
+  }
+  if (token === "false" || token === "0") {
+    return "no";
+  }
+  return token;
+};
+
+const isYesNo = (values: readonly string[] | undefined): boolean =>
+  values?.length === 2 && values.includes("yes") && values.includes("no");
+
 export const collectArgs = (
   definition: CommandDefinition,
   flags: Record<string, unknown>,
@@ -20,10 +35,11 @@ export const collectArgs = (
       throw new Error(`--${flagOf(arg.name)} is required.`);
     }
     if (value !== undefined) {
-      if (arg.type === "choice" && !(arg.values ?? []).includes(String(value))) {
+      const token = arg.type === "choice" && isYesNo(arg.values) ? yesNoToken(value) : value;
+      if (arg.type === "choice" && !(arg.values ?? []).includes(String(token))) {
         throw new Error(`--${flagOf(arg.name)} must be one of ${(arg.values ?? []).join(", ")}.`);
       }
-      args[arg.name] = value;
+      args[arg.name] = token;
     }
   }
   return args;

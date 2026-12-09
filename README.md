@@ -120,11 +120,11 @@ variant -C ~/work bootstrap --url git@github.com:acme/shop-api.git --abbr shop -
 ```bash
 variant init                        # all three steps, prefix _v-
 variant init --prefix wt-           # worktrees are wt-<slug>
-variant init --gitignore=false --mise=false
+variant init --gitignore=no --mise-variant=no
 variant init --force                # replace the variants.yaml of this directory
 ```
 
-It refuses to run when a `variants.yaml` exists (unless `--file=false` or `--force`) and changes nothing then. The Mise step picks the closest Mise file inside the git checkout, skipping `*.local.*` files, and creates `mise.toml` when there is none. The VS Code extension offers the same in a dialog (**Variant: Initialize in this Repo**), and the MCP tool is `variant_init`.
+It refuses to run when a `variants.yaml` exists (unless `--variants-yaml=no` or `--force`) and changes nothing then. The Mise step picks the closest Mise file inside the git checkout, skipping `*.local.*` files, and creates `mise.toml` when there is none. The VS Code extension offers the same in a dialog (**Variant: Initialize in this Repo**), and the MCP tool is `variant_init`.
 
 When the working directory is inside a variant worktree that contains `variants.yaml` or `variants.yml`, that file is the configuration. An ancestor file and an `AGENTS.md` symlink into the primary checkout do not replace it, and explicit watches in it run as written. A worktree with neither file keeps the usual ancestor walk.
 

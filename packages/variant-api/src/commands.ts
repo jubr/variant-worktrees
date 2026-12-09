@@ -95,19 +95,25 @@ const miseInstallOf = (
 
 const stepArg = (name: string, description: string): ArgDefinition => ({
   name,
-  description: `${description}; on unless turned off with --${name}=false`,
-  type: "boolean",
+  description: `${description}: yes or no. Default yes`,
+  type: "choice",
+  values: ["yes", "no"],
   required: false,
 });
 
-const initSteps = ["file", "gitignore", "mise"] as const;
+/** CLI and MCP names, and the library booleans `execute()` passes to `init`. */
+const initStepArgs = [
+  ["variantsYaml", "file"],
+  ["gitignore", "gitignore"],
+  ["miseVariant", "mise"],
+] as const;
 
 /** The options of `init`, which `bootstrap` takes over for the init steps in the clone. */
 const initArgs: ArgDefinition[] = [
   { name: "prefix", description: "Worktree directory prefix, default _v-", type: "string", required: false },
-  stepArg("file", "Write variants.yaml"),
+  stepArg("variantsYaml", "Write variants.yaml"),
   stepArg("gitignore", "Add the worktree pattern to .gitignore"),
-  stepArg("mise", "Add the variant CLI to the Mise configuration"),
+  stepArg("miseVariant", "Add the variant CLI to the Mise configuration"),
   {
     name: "force",
     description: "Replace the variants.yaml of this directory when it exists",
@@ -119,7 +125,7 @@ const initArgs: ArgDefinition[] = [
 const initOptionsOf = (args: Record<string, unknown>) => ({
   ...(args.prefix === undefined ? {} : { prefix: args.prefix as string }),
   ...Object.fromEntries(
-    initSteps.filter((step) => args[step] !== undefined).map((step) => [step, args[step] === true]),
+    initStepArgs.filter(([arg]) => args[arg] !== undefined).map(([arg, option]) => [option, args[arg] === "yes"]),
   ),
   ...(args.force === undefined ? {} : { force: args.force === true }),
 });

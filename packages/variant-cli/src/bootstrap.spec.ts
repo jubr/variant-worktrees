@@ -269,12 +269,20 @@ describe("variant bootstrap", () => {
     expect(existsSync(join(work, "shop-api"))).toBe(false);
   });
 
-  it("rejects --mise-trust true naming the flag and the tokens", async () => {
-    const result = await bootstrap("--url", remote, "--mise-trust", "true");
+  it("rejects a mise-trust token other than the yes and no spellings", async () => {
+    const result = await bootstrap("--url", remote, "--mise-trust", "maybe");
 
     expect(result.exitCode).not.toBe(0);
     expect(result.stderr).toMatch(/--mise-trust.*yes.*no/);
-    expect(existsSync(join(work, "shop-api"))).toBe(false);
+    expect(existsSync(join(work, "sa"))).toBe(false);
+  });
+
+  it("accepts --mise-trust true as yes", async () => {
+    const result = await bootstrap("--url", remote, "--abbr", "sa", "--mise-trust", "true");
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stderr).not.toMatch(/--mise-trust.*yes.*no/);
+    expect(miseCalls().some((call) => call.includes(`${join(work, "sa", "shop-api")} trust --all`))).toBe(true);
   });
 
   it("marks --url as required in the help and lists --mise-trust", async () => {
@@ -284,6 +292,13 @@ describe("variant bootstrap", () => {
     expect(result.stdout).toMatch(/--url.*\(required\)/);
     expect(result.stdout).toContain("--branch");
     expect(result.stdout).toContain("--mise-trust");
+    expect(result.stdout).toContain("yes or no");
+    expect(result.stdout).not.toContain("true");
     expect(result.stdout).toContain("--symlinks");
+    const flags = result.stdout.match(/--[a-z0-9-]+/g) ?? [];
+    expect(flags).toContain("--variants-yaml");
+    expect(flags).toContain("--mise-variant");
+    expect(flags).not.toContain("--file");
+    expect(flags).not.toContain("--mise");
   });
 });
