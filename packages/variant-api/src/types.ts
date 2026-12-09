@@ -334,6 +334,14 @@ export interface InitResult {
     message: string;
     hint: string[];
   };
+  /** Present when `bootstrap` is `yes`: the workspace layout made around the checkout. */
+  layout?: {
+    root?: string;
+    main?: string;
+    symlinks?: { name: string; status: "created" | "missing" | "exists"; path: string }[];
+    miseLocal?: { status: "created" | "exists"; file: string };
+    miseTrust?: { status: "trusted" | "skipped"; message: string };
+  };
   /** What autodetection found and the file holds, without any secret; null when the file step was off. */
   detected: {
     type: "postgres" | "mysql" | "sqlite";

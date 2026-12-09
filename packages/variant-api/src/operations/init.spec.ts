@@ -2,12 +2,15 @@ import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { execFileSync } from "node:child_process";
 import {
   chmodSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
+  statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
@@ -316,5 +319,206 @@ describe("init Bun check", () => {
 
     expect(result.bun).toMatchObject({ status: "unchecked", hint: [] });
     expect(result.file).toBe(join(root, "variants.yaml"));
+  });
+});
+
+describe("init migrates a root checkout", () => {
+  const git = (cwd: string, args: string[]): void => {
+    execFileSync("git", ["-C", cwd, ...args], { stdio: "ignore" });
+  };
+
+  const initRepo = (cwd: string, origin?: string): void => {
+    mkdirSync(cwd, { recursive: true });
+    execFileSync("git", ["init", "-q", "-b", "main", cwd]);
+    git(cwd, ["config", "user.email", "variant@example.test"]);
+    git(cwd, ["config", "user.name", "Variant Tests"]);
+    if (origin !== undefined) {
+      git(cwd, ["remote", "add", "origin", origin]);
+    }
+  };
+
+  const clientFor = (cwd: string) => {
+    const fake = fakeMise(join(root, "mise-home"), { configLs: "[]" });
+    return createVariantClient({ cwd, miseBinPath: fake.binary, worktree: false });
+  };
+
+  const checkoutOf = (origin?: string): string => {
+    const checkout = join(root, "var-work");
+    initRepo(checkout, origin);
+    return checkout;
+  };
+
+  const stayed = (checkout: string): void => {
+    expect(existsSync(join(checkout, "README.md"))).toBe(true);
+    expect(existsSync(join(checkout, "shop-api"))).toBe(false);
+  };
+
+  it.each([
+    "git@github.com:acme/shop-api.git",
+    "https://github.com/acme/shop-api.git",
+  ])("keeps the directory and moves the checkout into shop-api for %s", async (origin) => {
+    const checkout = checkoutOf(origin);
+    writeFileSync(join(checkout, "README.md"), "hi\n");
+    const before = statSync(checkout);
+
+    const result = await clientFor(checkout).init({ bootstrap: "yes", mise: false });
+
+    const after = statSync(checkout);
+    expect(after.dev).toBe(before.dev);
+    expect(after.ino).toBe(before.ino);
+    expect(existsSync(join(checkout, "shop-api", ".git"))).toBe(true);
+    expect(existsSync(join(checkout, "shop-api", "README.md"))).toBe(true);
+    expect(existsSync(join(checkout, ".git"))).toBe(false);
+    expect(existsSync(join(checkout, "README.md"))).toBe(false);
+    expect(result.directory).toBe(join(checkout, "shop-api"));
+  });
+
+  it("uses the directory basename when the checkout has no origin", async () => {
+    const checkout = checkoutOf();
+    writeFileSync(join(checkout, "README.md"), "hi\n");
+
+    await clientFor(checkout).init({ bootstrap: "yes", mise: false });
+
+    expect(existsSync(join(checkout, "var-work", "README.md"))).toBe(true);
+    expect(existsSync(join(checkout, "README.md"))).toBe(false);
+  });
+
+  it("moves into mainDir and writes the abbreviation of that name", async () => {
+    const checkout = checkoutOf("git@github.com:acme/shop-api.git");
+    writeFileSync(join(checkout, "README.md"), "hi\n");
+
+    await clientFor(checkout).init({ bootstrap: "yes", mainDir: "api", mise: false });
+
+    expect(existsSync(join(checkout, "api", "README.md"))).toBe(true);
+    expect(existsSync(join(checkout, "shop-api"))).toBe(false);
+    expect(parseYaml(readFileSync(join(checkout, "api", "variants.yaml"), "utf8")).variant.abbr).toBe("a");
+  });
+
+  it.each(["a/b", "..", ""])("refuses mainDir %p before moving", async (mainDir) => {
+    const checkout = checkoutOf("git@github.com:acme/shop-api.git");
+    writeFileSync(join(checkout, "README.md"), "hi\n");
+
+    await expect(clientFor(checkout).init({ bootstrap: "yes", mainDir, mise: false })).rejects.toThrow(/mainDir/);
+
+    stayed(checkout);
+    expect(existsSync(join(checkout, "a"))).toBe(false);
+  });
+
+  it("moves dotfiles with the rest of the checkout", async () => {
+    const checkout = checkoutOf("git@github.com:acme/shop-api.git");
+    writeFileSync(join(checkout, ".gitignore"), "node_modules\n");
+    mkdirSync(join(checkout, ".github"));
+    writeFileSync(join(checkout, ".github", "workflows.yml"), "name: ci\n");
+    mkdirSync(join(checkout, "src"));
+    writeFileSync(join(checkout, "src", "index.ts"), "export {};\n");
+
+    await clientFor(checkout).init({ bootstrap: "yes", mise: false });
+
+    for (const name of [".git", ".gitignore", ".github", "src"]) {
+      expect(existsSync(join(checkout, "shop-api", name))).toBe(true);
+      expect(existsSync(join(checkout, name))).toBe(false);
+    }
+  });
+
+  it("leaves an existing mise.local.toml at the root and reports exists", async () => {
+    const checkout = checkoutOf("git@github.com:acme/shop-api.git");
+    writeFileSync(join(checkout, "mise.local.toml"), "secret = true\n");
+    writeFileSync(join(checkout, "README.md"), "hi\n");
+
+    const result = await clientFor(checkout).init({ bootstrap: "yes", mise: false });
+
+    expect(readFileSync(join(checkout, "mise.local.toml"), "utf8")).toBe("secret = true\n");
+    expect(existsSync(join(checkout, "shop-api", "mise.local.toml"))).toBe(false);
+    expect(existsSync(join(checkout, "shop-api", "README.md"))).toBe(true);
+    expect(result).toMatchObject({
+      layout: { miseLocal: { status: "exists", file: join(checkout, "mise.local.toml") } },
+    });
+  });
+
+  it("refuses a directory that is not a git checkout and moves nothing", async () => {
+    const checkout = join(root, "var-work");
+    mkdirSync(checkout);
+    writeFileSync(join(checkout, "README.md"), "hi\n");
+
+    await expect(clientFor(checkout).init({ bootstrap: "yes", mise: false })).rejects.toThrow(
+      "Migrate to workspace layout needs a git checkout at this folder.",
+    );
+
+    stayed(checkout);
+  });
+
+  it("refuses a checkout whose .git is a file and moves nothing", async () => {
+    const primary = join(root, "primary");
+    initRepo(primary, "git@github.com:acme/shop-api.git");
+    git(primary, ["commit", "-q", "--allow-empty", "-m", "initial"]);
+    const linked = join(root, "linked");
+    git(primary, ["worktree", "add", "-q", linked]);
+    writeFileSync(join(linked, "README.md"), "hi\n");
+
+    await expect(clientFor(linked).init({ bootstrap: "yes", mise: false })).rejects.toThrow(
+      "Migrate to workspace layout needs a git checkout at this folder.",
+    );
+
+    expect(existsSync(join(linked, "README.md"))).toBe(true);
+    expect(existsSync(join(linked, "shop-api"))).toBe(false);
+  });
+
+  it("refuses a subdirectory of a checkout and moves nothing", async () => {
+    const checkout = checkoutOf("git@github.com:acme/shop-api.git");
+    const nested = join(checkout, "nested");
+    mkdirSync(nested);
+    writeFileSync(join(nested, "README.md"), "hi\n");
+
+    await expect(clientFor(nested).init({ bootstrap: "yes", mise: false })).rejects.toThrow(
+      "Migrate to workspace layout needs a git checkout at this folder.",
+    );
+
+    expect(existsSync(join(nested, "README.md"))).toBe(true);
+    expect(existsSync(join(nested, "shop-api"))).toBe(false);
+  });
+
+  it("refuses a checkout that has another worktree and moves nothing", async () => {
+    const checkout = checkoutOf("git@github.com:acme/shop-api.git");
+    git(checkout, ["commit", "-q", "--allow-empty", "-m", "initial"]);
+    git(checkout, ["worktree", "add", "-q", join(root, "other")]);
+    writeFileSync(join(checkout, "README.md"), "hi\n");
+
+    await expect(clientFor(checkout).init({ bootstrap: "yes", mise: false })).rejects.toThrow(
+      "Migrate to workspace layout needs a checkout with no other worktrees.",
+    );
+
+    stayed(checkout);
+  });
+
+  it.each([
+    ".agents",
+    ".vscode",
+    "AGENTS.md",
+    "CONTRIBUTING.md",
+    "CLAUDE.md",
+  ])("refuses when the parent %s symlink points into the checkout", async (name) => {
+    const checkout = checkoutOf("git@github.com:acme/shop-api.git");
+    writeFileSync(join(checkout, "inside.txt"), "x\n");
+    symlinkSync(join(checkout, "inside.txt"), join(root, name));
+    writeFileSync(join(checkout, "README.md"), "hi\n");
+
+    await expect(clientFor(checkout).init({ bootstrap: "yes", mise: false })).rejects.toThrow(
+      "This folder is already the main checkout of a workspace.",
+    );
+
+    stayed(checkout);
+  });
+
+  it("refuses when the checkout directory already exists and moves nothing", async () => {
+    const checkout = checkoutOf("git@github.com:acme/shop-api.git");
+    mkdirSync(join(checkout, "shop-api"));
+    writeFileSync(join(checkout, "README.md"), "hi\n");
+
+    await expect(clientFor(checkout).init({ bootstrap: "yes", mise: false })).rejects.toThrow(
+      `Cannot migrate: ${join(checkout, "shop-api")} already exists.`,
+    );
+
+    expect(existsSync(join(checkout, "README.md"))).toBe(true);
+    expect(readdirSync(join(checkout, "shop-api"))).toEqual([]);
   });
 });
