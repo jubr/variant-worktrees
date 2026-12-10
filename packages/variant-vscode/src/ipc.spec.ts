@@ -345,6 +345,7 @@ describe("extension socket", () => {
         subscriptions: [],
         globalState: { get: () => undefined, update: async () => {} },
         extension: { id: "jubr.variant-worktrees", packageJSON: { identifier: { value: "jubr.variant-worktrees" } } },
+        extensionUri,
         globalStorageUri: { fsPath: "/tmp/variant-worktrees-test" },
       } as unknown as vscode.ExtensionContext);
       const line = await exchange(
