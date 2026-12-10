@@ -2,14 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { VariantRecord } from "variant-api";
-import {
-  formatUptime,
-  shownUrl,
-  sortVariants,
-  stateOf,
-  UI_WATCH_KEY,
-  type VariantSort,
-} from "variant-ui/state";
+import { formatUptime, shownUrl, sortVariants, stateOf, UI_WATCH_KEY, type VariantSort } from "variant-ui/state";
 import * as vscode from "vscode";
 import { directoryHasWatches } from "./configured-watches.ts";
 import { type TreeIconTheme, treeIconSvg } from "./tree-icon.ts";
