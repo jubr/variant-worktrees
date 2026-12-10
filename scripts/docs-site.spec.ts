@@ -162,8 +162,8 @@ describe("getting started and building", () => {
   test("shows both workflows, the mise install, and optional databases", () => {
     const html = readFileSync(join(dist, "index.html"), "utf8");
     const text = html.replace(/<[^>]+>/g, "");
-    expect(text.indexOf("How it works")).toBeLessThan(text.indexOf("mise use github:jubr/variant-worktrees"));
-    expect(text).toContain("mise use github:jubr/variant-worktrees");
+    expect(text.indexOf("How it works")).toBeLessThan(text.indexOf("mise use packslip:jubr/variant-worktrees"));
+    expect(text).toContain("mise use packslip:jubr/variant-worktrees");
     expect(html).toContain("https://mise.jdx.dev");
     expect(html).toContain("/guide/configuration");
     expect(text).toContain("variant watch -s feature-forty-two");
@@ -179,6 +179,35 @@ describe("getting started and building", () => {
     expect(html).toContain("Bun");
     expect(html).toContain("task bootstrap");
     expect(html).toContain("task build");
+  });
+
+  test("tracked docs omit github-backend install commands and describe the migration", () => {
+    const forms = [
+      "mise use github:jubr/variant-worktrees",
+      "mise x github:jubr/variant-worktrees",
+      "mise link github:jubr/variant-worktrees",
+      "mise install github:jubr/variant-worktrees",
+    ];
+    const listed = spawnSync("git", ["ls-files", "docs"], { cwd: root, encoding: "utf8" });
+    const files = listed.stdout.split("\n").filter(Boolean);
+    const hits = files.filter((file) => {
+      const path = join(root, file);
+      if (!existsSync(path)) return false;
+      const text = readFileSync(path, "utf8");
+      return forms.some((form) => text.includes(form));
+    });
+    expect(hits).toEqual([]);
+    const commands = readFileSync(join(root, "docs/guide/commands.md"), "utf8");
+    expect(commands).toContain(
+      "A Mise file that lists `github:jubr/variant-worktrees` is rewritten to `packslip:jubr/variant-worktrees`",
+    );
+    expect(commands).toContain("github:jubr/variant-worktrees is now packslip:jubr/variant-worktrees");
+    expect(commands).toContain(
+      "github:jubr/variant-worktrees was ignored because packslip:jubr/variant-worktrees is present",
+    );
+    expect(readFileSync(join(root, "docs/guide/installation.md"), "utf8")).toContain(
+      "mise x packslip:jubr/variant-worktrees@ -- variant init",
+    );
   });
 
   test("tracked docs omit the API key and the CLI library name", () => {

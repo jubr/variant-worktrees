@@ -46,10 +46,11 @@ Every command is explained in [Commands](/guide/commands).
 ## In another project
 
 [mise](https://mise.jdx.dev) installs the tools a project asks for and puts them on your `PATH` when you enter that directory.
+The packslip backend needs a Mise `min_version`, and this repository sets `2026.11.12`.
 Add the CLI there:
 
 ```bash
-mise use github:jubr/variant-worktrees
+mise use packslip:jubr/variant-worktrees
 ```
 
 `variant` is then available in that project; [Installation](/guide/installation) has the full steps.

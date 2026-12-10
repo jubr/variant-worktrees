@@ -49,7 +49,7 @@ After `cd`, the slug comes from the branch, so `watch` and `implode` need no `-s
 [mise](https://mise.jdx.dev) installs the tools a project asks for and puts them on your `PATH` when you enter that directory. Add the CLI to a project:
 
 ```bash
-mise use github:jubr/variant-worktrees
+mise use packslip:jubr/variant-worktrees
 ```
 
 That is all the CLI needs. Releases ship the `variant` CLI as a single-file executable for Linux, macOS, and Windows, and Mise installs the one for your platform.

@@ -2,7 +2,13 @@
 
 ## Unreleased
 
+### Added
+
 - The MCP tool `variant_chat_phase` records a spec phase for one Cursor chat. The caller passes that chat's id; the tool call does not include it.
+
+### Changed
+
+- The documented install command is `mise use packslip:jubr/variant-worktrees`. `variant init` rewrites a `github:jubr/variant-worktrees` Mise entry to `packslip:jubr/variant-worktrees` and reports that migration.
 
 ## [0.1.1] - 2026-12-09
 

@@ -132,15 +132,13 @@ from the process environment.
 
 The system SHALL offer, in `variant-api` for every caller, a step that makes the Mise configuration of a directory list
 the tool `packslip:jubr/variant-worktrees` with the version `latest`, the entry `mise use packslip:jubr/variant-worktrees`
-would add, without installing anything. The tool `github:jubr/variant-worktrees` is the same program from the same repository, so a
-configuration that lists either of the two tools SHALL count as listing the tool. The file SHALL be chosen by taking the entries of `mise -C <dir> config ls
+would add, without installing anything. A configuration that lists `packslip:jubr/variant-worktrees` SHALL count as listing the tool. A configuration that lists `github:jubr/variant-worktrees` SHALL be migrated to `packslip:jubr/variant-worktrees`. The file SHALL be chosen by taking the entries of `mise -C <dir> config ls
 --json`, keeping only those inside the git checkout of the directory (the directory itself when it is not in a
 checkout), dropping those with `.local.` in the file name, and taking the first, the closest by directory. Any file
 name and location that Mise supports qualifies (`mise.toml`, `.mise.toml`, `mise/config.toml`, `.mise/config.toml`,
 `.config/mise.toml`, and the like). When none remains, `mise.toml` SHALL be created in the directory with a `[tools]`
 table. In the chosen file the entry SHALL be added to its `[tools]` table without changing any other line, a `[tools]`
-table SHALL be added when there is none, and nothing SHALL change when the tool is already listed. An existing
-`github:jubr/variant-worktrees` entry SHALL NOT be rewritten or removed. A file that is not
+table SHALL be added when there is none, and nothing SHALL change when `packslip:jubr/variant-worktrees` is already listed and `github:jubr/variant-worktrees` is not. When `github:jubr/variant-worktrees` is listed and `packslip:jubr/variant-worktrees` is not, that tool key SHALL be rewritten to `packslip:jubr/variant-worktrees`, its version SHALL stay, and every other line SHALL stay. The result status SHALL be `migrated` and the message SHALL be `{file}: github:jubr/variant-worktrees is now packslip:jubr/variant-worktrees`, where `{file}` is the path the step already reports. When both tools are listed, the `github:jubr/variant-worktrees` line SHALL be removed, the packslip line and every other line SHALL stay, the status SHALL be `migrated`, and the message SHALL be `{file}: github:jubr/variant-worktrees was ignored because packslip:jubr/variant-worktrees is present`. Callers that record a mise change, including `variant init`, SHALL treat `migrated` as changed. A file that is not
 valid, or that defines `tools` in a form that cannot be extended in place, SHALL be left unchanged and the result
 SHALL say why. When no Mise executable is found the step SHALL change nothing and report that Mise was not found, the
 places searched, and the editor setting and configuration key `variant.mise.binPath`.
@@ -187,13 +185,20 @@ places searched, and the editor setting and configuration key `variant.mise.binP
 
 #### Scenario: Already listed
 
-- **WHEN** the configuration already lists `packslip:jubr/variant-worktrees`
+- **WHEN** the configuration already lists `packslip:jubr/variant-worktrees` and does not list `github:jubr/variant-worktrees`
 - **THEN** no file is changed and the result says so
 
 #### Scenario: Listed through the github backend
 
-- **WHEN** the configuration already lists `github:jubr/variant-worktrees`
-- **THEN** no file is changed, no `packslip:` entry is added and the result says the tool is already listed
+- **WHEN** the configuration lists `"github:jubr/variant-worktrees" = "1.2.3"` and does not list `packslip:jubr/variant-worktrees`
+- **THEN** that line is `"packslip:jubr/variant-worktrees" = "1.2.3"` and every other line is unchanged
+- **AND** the result status is `migrated` and the message is `{file}: github:jubr/variant-worktrees is now packslip:jubr/variant-worktrees`
+
+#### Scenario: Github backend dropped when packslip is present
+
+- **WHEN** the configuration lists both `github:jubr/variant-worktrees` and `packslip:jubr/variant-worktrees`
+- **THEN** the github line is removed, the packslip line is unchanged, and every other line is unchanged
+- **AND** the result status is `migrated` and the message is `{file}: github:jubr/variant-worktrees was ignored because packslip:jubr/variant-worktrees is present`
 
 #### Scenario: Invalid file
 

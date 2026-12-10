@@ -139,15 +139,29 @@ describe("augmentMiseConfig", () => {
     expect(MISE_TOOL).toBe("packslip:jubr/variant-worktrees");
   });
 
-  it("changes nothing when the tool is listed through the github backend and adds no packslip entry", () => {
-    const original = '[tools]\n"github:jubr/variant-worktrees" = "latest"\n';
-    const file = write("mise.toml", original);
+  it("rewrites a github backend entry to packslip and keeps the version", () => {
+    const file = write("mise.toml", '[tools]\nnode = "22"\n"github:jubr/variant-worktrees" = "1.2.3"\n');
 
     const { result } = run(root, file);
 
-    expect(result).toMatchObject({ status: "unchanged", file });
-    expect(result.message).toContain("already lists github:jubr/variant-worktrees");
-    expect(read("mise.toml")).toBe(original);
+    expect(result).toMatchObject({ status: "migrated", file });
+    expect(result.message).toBe("mise.toml: github:jubr/variant-worktrees is now packslip:jubr/variant-worktrees");
+    expect(read("mise.toml")).toBe('[tools]\nnode = "22"\n"packslip:jubr/variant-worktrees" = "1.2.3"\n');
+  });
+
+  it("drops the github line when packslip is already listed", () => {
+    const file = write(
+      "mise.toml",
+      '[tools]\nnode = "22"\n"github:jubr/variant-worktrees" = "latest"\n"packslip:jubr/variant-worktrees" = "1.2.3"\n',
+    );
+
+    const { result } = run(root, file);
+
+    expect(result).toMatchObject({ status: "migrated", file });
+    expect(result.message).toBe(
+      "mise.toml: github:jubr/variant-worktrees was ignored because packslip:jubr/variant-worktrees is present",
+    );
+    expect(read("mise.toml")).toBe('[tools]\nnode = "22"\n"packslip:jubr/variant-worktrees" = "1.2.3"\n');
   });
 
   it("changes nothing when another file of the checkout already lists the tool", () => {

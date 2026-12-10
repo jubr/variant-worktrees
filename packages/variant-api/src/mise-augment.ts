@@ -14,8 +14,8 @@ import { gitRoot } from "./slug.js";
  */
 
 export const MISE_TOOL = "packslip:jubr/variant-worktrees";
-/** The same program through the other backend: a configuration that lists it needs no second entry. */
-const LISTED_AS = [MISE_TOOL, "github:jubr/variant-worktrees"];
+/** Previous backend. A line that lists it is rewritten to `MISE_TOOL`. */
+const GITHUB_TOOL = "github:jubr/variant-worktrees";
 const ENTRY_VALUE = "latest";
 
 export interface AugmentMiseOptions {
@@ -27,8 +27,8 @@ export interface AugmentMiseOptions {
 }
 
 export interface AugmentMiseResult {
-  /** `created`: a new `mise.toml`; `added`: the entry went into an existing file; `unchanged`: already listed; `failed`: nothing changed. */
-  status: "created" | "added" | "unchanged" | "failed";
+  /** `created`: a new `mise.toml`; `added`: the entry went into an existing file; `migrated`: a github entry was rewritten or dropped; `unchanged`: already listed; `failed`: nothing changed. */
+  status: "created" | "added" | "migrated" | "unchanged" | "failed";
   /** The file that changed, or in the other cases the file concerned. */
   file?: string;
   message: string;
@@ -95,11 +95,49 @@ const HEADER = /^\s*\[\[?[A-Za-z0-9_."'\- ]+\]\]?\s*(?:#.*)?$/;
 const TOOLS_HEADER = /^\s*\[\s*tools\s*\]\s*(?:#.*)?$/;
 const TOOLS_SUBTABLE = /^\s*\[\s*tools\s*\./;
 
-/** The tool the configuration lists, `MISE_TOOL` or its other backend, or undefined. */
-const listed = (parsed: { tools?: unknown }): string | undefined =>
-  typeof parsed.tools === "object" && parsed.tools !== null
-    ? LISTED_AS.find((tool) => tool in (parsed.tools as object))
-    : undefined;
+const toolsOf = (parsed: { tools?: unknown }): object | undefined =>
+  typeof parsed.tools === "object" && parsed.tools !== null ? (parsed.tools as object) : undefined;
+
+/** The tool the configuration lists, `MISE_TOOL` or its previous backend, or undefined. */
+const listed = (parsed: { tools?: unknown }): string | undefined => {
+  const tools = toolsOf(parsed);
+  if (tools === undefined) {
+    return undefined;
+  }
+  if (MISE_TOOL in tools) {
+    return MISE_TOOL;
+  }
+  if (GITHUB_TOOL in tools) {
+    return GITHUB_TOOL;
+  }
+  return undefined;
+};
+
+const hasTool = (parsed: { tools?: unknown }, tool: string): boolean => {
+  const tools = toolsOf(parsed);
+  return tools !== undefined && tool in tools;
+};
+
+/** A `[tools]` assignment of the previous backend, quotes optional, version and trailing comment kept. */
+const GITHUB_ASSIGNMENT = /^(\s*)(["']?)github:jubr\/variant-worktrees\2(\s*=.*)$/;
+
+/** The new content, or the reason the github key is not a line this step can rewrite or drop. */
+const editGithub = (content: string, mode: "rewrite" | "drop"): { content: string } | { problem: string } => {
+  const eol = content.includes("\r\n") ? "\r\n" : "\n";
+  const lines = content.split(/\r?\n/);
+  let touched = false;
+  const next = lines.flatMap((line) => {
+    if (!GITHUB_ASSIGNMENT.test(line)) {
+      return [line];
+    }
+    touched = true;
+    return mode === "drop" ? [] : [line.replace(GITHUB_ASSIGNMENT, `$1$2${MISE_TOOL}$2$3`)];
+  });
+  if (!touched) {
+    return { problem: "tools is defined as an inline or dotted value, which cannot be extended in place" };
+  }
+  return { content: next.join(eol) };
+};
 
 /** The new content, or the reason the file cannot be extended in place. */
 const withEntry = (content: string, parsed: { tools?: unknown }): { content: string } | { problem: string } => {
@@ -164,10 +202,13 @@ export const augmentMiseConfig = (options: AugmentMiseOptions): AugmentMiseResul
     return { status: "created", file: fallback, message: `created mise.toml with ${MISE_TOOL}` };
   }
 
+  let github: { file: string; content: string } | undefined;
+  let packslip: { file: string } | undefined;
   for (const file of new Set([...files, target])) {
+    const content = readFileSync(file, "utf8");
     let parsed: { tools?: unknown };
     try {
-      parsed = parseFile(readFileSync(file, "utf8"));
+      parsed = parseFile(content);
     } catch (error) {
       if (file !== target) {
         continue;
@@ -178,14 +219,54 @@ export const augmentMiseConfig = (options: AugmentMiseOptions): AugmentMiseResul
         message: `${display(directory, file)} is not valid TOML and was left unchanged: ${tomlProblem(error)}`,
       };
     }
-    const already = listed(parsed);
-    if (already !== undefined) {
+    if (packslip === undefined && hasTool(parsed, MISE_TOOL)) {
+      packslip = { file };
+    }
+    if (github === undefined && hasTool(parsed, GITHUB_TOOL)) {
+      github = { file, content };
+    }
+  }
+
+  if (github !== undefined) {
+    const dropping = packslip !== undefined;
+    const edited = editGithub(github.content, dropping ? "drop" : "rewrite");
+    if ("problem" in edited) {
       return {
-        status: "unchanged",
-        file,
-        message: `${display(directory, file)} already lists ${already}`,
+        status: "failed",
+        file: github.file,
+        message: `${display(directory, github.file)} was left unchanged: ${edited.problem}`,
       };
     }
+    try {
+      const parsed = parseFile(edited.content);
+      const expectPackslip = !dropping || github.file === packslip?.file;
+      if (hasTool(parsed, GITHUB_TOOL) || (expectPackslip && !hasTool(parsed, MISE_TOOL))) {
+        throw new Error("the entry did not land in the tools table");
+      }
+    } catch (error) {
+      return {
+        status: "failed",
+        file: github.file,
+        message: `${display(directory, github.file)} was left unchanged: ${tomlProblem(error)}`,
+      };
+    }
+    const shown = display(directory, github.file);
+    writeFileSync(github.file, edited.content);
+    return {
+      status: "migrated",
+      file: github.file,
+      message: dropping
+        ? `${shown}: ${GITHUB_TOOL} was ignored because ${MISE_TOOL} is present`
+        : `${shown}: ${GITHUB_TOOL} is now ${MISE_TOOL}`,
+    };
+  }
+
+  if (packslip !== undefined) {
+    return {
+      status: "unchanged",
+      file: packslip.file,
+      message: `${display(directory, packslip.file)} already lists ${MISE_TOOL}`,
+    };
   }
 
   const content = readFileSync(target, "utf8");
