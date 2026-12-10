@@ -45,7 +45,7 @@ const exchange = (path: string, requestLine: string): Promise<string> =>
     const timer = setTimeout(() => {
       socket.destroy();
       reject(new Error("timed out waiting for a response"));
-    }, 1000);
+    }, 5000);
     socket.once("error", (error) => {
       clearTimeout(timer);
       reject(error);
