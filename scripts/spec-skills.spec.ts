@@ -46,7 +46,7 @@ const doneWhenOf = (skill: string): string => {
   return next === -1 ? rest : rest.slice(0, next);
 };
 
-const reporting = (phase: string): RegExp => new RegExp(`variant chat phase ${phase}(?![-\\w])`);
+const reporting = (phase: string): RegExp => new RegExp(`variant -s \\$slug chat phase ${phase}(?![-\\w])`);
 
 /** The index of the only step that reports `phase`. */
 const reportOf = (steps: string[], phase: string): number => {
@@ -96,7 +96,7 @@ describe("every spec skill", () => {
     } else {
       expect(steps.filter((step) => reporting(`${phase}-done`).test(step))).toEqual([]);
     }
-    expect(doneReportOf(skill, phase)).toContain(`variant chat phase ${phase}-done`);
+    expect(doneReportOf(skill, phase)).toContain(`variant -s $slug chat phase ${phase}-done`);
   });
 
   test.each(SKILLS)("%s numbers its steps one after the other", (skill) => {
@@ -109,16 +109,16 @@ describe("every spec skill", () => {
   test.each(SKILLS)("%s reports its phase (%s) and its done phase fire-n-forget", (skill, phase) => {
     const steps = stepsOf(skill);
 
-    expect(steps[reportOf(steps, phase)]).toContain("fire-n-forget");
-    expect(doneReportOf(skill, phase)).toContain("-s $slug` fire-n-forget");
+    expect(steps[reportOf(steps, phase)]).toContain("fire-n-forget, no chat output");
+    expect(doneReportOf(skill, phase)).toContain("` fire-n-forget, no chat output");
   });
 
   test.each(SKILLS)("%s names the variant by slug and never passes a chat id", (skill, phase) => {
     const steps = stepsOf(skill);
     const reports = [steps[reportOf(steps, phase)] as string, doneReportOf(skill, phase)];
 
-    expect(reports[0]).toContain(`variant chat phase ${phase} -s $slug`);
-    expect(reports[1]).toContain(`variant chat phase ${phase}-done -s $slug`);
+    expect(reports[0]).toContain(`variant -s $slug chat phase ${phase}`);
+    expect(reports[1]).toContain(`variant -s $slug chat phase ${phase}-done`);
     for (const report of reports) {
       expect(report).not.toContain("--chat-id");
     }
@@ -131,7 +131,7 @@ describe("vw-spec-start", () => {
   test("reports start once the worktree exists, before it proposes anything", () => {
     const start = reportOf(steps, "start");
 
-    expect(start).toBeGreaterThan(indexOf(steps, "variant create"));
+    expect(start).toBeGreaterThan(indexOf(steps, "variant -s $slug create"));
     expect(start).toBeLessThan(indexOf(steps, "openspec-propose"));
   });
 
@@ -139,7 +139,7 @@ describe("vw-spec-start", () => {
     const done = doneWhenOf("vw-spec-start");
 
     expect(done.indexOf("committed")).toBeGreaterThanOrEqual(0);
-    expect(done.indexOf("committed")).toBeLessThan(done.indexOf("variant chat phase start-done"));
+    expect(done.indexOf("committed")).toBeLessThan(done.indexOf("variant -s $slug chat phase start-done"));
     expect(indexOf(steps, /\*\*Commit the change\.\*\*/, "Commit the change")).toBeGreaterThanOrEqual(0);
   });
 });
@@ -156,7 +156,7 @@ describe("vw-spec-iterate", () => {
     const done = doneWhenOf("vw-spec-iterate");
 
     expect(done.indexOf("`task check:full`")).toBeGreaterThanOrEqual(0);
-    expect(done.indexOf("`task check:full`")).toBeLessThan(done.indexOf("variant chat phase iterate-done"));
+    expect(done.indexOf("`task check:full`")).toBeLessThan(done.indexOf("variant -s $slug chat phase iterate-done"));
   });
 });
 
@@ -171,7 +171,7 @@ describe("vw-spec-pipeline", () => {
     const done = doneWhenOf("vw-spec-pipeline");
 
     expect(done).toContain("**success**");
-    expect(done.indexOf("**success**")).toBeLessThan(done.indexOf("variant chat phase pipeline-done"));
+    expect(done.indexOf("**success**")).toBeLessThan(done.indexOf("variant -s $slug chat phase pipeline-done"));
   });
 });
 

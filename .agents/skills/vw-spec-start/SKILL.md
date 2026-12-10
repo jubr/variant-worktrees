@@ -27,15 +27,14 @@ If scope is unclear before proposing, MUST read skill `openspec-explore` first.
 
 - If not in `mise hook-env`: Always `mise x -- …` for `openspec`, `task`, `bun`, and other project tools.
 This applies to all command invocations in this file. Also note `mise` manages env vars for child processes.
-- Workspace: `variant create -s $slug --pull-ff --mise-install=bg`, plus `--from {branch}` only when the caller names a start. `--mise-install` is `bg`, `sync`, or `no`. Start `variant watch -s $slug` only when the user explicitly asks for a watch. `variant down` stops the watches and leaves schemas and the worktree. `variant deprovision` also drops that slug's schemas.
 
 ## Steps
 
 1. **Resolve** `$slug`**.** User supplies kebab name, or derive from the request. Announce: `Using change: $slug` (override: re-run with another slug). Use kebab name literally, do not prepend date.
-2. **Workspace.** `variant create -s $slug --pull-ff --mise-install=bg`. Add `--from {branch}` only when the caller names a start. `--pull-ff` fast-forwards that start branch before the new variant branch is created. `--mise-install` is `bg` (return while `mise install` runs), `sync` (wait), or `no` (skip).
+2. **Workspace.** `variant -s $slug create --pull-ff --mise-install=bg`. Add `--from {branch}` only when the caller names a start. `--pull-ff` fast-forwards that start branch before the new variant branch is created. `--mise-install` is `bg` (return while `mise install` runs), `sync` (wait), or `no` (skip).
 
    Continue in the worktree path the command prints.
-3. **Report** `variant chat phase start -s $slug` fire-n-forget.
+3. **Report** `variant -s $slug chat phase start` fire-n-forget, no chat output.
 4. **GitHub CLI.** Ensure `gh` is authenticated before later PR/pipeline work: `gh auth status`. Do not commit tokens.
 5. **Watch, only when asked.** When the user explicitly asks for a watch, run `variant watch --detach`. Report each watch URL in the chat.
 6. **Read openspec-propose skill.** Read in FULL `.agents/skills/openspec-propose/SKILL.md` change creation protocol — do not duplicate its steps.
@@ -47,7 +46,7 @@ Report in chat contains markdown links that open the [proposal.md](http://propos
 ## Done when
 
 - The propose artifacts exist and are committed.
-- Lastly `variant chat phase start-done -s $slug` fire-n-forget.
+- Lastly `variant -s $slug chat phase start-done` fire-n-forget, no chat output.
 
 ## Hand-off
 
