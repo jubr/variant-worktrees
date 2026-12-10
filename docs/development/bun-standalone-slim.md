@@ -14,25 +14,27 @@ More about the runtimes, in the `bun-slim` repository:
 
 ## Space savings
 
-The last build of `bun-slim`, copied verbatim from its README:
-
-**Latest build: [bun-slim-v1.4.5-0](https://github.com/jubr/bun-slim/releases/tag/bun-slim-v1.4.5-0)** (size of the stripped executable)
+<!-- bun-slim-sizes:start -->
+**Latest build: [bun-slim-v1.4.5-3](https://github.com/jubr/bun-slim/releases/tag/bun-slim-v1.4.5-3)** (size of the stripped executable)
 
 | Target | Upstream Bun | `bun-alone` | vs. upstream | `bun-slim` | vs. upstream |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| linux-x64 | 102.7 MiB | 75.1 MiB | -26.9% | 65.2 MiB | -36.5% |
-| linux-arm64 | 102.7 MiB | 73.2 MiB | -28.7% | 62.0 MiB | -39.6% |
-| darwin-x64 | 93.3 MiB | 64.9 MiB | -30.4% | 54.4 MiB | -41.7% |
-| darwin-arm64 | 85.2 MiB | 55.7 MiB | -34.7% | 47.0 MiB | -44.9% |
+| linux-x64 | 102.7 MiB | 75.1 MiB | -26.9% | 58.0 MiB | -43.6% |
+| linux-arm64 | 102.7 MiB | 73.2 MiB | -28.7% | 55.6 MiB | -45.8% |
+| darwin-x64 | 93.3 MiB | 65.0 MiB | -30.4% | 47.8 MiB | -48.7% |
+| darwin-arm64 | 85.2 MiB | 55.7 MiB | -34.7% | 41.5 MiB | -51.3% |
+<!-- bun-slim-sizes:end -->
 
-The compiled `variant` is the runtime plus about 4 MB of program.
-Measured on macOS arm64 with Bun 1.4.5 and `bun-slim-v1.4.5-0`, 1 KB = 1024 bytes:
+<!-- variant-sizes:start -->
+`variant` with [bun-slim-v1.4.5-3](https://github.com/jubr/bun-slim/releases/tag/bun-slim-v1.4.5-3): the runtime plus the compiled program.
 
-| Runtime inside `variant` | `variant` | Saved vs. default Bun |
-| --- | ---: | ---: |
-| Default Bun (`bun-v1.4.5`) | 90,682 KB | – |
-| `bun-alone` (`bun-standalone-v1.4.5-0`) | 60,610 KB | 33.2% |
-| `bun-slim` (`bun-slim-v1.4.5-0`) | 51,734 KB | 42.9% |
+| Target | Upstream Bun | `bun-alone` | vs. upstream | `bun-slim` | vs. upstream |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| linux-x64 | - | - | - | - | - |
+| linux-arm64 | - | - | - | - | - |
+| darwin-x64 | - | - | - | - | - |
+| darwin-arm64 | - | - | - | - | - |
+<!-- variant-sizes:end -->
 
 ## Which runtime is inside
 

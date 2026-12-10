@@ -3,7 +3,7 @@
  */
 import { beforeAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { linksOf as readmeLinks, READMES, SITE } from "./readme-links.ts";
 import { DEFAULT_ACTIVATION_PATTERNS } from "../packages/chat-renamer-config/src/defaults.ts";
@@ -1541,5 +1541,37 @@ describe("README links into the documentation site", () => {
     }
     expect(seen).toBeGreaterThan(8);
     expect(dead).toEqual([]);
+  });
+});
+
+// Specification: openspec/specs/docs/site/spec.md (Bun standalone slim size tables)
+describe("bun standalone slim size tables", () => {
+  const targets = ["linux-x64", "linux-arm64", "darwin-x64", "darwin-arm64"];
+
+  beforeAll(() => {
+    const html = join(dist, "development/bun-standalone-slim.html");
+    const source = join(root, "docs/development/bun-standalone-slim.md");
+    if (existsSync(html) && statSync(html).mtimeMs >= statSync(source).mtimeMs) return;
+    const built = spawnSync("task", ["docs:build"], { cwd: root, encoding: "utf8" });
+    if (built.status !== 0) throw new Error(built.stderr || built.stdout);
+  }, 180_000);
+
+  test("shows two tables in one shape and drops the single-platform kilobyte table", () => {
+    const html = page("development/bun-standalone-slim.html");
+    const tables = [...html.matchAll(/<table[\s\S]*?<\/table>/g)]
+      .map((match) => match[0])
+      .filter((table) => table.includes("Upstream Bun") && table.includes("bun-slim"));
+
+    expect(tables).toHaveLength(2);
+    for (const table of tables) {
+      const indexes = targets.map((target) => table.indexOf(`>${target}<`));
+      expect(indexes.every((index) => index >= 0)).toBe(true);
+      expect([...indexes].sort((left, right) => left - right)).toEqual(indexes);
+    }
+    expect(html).not.toContain("Saved vs. default Bun");
+    expect(html).toContain("https://github.com/jubr/bun-slim");
+    expect(html).toContain("docs/slim/compiler.md");
+    expect(html).toContain("docs/slim/bun-standalone.md");
+    expect(html).toContain("docs/slim/bun-slim.md");
   });
 });

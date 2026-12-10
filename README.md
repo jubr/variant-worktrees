@@ -309,6 +309,34 @@ request.
 - [`chat-renamer`](https://github.com/jubr/variant-worktrees/tree/main/packages/chat-renamer-vscode) — Cursor extension that
 renames a chat from its first prompt.
 
+## Bun slim
+
+The runtime that ships with Bun includes a bundler, a package manager, and a test runner, and `variant` uses none of them.
+A release embeds a smaller runtime from [jubr/bun-slim](https://github.com/jubr/bun-slim) instead.
+Sizes for each target are on the [Bun standalone slim](https://jubr.github.io/variant-worktrees/development/bun-standalone-slim.html) page.
+
+<!-- bun-slim-sizes:start -->
+**Latest build: [bun-slim-v1.4.5-3](https://github.com/jubr/bun-slim/releases/tag/bun-slim-v1.4.5-3)** (size of the stripped executable)
+
+| Target | Upstream Bun | `bun-alone` | vs. upstream | `bun-slim` | vs. upstream |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| linux-x64 | 102.7 MiB | 75.1 MiB | -26.9% | 58.0 MiB | -43.6% |
+| linux-arm64 | 102.7 MiB | 73.2 MiB | -28.7% | 55.6 MiB | -45.8% |
+| darwin-x64 | 93.3 MiB | 65.0 MiB | -30.4% | 47.8 MiB | -48.7% |
+| darwin-arm64 | 85.2 MiB | 55.7 MiB | -34.7% | 41.5 MiB | -51.3% |
+<!-- bun-slim-sizes:end -->
+
+<!-- variant-sizes:start -->
+`variant` with [bun-slim-v1.4.5-3](https://github.com/jubr/bun-slim/releases/tag/bun-slim-v1.4.5-3): the runtime plus the compiled program.
+
+| Target | Upstream Bun | `bun-alone` | vs. upstream | `bun-slim` | vs. upstream |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| linux-x64 | - | - | - | - | - |
+| linux-arm64 | - | - | - | - | - |
+| darwin-x64 | - | - | - | - | - |
+| darwin-arm64 | - | - | - | - | - |
+<!-- variant-sizes:end -->
+
 ## Contributing
 
 Building from source, tests, and the review workflow are described in [`CONTRIBUTING.md`](https://github.com/jubr/variant-worktrees/blob/main/CONTRIBUTING.md).
