@@ -10,10 +10,32 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { SetLevelRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { createVariantClient, loadVariantConfig } from "variant-api";
 import { commands } from "variant-api/commands";
+import { SPEC_PHASES } from "variant-config";
+import { requestChatEmoji } from "variant-ipc";
 import { LogLevel, setLogSink } from "variant-log";
 import { z } from "zod/v4";
 import { finishEditorLog, sendEditorLog } from "./editor-log.js";
 import { loggingData } from "./logging-data.js";
+
+const CHAT_PHASE_DESCRIPTION =
+  "Record the spec phase of the Cursor chat calling this tool and put that phase emoji on its title. The tool call does not include the chat id. Pass chatId as the output of `printenv CURSOR_CONVERSATION_ID` from this chat's shell, unchanged.";
+
+/** Specification: openspec/specs/variant-mcp/chat-phase/spec.md */
+const chatPhaseInput = z.strictObject({
+  slug: z.string().describe("Variant slug; defaults to the current git worktree").optional(),
+  phase: z
+    .enum(SPEC_PHASES)
+    .describe(
+      "Spec phase just reached: start, start-done, iterate, iterate-done, pipeline, pipeline-done, wrapup, or wrapup-done.",
+    ),
+  chatId: z
+    .string()
+    .refine((value) => value.trim() !== "")
+    .describe(
+      "Id of the Cursor chat calling this tool. Required. The tool call does not include it, and this server does not read it from the environment. In this chat's shell run `printenv CURSOR_CONVERSATION_ID` and pass that output unchanged. Do not invent an id and do not reuse an id from another chat.",
+    ),
+  title: z.string().describe("Title of this chat to record. Omit when unknown.").optional(),
+});
 
 const MCP_LEVELS = ["debug", "info", "notice", "warning", "error", "critical", "alert", "emergency"] as const;
 type McpLevel = (typeof MCP_LEVELS)[number];
@@ -129,6 +151,31 @@ export const runMcpServer = async ({ args, version, cwd = process.cwd() }: McpSe
       },
     );
   }
+
+  server.registerTool(
+    "variant_chat_phase",
+    { description: CHAT_PHASE_DESCRIPTION, inputSchema: chatPhaseInput },
+    async (params) => {
+      try {
+        const result = await client.chatPhase(params.slug, {
+          phase: params.phase,
+          chatId: params.chatId,
+          ...(params.title === undefined ? {} : { title: params.title }),
+          setEmoji: requestChatEmoji(cwd),
+        });
+        await finishEditorLog();
+        return {
+          content: [{ type: "text" as const, text: JSON.stringify(result, null, 2) }],
+        };
+      } catch (error) {
+        await finishEditorLog();
+        return {
+          content: [{ type: "text" as const, text: error instanceof Error ? error.message : String(error) }],
+          isError: true,
+        };
+      }
+    },
+  );
 
   await server.connect(new StdioServerTransport());
 };
