@@ -7,7 +7,7 @@ The Bun standalone slim page and the repository README still show the size table
 - The runtime size table on the Bun standalone slim page is the markdown table copied character for character from the release notes of the newest `bun-slim-v<X.Y.Z>-<N>` release of `jubr/bun-slim` for the Bun version `mise.toml` pins. The seed is the table in the notes of [`bun-slim-v1.4.5-3`](https://github.com/jubr/bun-slim/releases/tag/bun-slim-v1.4.5-3).
 - A second table on that page gives the compiled `variant` size for the same four targets and the same three runtimes, in that same table shape (header, alignment, target order, MiB, signed percent).
 - The page no longer carries the single-platform kilobyte table (`Saved vs. default Bun`).
-- The repository README gains a short `Bun slim` section immediately after `Packages` and before `Contributing`. It links to the bun-slim repository and to the published page, and it contains both tables.
+- The repository README gains a short `Bun slim` section immediately after `Packages` and before `Contributing`. One paragraph says why (`variant` uses none of the bundler, package manager, or test runner in the stock Bun runtime) and how (a release embeds a smaller runtime from bun-slim). It links to the bun-slim repository and to the published page, and it contains both tables.
 - The release workflow, on a run that publishes, rewrites both tables from that slim release and from the executables it just built, and commits `docs/development/bun-standalone-slim.md` and `README.md` with `[skip ci]` in the subject when they changed. The release tag points at that commit, so the docs build of the tag publishes `development/bun-standalone-slim.html` with those tables. A dry run and an already-released version do not commit.
 
 Not in this change:
@@ -26,7 +26,7 @@ Not in this change:
 ### Modified Capabilities
 
 - `docs/site`: The Bun standalone slim page shows the verbatim runtime size table of the current slim release and a `variant` size table of the same shape, and drops the single-platform kilobyte table.
-- `docs/readmes`: The repository README has a `Bun slim` section after `Packages` with links to the bun-slim repository and the published page, and both size tables.
+- `docs/readmes`: The repository README has a `Bun slim` section after `Packages`: a short why-and-how paragraph, links to the bun-slim repository and the published page, and both size tables.
 - `meta/release-artifacts`: A publishing run of the release workflow rewrites those two tables, commits the two markdown files with `[skip ci]` when they changed, and tags that commit. A dry run and an already-released version do not.
 
 ## Impact
