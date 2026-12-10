@@ -130,6 +130,7 @@ The signed [packslip](https://packslip.dev) release bundle also declares these c
 
 Report the spec phase of the chat you work in: `variant chat phase <phase>`.
 The `vw-spec-*` skills call it when they start and when they finish.
+Resolves the phases to icons and optionally updates the chat and Variant Worktrees view icon.
 
 ```bash
 variant chat phase iterate -s demo
@@ -142,18 +143,14 @@ variant chat phase start --chat-id 1b4c0a3e --title "My chat"
 | `--chat-id` | string | Cursor chat id. Omitted, `CURSOR_CONVERSATION_ID`, else the chat that reported last for that variant. An empty value counts as unset. Without any chat the phase is still recorded, and a warning says no chat was found |
 | `--title` | string | Title to record for that chat |
 
-The phase is the row icon of the Variant Worktrees view, drawn at 50% saturation and centered in a gray square that is dark gray in a dark theme and a darker light gray in a light theme, and an emoji before the slug in the [app](/vscode/extension#variants-view).
+The phases are resolved according to the following table:
 
-| Phase           | Emoji |
-| --------------- | ----- |
-| `start`         | ▶️    |
-| `start-done`    | ⏯️    |
-| `iterate`       | 🔨    |
-| `iterate-done`  | 🧪    |
-| `pipeline`      | 🚦    |
-| `pipeline-done` | 🟢    |
-| `wrapup`        | 📦    |
-| `wrapup-done`   | 🎁    |
+| Phase | Emoji |  | Phase | Emoji |
+| --- | --- | --- | --- | --- |
+| `start` | ▶️ |  | `start-done` | ⏯️ |
+| `iterate` | 🔨 |  | `iterate-done` | 🧪 |
+| `pipeline` | 🚦 |  | `pipeline-done` | 🟢 |
+| `wrapup` | 📦 |  | `wrapup-done` | 🎁 |
 
 [`variant.phase.emoji`](./configuration#variant-phase-emoji) in `variants.yaml` replaces the emoji of any of these phases.
 
