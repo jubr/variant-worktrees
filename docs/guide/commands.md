@@ -119,7 +119,9 @@ Nothing is fetched. No branch is written outside a git repository.
 `git remote set-head origin -a` repairs a stale `origin/HEAD`.
 [`variant.main`](./configuration#variant-main) and [`variant.root`](./configuration#variant-root) are omitted.
 
-A Mise file that already lists `github:jubr/variant-worktrees` counts as listing the tool and is left as it is.
+A Mise file that lists `github:jubr/variant-worktrees` is rewritten to `packslip:jubr/variant-worktrees` and the version stays.
+The result says `github:jubr/variant-worktrees is now packslip:jubr/variant-worktrees`.
+When `packslip:jubr/variant-worktrees` is already listed, the github line is removed and the result says `github:jubr/variant-worktrees was ignored because packslip:jubr/variant-worktrees is present`.
 A file that is not valid TOML is left alone and reported, and so is a Mise that cannot be found (the message names where it looked and [`variant.mise.binPath`](./configuration#variant-mise-binpath)).
 A failing Mise step stops no other step.
 

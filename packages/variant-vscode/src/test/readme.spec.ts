@@ -88,8 +88,30 @@ describe("repository README", () => {
   const text = read("README.md");
 
   it("says how to install the CLI and points contributors to CONTRIBUTING.md", () => {
-    expect(text).toContain("mise use github:jubr/variant-worktrees");
+    expect(text).toContain("mise use packslip:jubr/variant-worktrees");
     expect(text).toContain("CONTRIBUTING.md");
     expect(text).not.toContain("task lint");
+  });
+});
+
+const GITHUB_INSTALL = [
+  "mise use github:jubr/variant-worktrees",
+  "mise x github:jubr/variant-worktrees",
+  "mise link github:jubr/variant-worktrees",
+  "mise install github:jubr/variant-worktrees",
+];
+
+describe("README install command", () => {
+  it("shows the packslip command in the extension README", () => {
+    expect(read("packages/variant-vscode/README.md")).toContain("mise use packslip:jubr/variant-worktrees");
+  });
+
+  it("omits github-backend install commands from both READMEs", () => {
+    for (const file of ["README.md", "packages/variant-vscode/README.md"]) {
+      const text = read(file);
+      for (const form of GITHUB_INSTALL) {
+        expect(text, file).not.toContain(form);
+      }
+    }
   });
 });
