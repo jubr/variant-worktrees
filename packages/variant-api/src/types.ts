@@ -323,7 +323,7 @@ export interface InitResult {
     message: string;
   };
   mise: {
-    status: "created" | "added" | "unchanged" | "failed" | "skipped";
+    status: "created" | "added" | "migrated" | "unchanged" | "failed" | "skipped";
     changed: boolean;
     file: string | null;
     message: string;

@@ -258,6 +258,21 @@ describe("init", () => {
       expect(result.mise).toMatchObject({ status: "added", changed: true, file: join(root, "mise.toml") });
     });
 
+    it("records a github tool line rewritten to packslip as a change", async () => {
+      put("mise.toml", '[tools]\n"github:jubr/variant-worktrees" = "1.2.3"\n');
+      const { client } = setup({ configLs: JSON.stringify([{ path: join(root, "mise.toml") }]) });
+
+      const result = await client.init();
+
+      expect(result.mise).toMatchObject({
+        status: "migrated",
+        changed: true,
+        file: join(root, "mise.toml"),
+      });
+      expect(result.mise.message).toContain("github:jubr/variant-worktrees is now packslip:jubr/variant-worktrees");
+      expect(read("mise.toml")).toBe('[tools]\n"packslip:jubr/variant-worktrees" = "1.2.3"\n');
+    });
+
     it("reports an invalid Mise file and still writes the other steps", async () => {
       put("mise.toml", "[tools\n");
       const { client } = setup({ configLs: JSON.stringify([{ path: join(root, "mise.toml") }]) });
