@@ -34,7 +34,7 @@ When you work inside a variant worktree yourself, the slug comes from the branch
 Install the `variant` CLI into a project with [mise](https://mise.jdx.dev):
 
 ```bash
-mise use github:jubr/variant-worktrees
+mise use packslip:jubr/variant-worktrees
 ```
 
 ## Describe your project once

@@ -264,7 +264,7 @@ export const initProject = (context: InitContext, options: InitOptions = {}): In
     const result = augmentMiseConfig({ directory, miseBinPath: context.miseBinPath });
     mise = {
       status: result.status,
-      changed: result.status === "created" || result.status === "added",
+      changed: result.status === "created" || result.status === "added" || result.status === "migrated",
       file: result.file ?? null,
       message: result.message,
     };
