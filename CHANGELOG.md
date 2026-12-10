@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The MCP tool `variant_chat_phase` records a spec phase for one Cursor chat. The caller passes that chat's id; the tool call does not include it.
+
 ## [0.1.1] - 2026-12-09
 
 ### Added
