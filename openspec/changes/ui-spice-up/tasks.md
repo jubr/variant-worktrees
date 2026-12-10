@@ -6,7 +6,7 @@
 ## 2. Log follow on the transport (`variant-ui`)
 
 - [ ] 2.1 Red then green in `packages/variant-ui/src/testing/contract.ts`: `followLog(slug)` delivers the current text and then a later chunk with ANSI sequences intact, a variant with no log delivers nothing and does not fail the row, and a second follow stops the first. Add `followLog` and `unfollowLog` to the transport, the memory transport and the webview protocol. Verify `describeTransportContract` passes.
-- [ ] 2.2 Red then green in `packages/variant-ui/src/http-transport.spec.ts`: the HTTP transport follows `GET /api/variants/<slug>/log/follow` (tail event, then append events) and a 404 delivers no text. Verify the spec passes.
+- [ ] 2.2 Red then green in `packages/variant-server/src/http-transport.spec.ts`: the HTTP transport follows `GET /api/variants/<slug>/log/follow` (tail event, then append events) and a 404 delivers no text. Verify the spec passes.
 - [ ] 2.3 Task-group commit (`feat(variant-ui): follow a variant log from the host`) with 2.1 and 2.2.
 
 ## 3. Browser server (`variant-server`)
@@ -53,3 +53,10 @@
 - [ ] 9.1 Update `docs/vscode/extension.md` and the `variant ui` section of `docs/guide/cli.md` so they name the list, the content frame, the watch log, the running-only URL, the browser favicon, the output channel `Variant Worktrees - <slug>` removed on implode, and that a UI action's channel line ends with ` @ui`. Add the Unreleased notes to the root `CHANGELOG.md` and `packages/variant-vscode/CHANGELOG.md`. Extend `scripts/docs-site.spec.ts` for the new sentences. Verify `task docs:sentences` and `bun test scripts/docs-site.spec.ts` pass.
 - [ ] 9.2 `openspec validate --all --strict --no-interactive` and `task check:full` pass.
 - [ ] 9.3 Task-group commit (`docs: describe the variants page panes`) with 9.1.
+
+## 10. Header icon, version, gripper
+
+- [ ] 10.1 Red then green: the built header image is a data URL of the same bytes as the 32×32 product icon, and `index.html` still links the favicon files. The collapsed header draws the mini icon in the theme colour. Verify the build spec and the list spec pass.
+- [ ] 10.2 Red then green: the expanded header shows the variants app version beside the icon, and the collapsed header does not. Verify the list spec passes.
+- [ ] 10.3 Red then green: a gripper drag keeps moving after the pointer leaves the gripper, until release, and a cover stops the content frame from taking the pointer. Verify the list spec passes.
+- [ ] 10.4 Say in the `variant ui` docs and the changelogs that the list header shows the product icon and the app version.
