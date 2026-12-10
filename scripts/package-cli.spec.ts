@@ -11,6 +11,7 @@ import {
   assetName,
   compileCli,
   compileTargets,
+  writeRuntimeRecord,
   embeddedAppModule,
   runtimeDefines,
   runtimeExecutable,
@@ -264,5 +265,47 @@ describe("package-cli runtimeDefines", () => {
   test("stamps nothing for a runtime without a build number", () => {
     expect(runtimeDefines({ source: "default" })).toEqual({});
     expect(runtimeDefines({ executablePath: "/runtime/bun", source: "external" })).toEqual({});
+  });
+});
+
+describe("package-cli runtime record", () => {
+  test("writes the target, byte size, source, and slim tag of a compile", () => {
+    const directory = mkdtempSync(join("/tmp", "variant-runtime-"));
+    try {
+      const executable = join(directory, "bun-slim-linux-x64-v1.4.5-3", "bun-slim");
+      mkdirSync(join(executable, ".."), { recursive: true });
+      writeFileSync(executable, "runtime");
+      const outfile = join(directory, "variant");
+      writeFileSync(outfile, "x".repeat(11));
+
+      writeRuntimeRecord(directory, "bun-linux-x64", outfile, { executablePath: executable, source: "slim", build: "3" });
+
+      expect(JSON.parse(readFileSync(join(directory, "out", "runtime-bun-linux-x64.json"), "utf8"))).toEqual({
+        target: "bun-linux-x64",
+        bytes: 11,
+        source: "slim",
+        tag: "bun-slim-v1.4.5-3",
+      });
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  test("records a default runtime with no slim tag", () => {
+    const directory = mkdtempSync(join("/tmp", "variant-runtime-"));
+    try {
+      const outfile = join(directory, "variant.exe");
+      writeFileSync(outfile, "exe");
+
+      writeRuntimeRecord(directory, "bun-windows-x64", outfile, { source: "default" });
+
+      expect(JSON.parse(readFileSync(join(directory, "out", "runtime-bun-windows-x64.json"), "utf8"))).toEqual({
+        target: "bun-windows-x64",
+        bytes: 3,
+        source: "default",
+      });
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 });

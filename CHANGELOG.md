@@ -5,6 +5,7 @@
 ### Changed
 
 - The documented install command is `mise use packslip:jubr/variant-worktrees`. `variant init` rewrites a `github:jubr/variant-worktrees` Mise entry to `packslip:jubr/variant-worktrees` and reports that migration.
+- The Bun standalone slim page and the README show the current bun-slim size table and a `variant` size table of the same shape. A publish commits those tables with `[skip ci]`.
 
 ## [0.1.1] - 2026-12-09
 

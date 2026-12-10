@@ -115,3 +115,60 @@ describe("README install command", () => {
     }
   });
 });
+
+// Specification: openspec/specs/docs/readmes/spec.md (README Bun slim section)
+describe("README Bun slim section", () => {
+  const text = read("README.md");
+  const headings = [...text.matchAll(/^## (.+)$/gm)].map((match) => match[1] ?? "");
+  const section = (): string => {
+    const start = text.indexOf("## Bun slim\n");
+    if (start < 0) return "";
+    const rest = text.slice(start + "## Bun slim\n".length);
+    const next = rest.search(/^## /m);
+    return next < 0 ? rest : rest.slice(0, next);
+  };
+  const region = (markdown: string, start: string, end: string): string => {
+    const from = markdown.indexOf(start);
+    const to = markdown.indexOf(end);
+    return from < 0 || to < from ? "" : markdown.slice(from, to + end.length);
+  };
+
+  it("sits after Packages and before Contributing", () => {
+    const packages = headings.indexOf("Packages");
+    const slim = headings.indexOf("Bun slim");
+    const contributing = headings.indexOf("Contributing");
+    expect(slim).toBe(packages + 1);
+    expect(contributing).toBe(slim + 1);
+  });
+
+  it("says why and how before the first size table", () => {
+    const before = section().split("| Target |")[0] ?? "";
+    expect(before).toContain("bundler");
+    expect(before).toContain("package manager");
+    expect(before).toContain("test runner");
+    expect(before).toContain("`variant` uses none of them");
+    expect(before).toContain("embeds a smaller runtime");
+    expect(before).toContain("bun-slim");
+    expect(section()).toContain("https://github.com/jubr/bun-slim");
+    expect(section()).toContain("https://jubr.github.io/variant-worktrees/development/bun-standalone-slim.html");
+    expect(section()).not.toContain("task package:cli");
+    expect(section()).not.toContain("VARIANT_BUN_RUNTIME");
+  });
+
+  it("copies both size regions from the bun standalone slim page", () => {
+    const page = read("docs/development/bun-standalone-slim.md");
+    for (const [start, end] of [
+      ["<!-- bun-slim-sizes:start -->", "<!-- bun-slim-sizes:end -->"],
+      ["<!-- variant-sizes:start -->", "<!-- variant-sizes:end -->"],
+    ] as const) {
+      const fromPage = region(page, start, end);
+      expect(fromPage).not.toBe("");
+      expect(region(text, start, end)).toBe(fromPage);
+    }
+  });
+
+  it("is absent from the extension README", () => {
+    const extension = [...read("packages/variant-vscode/README.md").matchAll(/^## (.+)$/gm)].map((match) => match[1]);
+    expect(extension).not.toContain("Bun slim");
+  });
+});

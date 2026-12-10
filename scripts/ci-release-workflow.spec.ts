@@ -134,6 +134,47 @@ describe("release workflow slim runtime", () => {
   test("does not build Bun itself or cache a runtime", () => {
     expect(readdirSync(workflowsDirectory)).not.toContain("bun-standalone.yaml");
     expect(JSON.stringify(release())).not.toContain("actions/cache");
-    expect(JSON.stringify(release())).not.toContain("bun-standalone");
+    // AIDEV-NOTE: bun-standalone-slim.md is the page this job commits; the lookahead keeps a bun-standalone build out
+    expect(JSON.stringify(release())).not.toMatch(/bun-standalone(?!-slim)/);
+  });
+});
+
+describe("release workflow size tables", () => {
+  const sizes = (): Job | undefined =>
+    Object.values(release().jobs ?? {}).find((job) => job.steps?.some((step) => step.run?.includes("scripts/slim-variant-sizes.ts")));
+
+  test("commits the two size tables only when this run publishes, before the tag exists", () => {
+    const job = sizes();
+    const publish = release().jobs?.release;
+    const run = job?.steps?.find((step) => step.run?.includes("scripts/slim-variant-sizes.ts"))?.run ?? "";
+    const create = publish?.steps?.find((step) => step.run?.includes("gh release create"));
+
+    expect(job?.if).toBe(publish?.if);
+    expect(needsOf(job)).toEqual(expect.arrayContaining(["executables", "version"]));
+    expect(job?.permissions).toEqual({ contents: "write" });
+    expect(needsOf(publish)).toContain("sizes");
+    expect(run).toContain("scripts/slim-variant-sizes.ts");
+    expect(run).toContain("git add -- docs/development/bun-standalone-slim.md README.md");
+    expect(run).toContain("[skip ci]");
+    expect(run).toContain("docs: size tables of");
+    expect(run).toContain("github-actions[bot]");
+    expect(run).toContain("git pull --rebase");
+    expect(run).toContain("git diff --cached --quiet");
+    expect(run).toContain("GITHUB_SHA");
+    expect(run).not.toContain("git add -A");
+    expect(run).not.toContain("git add .");
+    expect(create?.run).toContain('gh release create "v${VERSION}" --target');
+    expect(JSON.stringify(create)).toContain("needs.sizes.outputs.sha");
+    expect(job?.steps?.some((step) => step.uses?.startsWith("actions/download-artifact") && String(step.with?.pattern ?? "").includes("runtime-"))).toBe(
+      true,
+    );
+  });
+
+  test("uploads each runtime record and still writes the kilobyte table to the step summary", () => {
+    const upload = steps().find((step) => String(step.with?.path ?? "").includes("runtime-"));
+
+    expect(upload?.uses).toBe("actions/upload-artifact@v7");
+    expect(upload?.with?.["if-no-files-found"]).toBe("error");
+    expect(steps().some((step) => step.run?.includes("bun scripts/runtime-sizes.ts"))).toBe(true);
   });
 });

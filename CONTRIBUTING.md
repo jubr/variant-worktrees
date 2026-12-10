@@ -181,6 +181,7 @@ GitHub Actions workflows live under `.github/workflows/`. Shared gates today:
   Manual dispatch with `dry-run` (default) builds the assets without releasing.
   One job per platform runs `task package:cli TARGET=<target>`, which fetches the slim Bun runtime of the pinned Bun version from `jubr/bun-slim` for Linux and macOS and embeds it, and uses the default runtime when the fetch fails.
   Each job writes a KB size table (`scripts/runtime-sizes.ts`) to its step summary.
+  A publishing run commits `docs/development/bun-standalone-slim.md` and `README.md` with `[skip ci]` in the subject when they changed, and the release tag points at that commit.
   When it created the release, a last `docs` job dispatches `docs.yml` for the new tag (`gh workflow run`, `actions: write`); a failed dispatch warns and does not fail the run.
 - `publish-extensions.yaml` — publishes the `.vsix` files of a release tag to the Visual Studio Marketplace and/or Open VSX.
   Triggered by `workflow_run` after `ci-release.yaml` completes, and only when that run created the release; also manually dispatchable.
