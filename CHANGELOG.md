@@ -8,6 +8,7 @@
 
 ### Changed
 
+- The extension registers its Cursor MCP server as `variant`. Cursor shows that server as `extension-variant`.
 - The documented install command is `mise use packslip:jubr/variant-worktrees`. `variant init` rewrites a `github:jubr/variant-worktrees` Mise entry to `packslip:jubr/variant-worktrees` and reports that migration.
 
 ## [0.1.1] - 2026-12-09
