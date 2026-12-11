@@ -107,7 +107,8 @@ With `yes`, the folder is not renamed or removed.
 Its entries move into `{main}`: the last segment of the `origin` URL, or else the directory's basename, unless `--main-dir` names that directory.
 `--symlinks` (default `.agents,.vscode,AGENTS.md,CONTRIBUTING.md,CLAUDE.md`), `mise.local.toml` at the folder that stayed, and `--mise-trust` (`yes` or `no`, default `no`) then follow [`variant bootstrap`](#variant-bootstrap), and the other init steps run in `{main}`.
 `mise.local.toml`, `.specstory`, `_ref`, and `_reference` stay at the folder.
-Every name that starts with `_v-` stays there too.
+Every name that starts with `_v-` stays there too, and linked git worktrees move next to `{main}` and keep their names.
+A locked worktree that would have to move, or a destination that is taken, refuses before anything moves.
 
 The `variants.yaml` from `--variants-yaml` starts with the `yaml-language-server` schema header, so editors offer completion and the next command has nothing to migrate.
 When no database is detected there is no `db` key: autodetection resolves SQLite on its own.

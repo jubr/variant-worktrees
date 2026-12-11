@@ -1413,6 +1413,10 @@ describe("follow-up edits of the pages", () => {
     expect(plain).toMatch(/_ref\b/);
     expect(plain).toContain("_reference");
     expect(plain).toMatch(/starts with _v-/);
+    expect(plain).toContain("linked git worktrees move next to");
+    expect(plain).toContain("keep their names");
+    expect(plain).toContain("locked");
+    expect(plain).toContain("before anything moves");
     expect(linksOf(section, "guide/commands.html").map((link) => link.path)).toContain("/guide/workspace");
   });
 
@@ -1421,7 +1425,20 @@ describe("follow-up edits of the pages", () => {
     const plain = decodeEntities(section.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ");
     expect(plain).toContain("variant init --bootstrap=yes");
     expect(plain).toContain("open folder is not renamed");
+    expect(plain).toContain("linked git worktrees move next to");
     expect(linksOf(section, "guide/workspace.html")).toContainEqual({ path: "/guide/commands", hash: "variant-init" });
+  });
+
+  test("the variant_init section says layout includes linked worktrees", () => {
+    const html = page("vscode/mcp.html");
+    const heading = headingsOf(html).find((item) => item.text === "variant_init");
+    const section = sectionOf(html, heading?.id ?? "");
+    const paragraphs = [...section.matchAll(/<p>([\s\S]*?)<\/p>/g)].map((match) =>
+      decodeEntities(match[1].replace(/<[^>]+>/g, " ")).replace(/\s+/g, " "),
+    );
+    const layout = paragraphs.find((paragraph) => paragraph.includes("layout"));
+
+    expect(layout).toContain("linked worktrees");
   });
 
   test("the CLI page ends with the command lists, CLI-only commands and Global flags, and has no Slug section", () => {

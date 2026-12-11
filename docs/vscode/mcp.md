@@ -62,7 +62,7 @@ It acts in-process, not through the editor.
 ### `variant_init`
 
 [`variant init`](/guide/commands#variant-init) runs in the server's working directory and returns what each step did, including the Bun check.
-With `bootstrap` `yes` it also returns `layout`: the folder that stayed, the checkout, each symlink, the Mise file and the trust step.
+With `bootstrap` `yes` it also returns `layout`: the folder that stayed, the checkout, each symlink, the Mise file, the trust step, and the linked worktrees.
 It acts in-process, not through the editor.
 
 | Parameter | Type | Description |
