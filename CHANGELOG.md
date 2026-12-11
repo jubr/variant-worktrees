@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## [0.1.2] - 2026-12-11
 
 ### Added
 
@@ -12,6 +12,15 @@
 - The extension registers its Cursor MCP server as `variant`. Cursor shows that server as `extension-variant`.
 - The documented install command is `mise use packslip:jubr/variant-worktrees`. `variant init` rewrites a `github:jubr/variant-worktrees` Mise entry to `packslip:jubr/variant-worktrees` and reports that migration.
 - The Bun standalone slim page and the README show the current bun-slim size table and a `variant` size table of the same shape. A publish commits those tables with `[skip ci]`.
+
+### Release notes
+
+- feat: migrate github mise tool to packslip by @jubr in https://github.com/jubr/variant-worktrees/pull/114
+- docs: show current bun-slim and variant sizes by @jubr in https://github.com/jubr/variant-worktrees/pull/116
+- feat(mcp): record a chat phase from the caller id by @jubr in https://github.com/jubr/variant-worktrees/pull/115
+- feat: move linked worktrees when onboarding a checkout by @jubr in https://github.com/jubr/variant-worktrees/pull/117
+
+**Full Changelog**: https://github.com/jubr/variant-worktrees/compare/v0.1.1...v0.1.2
 
 ## [0.1.1] - 2026-12-09
 
