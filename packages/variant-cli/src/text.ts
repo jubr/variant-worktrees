@@ -11,6 +11,7 @@ import type {
   WatchReport,
   WatchResult,
 } from "variant-api";
+import { worktreeLayoutLines } from "variant-api";
 import { stringify } from "yaml";
 import { formatDuration } from "./duration.js";
 import { formatTable } from "./table.js";
@@ -273,6 +274,7 @@ const initLines = (result: InitResult): string[] => {
   const layout = result.layout;
   return [
     `Keeping ${root} and moving the checkout into ${basename(main)}`,
+    ...worktreeLayoutLines(layout?.worktrees ?? []),
     ...(layout?.symlinks ?? []).flatMap((link) =>
       renderBootstrapProgress(
         {
