@@ -1,6 +1,6 @@
 {
   "name": "variant-log",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Shared log events for variant packages",
   "type": "module",
   "main": "dist/index.js",
