@@ -383,24 +383,40 @@ describe("variant init", () => {
     expect(existsSync(join(linked, "shop-api"))).toBe(false);
   });
 
-  it("refuses a checkout that has another worktree and moves nothing", async () => {
+  it("prints a moved worktree after the keeping line and before a symlink line", async () => {
     initRepo(directory, "git@github.com:acme/shop-api.git");
     git(directory, ["commit", "-q", "--allow-empty", "-m", "initial"]);
-    const other = mkdtempSync(join("/tmp", "variant-cli-wt-"));
+    const outside = realpathSync(mkdtempSync(join("/tmp", "variant-cli-wt-")));
+    const other = join(outside, "other");
     try {
-      git(directory, ["worktree", "add", "-q", other]);
-      writeFileSync(join(directory, "README.md"), "hi\n");
+      git(directory, ["worktree", "add", "-q", "-b", "feature", other]);
 
-      const result = await init("--bootstrap=yes");
+      const result = await init("--bootstrap=yes", "--mise=false");
 
-      expect(result.exitCode).not.toBe(0);
-      expect(result.stderr).toContain("Migrate to workspace layout needs a checkout with no other worktrees.");
-      expect(existsSync(join(directory, "README.md"))).toBe(true);
-      expect(existsSync(join(directory, ".git"))).toBe(true);
-      expect(existsSync(join(directory, "shop-api"))).toBe(false);
+      expect(result.exitCode).toBe(0);
+      const lines = result.stdout.split("\n");
+      const keeping = lines.indexOf(`Keeping ${directory} and moving the checkout into shop-api`);
+      const moving = lines.indexOf(`Moving worktree ${other} to ${join(directory, "other")}`);
+      const symlink = lines.findIndex((line) => line.startsWith("Skipping ") || line.startsWith("Linking "));
+      expect(keeping).toBeGreaterThanOrEqual(0);
+      expect(moving).toBeGreaterThan(keeping);
+      expect(symlink).toBeGreaterThan(moving);
     } finally {
-      rmSync(other, { recursive: true, force: true });
+      rmSync(outside, { recursive: true, force: true });
     }
+  });
+
+  it("prints a worktree that stays", async () => {
+    initRepo(directory, "git@github.com:acme/shop-api.git");
+    git(directory, ["commit", "-q", "--allow-empty", "-m", "initial"]);
+    const feature = join(directory, "_v-feature");
+    git(directory, ["worktree", "add", "-q", "-b", "feature", feature]);
+
+    const result = await init("--bootstrap=yes", "--mise=false");
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain(`Keeping worktree ${feature}`);
+    expect(result.stdout).not.toContain("Moving worktree");
   });
 
   it.each([
@@ -446,6 +462,8 @@ describe("variant init", () => {
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain(`Keeping ${directory} and moving the checkout into shop-api`);
     expect(result.stdout).toContain("Not trusting the Mise configuration of shop-api (--mise-trust=no)");
+    expect(result.stdout).not.toContain("Moving worktree");
+    expect(result.stdout).not.toContain("Keeping worktree");
   });
 
   it("includes layout in json and sets directory to the checkout", async () => {
@@ -462,5 +480,6 @@ describe("variant init", () => {
     expect(json.layout).toHaveProperty("symlinks");
     expect(json.layout).toHaveProperty("miseLocal");
     expect(json.layout).toHaveProperty("miseTrust");
+    expect(json.layout.worktrees).toEqual([]);
   });
 });

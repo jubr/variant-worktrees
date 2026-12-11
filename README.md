@@ -126,7 +126,7 @@ variant init --bootstrap=yes        # move this checkout into the workspace layo
 variant init --bootstrap=yes --main-dir api
 ```
 
-`--bootstrap=yes` migrates a checkout that is already the open folder. The folder is not renamed. Entries move into `{main}` (the last segment of `origin`, the directory basename, or `--main-dir`). `--symlinks` and `--mise-trust` follow `variant bootstrap`. `mise.local.toml`, `.specstory`, `_ref`, `_reference`, and every name that starts with `_v-` stay at the folder that stayed.
+`--bootstrap=yes` migrates a checkout that is already the open folder. The folder is not renamed. Entries move into `{main}` (the last segment of `origin`, the directory basename, or `--main-dir`). `--symlinks` and `--mise-trust` follow `variant bootstrap`. `mise.local.toml`, `.specstory`, `_ref`, `_reference`, and every name that starts with `_v-` stay at the folder that stayed. When the checkout has other git checkouts, linked git worktrees move next to `{main}` and keep their names. The editor dialog does the same move.
 
 It refuses to run when a `variants.yaml` exists (unless `--variants-yaml=no` or `--force`) and changes nothing then. The Mise step picks the closest Mise file inside the git checkout, skipping `*.local.*` files, and creates `mise.toml` when there is none. The VS Code extension offers the same in a dialog (**Variant: Initialize in this Repo**), and the MCP tool is `variant_init`.
 

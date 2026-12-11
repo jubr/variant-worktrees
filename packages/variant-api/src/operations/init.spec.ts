@@ -397,6 +397,7 @@ describe("init migrates a root checkout", () => {
     expect(existsSync(join(checkout, ".git"))).toBe(false);
     expect(existsSync(join(checkout, "README.md"))).toBe(false);
     expect(result.directory).toBe(join(checkout, "shop-api"));
+    expect(result.layout?.worktrees).toEqual([]);
   });
 
   it("uses the directory basename when the checkout has no origin", async () => {
@@ -528,17 +529,193 @@ describe("init migrates a root checkout", () => {
     expect(existsSync(join(nested, "shop-api"))).toBe(false);
   });
 
-  it("refuses a checkout that has another worktree and moves nothing", async () => {
+  it("moves a linked worktree beside the checkout and keeps its branch and uncommitted files", async () => {
     const checkout = checkoutOf("git@github.com:acme/shop-api.git");
     git(checkout, ["commit", "-q", "--allow-empty", "-m", "initial"]);
-    git(checkout, ["worktree", "add", "-q", join(root, "other")]);
+    const other = join(root, "other");
+    git(checkout, ["worktree", "add", "-q", "-b", "feature", other]);
+    writeFileSync(join(other, "notes.txt"), "draft\n");
+    writeFileSync(join(checkout, "README.md"), "hi\n");
+
+    const result = await clientFor(checkout).init({ bootstrap: "yes", mise: false });
+
+    const landed = join(checkout, "other");
+    expect(existsSync(other)).toBe(false);
+    expect(readFileSync(join(landed, "notes.txt"), "utf8")).toBe("draft\n");
+    expect(execFileSync("git", ["-C", landed, "branch", "--show-current"], { encoding: "utf8" }).trim()).toBe(
+      "feature",
+    );
+    execFileSync("git", ["-C", landed, "status"], { stdio: "ignore" });
+    execFileSync("git", ["-C", join(checkout, "shop-api"), "status"], { stdio: "ignore" });
+    const listed = execFileSync("git", ["-C", join(checkout, "shop-api"), "worktree", "list"], { encoding: "utf8" });
+    expect(listed).toContain(join(checkout, "shop-api"));
+    expect(listed).toContain(landed);
+    expect(listed).not.toContain(`${other}\n`);
+    expect(existsSync(join(checkout, "shop-api", "README.md"))).toBe(true);
+    expect(existsSync(join(checkout, "shop-api", ".git"))).toBe(true);
+    expect(result.layout?.worktrees).toEqual([{ from: other, to: landed }]);
+  });
+
+  it("keeps a linked worktree that is already beside the checkout", async () => {
+    const checkout = checkoutOf("git@github.com:acme/shop-api.git");
+    git(checkout, ["commit", "-q", "--allow-empty", "-m", "initial"]);
+    const feature = join(checkout, "_v-feature");
+    git(checkout, ["worktree", "add", "-q", "-b", "feature", feature]);
+    writeFileSync(join(feature, "keep.txt"), "stay\n");
+    writeFileSync(join(checkout, "README.md"), "hi\n");
+
+    const result = await clientFor(checkout).init({ bootstrap: "yes", mise: false });
+
+    expect(readFileSync(join(feature, "keep.txt"), "utf8")).toBe("stay\n");
+    expect(existsSync(join(checkout, "shop-api", "_v-feature"))).toBe(false);
+    execFileSync("git", ["-C", feature, "status"], { stdio: "ignore" });
+    const listed = execFileSync("git", ["-C", join(checkout, "shop-api"), "worktree", "list"], { encoding: "utf8" });
+    expect(listed).toContain(feature);
+    expect(existsSync(join(checkout, "shop-api", "README.md"))).toBe(true);
+    expect(result.layout?.worktrees).toEqual([{ from: feature, to: feature }]);
+  });
+
+  it("keeps a direct child worktree and moves a directory that is not a worktree", async () => {
+    const checkout = checkoutOf("git@github.com:acme/shop-api.git");
+    git(checkout, ["commit", "-q", "--allow-empty", "-m", "initial"]);
+    const feature = join(checkout, "feature");
+    git(checkout, ["worktree", "add", "-q", "-b", "feature", feature]);
+    mkdirSync(join(checkout, "notes"));
+    writeFileSync(join(checkout, "notes", "plain.txt"), "note\n");
+    writeFileSync(join(checkout, "README.md"), "hi\n");
+
+    await clientFor(checkout).init({ bootstrap: "yes", mise: false });
+
+    expect(existsSync(join(feature, ".git"))).toBe(true);
+    expect(existsSync(join(checkout, "shop-api", "feature"))).toBe(false);
+    expect(readFileSync(join(checkout, "shop-api", "notes", "plain.txt"), "utf8")).toBe("note\n");
+    expect(existsSync(join(checkout, "shop-api", "README.md"))).toBe(true);
+    execFileSync("git", ["-C", feature, "status"], { stdio: "ignore" });
+  });
+
+  it("moves a nested linked worktree beside the checkout and leaves the parent directory in the checkout", async () => {
+    const checkout = checkoutOf("git@github.com:acme/shop-api.git");
+    git(checkout, ["commit", "-q", "--allow-empty", "-m", "initial"]);
+    const nested = join(checkout, "trees", "feature");
+    git(checkout, ["worktree", "add", "-q", "-b", "feature", nested]);
+    writeFileSync(join(checkout, "trees", "leftover.txt"), "left\n");
+
+    await clientFor(checkout).init({ bootstrap: "yes", mise: false });
+
+    const landed = join(checkout, "feature");
+    expect(existsSync(nested)).toBe(false);
+    expect(existsSync(join(checkout, "trees"))).toBe(false);
+    execFileSync("git", ["-C", landed, "status"], { stdio: "ignore" });
+    expect(readFileSync(join(checkout, "shop-api", "trees", "leftover.txt"), "utf8")).toBe("left\n");
+    const listed = execFileSync("git", ["-C", join(checkout, "shop-api"), "worktree", "list"], { encoding: "utf8" });
+    expect(listed).toContain(landed);
+    expect(listed).not.toContain(nested);
+  });
+
+  it("ignores a linked worktree whose directory is missing", async () => {
+    const checkout = checkoutOf("git@github.com:acme/shop-api.git");
+    git(checkout, ["commit", "-q", "--allow-empty", "-m", "initial"]);
+    const gone = join(root, "gone");
+    git(checkout, ["worktree", "add", "-q", "-b", "gone", gone]);
+    rmSync(gone, { recursive: true, force: true });
+
+    const result = await clientFor(checkout).init({ bootstrap: "yes", mise: false });
+
+    expect(existsSync(gone)).toBe(false);
+    expect(result.layout?.worktrees ?? []).not.toContainEqual(expect.objectContaining({ from: gone }));
+    expect(result.layout?.worktrees ?? []).not.toContainEqual(expect.objectContaining({ to: gone }));
+  });
+
+  it("refuses a locked worktree that must move and moves nothing", async () => {
+    const checkout = checkoutOf("git@github.com:acme/shop-api.git");
+    git(checkout, ["commit", "-q", "--allow-empty", "-m", "initial"]);
+    const other = join(root, "other");
+    git(checkout, ["worktree", "add", "-q", "-b", "feature", other]);
+    git(checkout, ["worktree", "lock", other]);
     writeFileSync(join(checkout, "README.md"), "hi\n");
 
     await expect(clientFor(checkout).init({ bootstrap: "yes", mise: false })).rejects.toThrow(
-      "Migrate to workspace layout needs a checkout with no other worktrees.",
+      `Cannot migrate: worktree ${other} is locked.`,
     );
 
-    stayed(checkout);
+    expect(existsSync(other)).toBe(true);
+    expect(existsSync(join(checkout, ".git"))).toBe(true);
+    expect(existsSync(join(checkout, "README.md"))).toBe(true);
+    expect(existsSync(join(checkout, "shop-api"))).toBe(false);
+    expect(existsSync(join(checkout, "other"))).toBe(false);
+  });
+
+  it("keeps a locked worktree that is already beside the checkout", async () => {
+    const checkout = checkoutOf("git@github.com:acme/shop-api.git");
+    git(checkout, ["commit", "-q", "--allow-empty", "-m", "initial"]);
+    const feature = join(checkout, "feature");
+    git(checkout, ["worktree", "add", "-q", "-b", "feature", feature]);
+    git(checkout, ["worktree", "lock", feature]);
+    writeFileSync(join(checkout, "README.md"), "hi\n");
+
+    await clientFor(checkout).init({ bootstrap: "yes", mise: false });
+
+    expect(existsSync(join(feature, ".git"))).toBe(true);
+    expect(existsSync(join(checkout, "shop-api", "feature"))).toBe(false);
+    execFileSync("git", ["-C", feature, "status"], { stdio: "ignore" });
+  });
+
+  it("refuses a worktree that would land on the checkout directory and moves nothing", async () => {
+    const checkout = checkoutOf("git@github.com:acme/shop-api.git");
+    git(checkout, ["commit", "-q", "--allow-empty", "-m", "initial"]);
+    const other = join(root, "shop-api");
+    git(checkout, ["worktree", "add", "-q", "-b", "feature", other]);
+    writeFileSync(join(checkout, "README.md"), "hi\n");
+    const dest = join(checkout, "shop-api");
+
+    await expect(clientFor(checkout).init({ bootstrap: "yes", mise: false })).rejects.toThrow(
+      `Cannot migrate: worktree ${other} would land on ${dest}.`,
+    );
+
+    expect(existsSync(other)).toBe(true);
+    expect(existsSync(join(checkout, ".git"))).toBe(true);
+    expect(existsSync(dest)).toBe(false);
+  });
+
+  it("refuses a later worktree that shares a directory name and moves nothing", async () => {
+    const checkout = checkoutOf("git@github.com:acme/shop-api.git");
+    git(checkout, ["commit", "-q", "--allow-empty", "-m", "initial"]);
+    const first = join(root, "a", "feature");
+    const second = join(root, "b", "feature");
+    mkdirSync(dirname(first), { recursive: true });
+    mkdirSync(dirname(second), { recursive: true });
+    git(checkout, ["worktree", "add", "-q", "-b", "feature-a", first]);
+    git(checkout, ["worktree", "add", "-q", "-b", "feature-b", second]);
+    const dest = join(checkout, "feature");
+
+    await expect(clientFor(checkout).init({ bootstrap: "yes", mise: false })).rejects.toThrow(
+      `Cannot migrate: worktree ${second} would land on ${dest}.`,
+    );
+
+    expect(existsSync(first)).toBe(true);
+    expect(existsSync(second)).toBe(true);
+    expect(existsSync(dest)).toBe(false);
+    expect(existsSync(join(checkout, ".git"))).toBe(true);
+  });
+
+  it("refuses a worktree whose destination already exists and moves nothing", async () => {
+    const checkout = checkoutOf("git@github.com:acme/shop-api.git");
+    git(checkout, ["commit", "-q", "--allow-empty", "-m", "initial"]);
+    const elsewhere = join(root, "elsewhere", "other");
+    mkdirSync(dirname(elsewhere), { recursive: true });
+    git(checkout, ["worktree", "add", "-q", "-b", "feature", elsewhere]);
+    mkdirSync(join(checkout, "other"));
+    writeFileSync(join(checkout, "other", "taken.txt"), "taken\n");
+    const dest = join(checkout, "other");
+
+    await expect(clientFor(checkout).init({ bootstrap: "yes", mise: false })).rejects.toThrow(
+      `Cannot migrate: worktree ${elsewhere} would land on ${dest}.`,
+    );
+
+    expect(existsSync(elsewhere)).toBe(true);
+    expect(readFileSync(join(dest, "taken.txt"), "utf8")).toBe("taken\n");
+    expect(existsSync(join(checkout, ".git"))).toBe(true);
+    expect(existsSync(join(checkout, "shop-api"))).toBe(false);
   });
 
   it.each([
@@ -810,5 +987,71 @@ describe("init migrates a root checkout", () => {
     expect(existsSync(join(main, moved ?? ""))).toBe(true);
     expect(existsSync(join(checkout, failing ?? ""))).toBe(true);
     expect(existsSync(checkout)).toBe(true);
+  });
+
+  it("keeps a relocated worktree when a checkout entry cannot be moved", () => {
+    const checkout = checkoutOf(origin);
+    git(checkout, ["commit", "-q", "--allow-empty", "-m", "initial"]);
+    const other = join(root, "other");
+    git(checkout, ["worktree", "add", "-q", "-b", "feature", other]);
+    writeFileSync(join(checkout, "README.md"), "hi\n");
+
+    let message = "";
+    try {
+      initProject(
+        {
+          cwd: checkout,
+          rename: () => {
+            throw new Error("EPERM");
+          },
+        },
+        { bootstrap: "yes", mise: false },
+      );
+    } catch (error) {
+      message = error instanceof Error ? error.message : String(error);
+    }
+
+    expect(message).toContain("Cannot migrate: failed to move");
+    expect(existsSync(join(checkout, "other"))).toBe(true);
+    expect(existsSync(other)).toBe(false);
+    expect(existsSync(join(checkout, "README.md"))).toBe(true);
+    expect(existsSync(checkout)).toBe(true);
+  });
+
+  it("keeps the earlier worktree when a later worktree move fails", () => {
+    const checkout = checkoutOf(origin);
+    git(checkout, ["commit", "-q", "--allow-empty", "-m", "initial"]);
+    const first = join(root, "first");
+    const second = join(root, "second");
+    git(checkout, ["worktree", "add", "-q", "-b", "feature-a", first]);
+    git(checkout, ["worktree", "add", "-q", "-b", "feature-b", second]);
+    writeFileSync(join(checkout, "README.md"), "hi\n");
+
+    let message = "";
+    try {
+      initProject(
+        {
+          cwd: checkout,
+          moveWorktree: (from, to) => {
+            if (from === second) {
+              throw new Error("disk full");
+            }
+            execFileSync("git", ["-C", checkout, "worktree", "move", from, to], { stdio: "ignore" });
+          },
+        },
+        { bootstrap: "yes", mise: false },
+      );
+    } catch (error) {
+      message = error instanceof Error ? error.message : String(error);
+    }
+
+    expect(message).toContain(`Cannot migrate: failed to move worktree ${second}.`);
+    expect(message).toContain("disk full");
+    expect(existsSync(join(checkout, "first"))).toBe(true);
+    expect(existsSync(first)).toBe(false);
+    expect(existsSync(second)).toBe(true);
+    expect(existsSync(join(checkout, ".git"))).toBe(true);
+    expect(existsSync(join(checkout, "README.md"))).toBe(true);
+    expect(existsSync(join(checkout, "shop-api"))).toBe(false);
   });
 });

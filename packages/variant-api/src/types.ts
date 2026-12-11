@@ -341,6 +341,8 @@ export interface InitResult {
     symlinks?: { name: string; status: "created" | "missing" | "exists"; path: string }[];
     miseLocal?: { status: "created" | "exists"; file: string };
     miseTrust?: { status: "trusted" | "skipped"; message: string };
+    /** Linked worktrees moved or already beside `{main}`. Empty when there are none. */
+    worktrees?: { from: string; to: string }[];
   };
   /** What autodetection found and the file holds, without any secret; null when the file step was off. */
   detected: {

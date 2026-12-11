@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { MiseFailure, VariantUpdate } from "variant-api";
 import { resolveMiseBinary } from "variant-config";
@@ -381,6 +381,72 @@ describe("onboarding flow", () => {
 
     expect(html).toMatch(/<input id="migrate" type="checkbox" disabled/);
     expect(html).toContain("This folder is already the main checkout of a workspace.");
+  });
+
+  it("moves a linked worktree when Initialize migrates the workspace", async () => {
+    const parent = realpathSync(mkdtempSync(join("/tmp", "variant-flow-move-")));
+    const checkout = join(parent, "var-work");
+    const other = join(parent, "other");
+    const opened: string[] = [];
+    let command: (() => Promise<void>) | undefined;
+    const register = spyOn(vscode.commands, "registerCommand").mockImplementation(((
+      id: string,
+      callback: () => Promise<void>,
+    ) => {
+      if (id === "variant.onboardingInit") {
+        command = callback;
+      }
+      return { dispose: () => {} };
+    }) as never);
+    const openDoc = spyOn(vscode.workspace, "openTextDocument").mockImplementation((async (target: unknown) => {
+      opened.push(String(target));
+      return {};
+    }) as never);
+    try {
+      execFileSync("git", ["init", "-q", "-b", "main", checkout]);
+      execFileSync("git", ["-C", checkout, "config", "user.email", "variant@example.test"]);
+      execFileSync("git", ["-C", checkout, "config", "user.name", "Variant Tests"]);
+      execFileSync("git", ["-C", checkout, "remote", "add", "origin", "git@github.com:acme/shop-api.git"]);
+      execFileSync("git", ["-C", checkout, "commit", "-q", "--allow-empty", "-m", "initial"]);
+      execFileSync("git", ["-C", checkout, "worktree", "add", "-q", "-b", "feature", other]);
+      writeFileSync(join(other, "notes.txt"), "draft\n");
+      const fed = view();
+      fed.view.loadClient = loadVariantClient(checkout);
+      const context = {
+        subscriptions: [] as { dispose: () => void }[],
+        extensionUri: vscode.Uri.file("/ext"),
+        workspaceState: { get: () => undefined, update: async () => {} },
+      } as unknown as vscode.ExtensionContext;
+      registerOnboardingFlow(context, { root: checkout, view: fed.view, nonce: () => "N0NCE" });
+      const page = createWebviewViewStub("variant.onboarding");
+      (registerProvider.mock.calls.at(-1)?.[1] as { resolveWebviewView: (view: unknown) => void }).resolveWebviewView(
+        page.view,
+      );
+
+      await command?.();
+      await page.send({
+        type: "init",
+        prefix: "_v-",
+        file: true,
+        gitignore: true,
+        mise: false,
+        bootstrap: "yes",
+        symlinks: "",
+        mainDir: "shop-api",
+        miseTrust: "no",
+      });
+
+      expect(existsSync(join(checkout, "other", "notes.txt"))).toBe(true);
+      expect(existsSync(other)).toBe(false);
+      execFileSync("git", ["-C", join(checkout, "other"), "status"], { stdio: "ignore" });
+      expect(existsSync(checkout)).toBe(true);
+      expect(existsSync(join(checkout, ".git"))).toBe(false);
+      expect(opened).toContain(join(checkout, "shop-api", "variants.yaml"));
+    } finally {
+      register.mockRestore();
+      openDoc.mockRestore();
+      rmSync(parent, { recursive: true, force: true });
+    }
   });
 
   it("lists unrelated child checkouts and does not init until one is chosen", async () => {

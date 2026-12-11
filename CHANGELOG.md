@@ -4,6 +4,7 @@
 
 ### Added
 
+- Existing git worktrees move next to the checkout when onboarding migrates the workspace, from the command and from the editor.
 - The MCP tool `variant_chat_phase` records a spec phase for one Cursor chat. The caller passes that chat's id; the tool call does not include it.
 
 ### Changed

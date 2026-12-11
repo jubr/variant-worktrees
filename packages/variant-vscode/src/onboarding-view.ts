@@ -1,7 +1,15 @@
 import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import { basename, join } from "node:path";
-import { derivedMainName, type InitResult, migrateRefusal, miseEnvironment, presentSymlinks } from "variant-api";
+import {
+  derivedMainName,
+  type InitResult,
+  linkedWorktreePaths,
+  migrateRefusal,
+  miseEnvironment,
+  presentSymlinks,
+  worktreeLayoutLines,
+} from "variant-api";
 import { detectWatchesForInit, type EnvironmentProvider, renderInitConfig, resolveMiseBinary } from "variant-config";
 import * as vscode from "vscode";
 import { type MiseGuard, miseFailureOf } from "./mise-guard.ts";
@@ -123,11 +131,13 @@ const migrateDialog = (directory: string | undefined): MigrateDialog => {
   }
   const occupiedPath = mainDir === "" ? undefined : join(directory, mainDir);
   const occupied = occupiedPath !== undefined && existsSync(occupiedPath) ? occupiedPath : undefined;
+  const linked = linkedWorktreePaths(directory).length > 0;
   return {
     ...(reason === undefined ? {} : { reason }),
     symlinks: presentSymlinks(directory),
     mainDir,
     ...(occupied === undefined ? {} : { occupied }),
+    ...(linked ? { linked: true } : {}),
   };
 };
 
@@ -141,6 +151,7 @@ const summarize = (result: InitResult): string => {
       : `Keeping ${root} and moving the checkout into ${basename(main)}`;
   const parts = [
     keeping,
+    ...worktreeLayoutLines(result.layout?.worktrees ?? []),
     result.file === null ? undefined : "wrote variants.yaml",
     result.gitignore.status === "skipped" ? undefined : result.gitignore.message,
     result.mise.status === "skipped" ? undefined : result.mise.message,

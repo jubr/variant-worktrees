@@ -14,7 +14,18 @@ export interface MigrateDialog {
   symlinks: string;
   mainDir: string;
   occupied?: string;
+  /** True when a linked worktree will move or stay beside `{main}`. */
+  linked?: boolean;
 }
+
+/** The migrate note. The second sentence is present only when linked worktrees exist. */
+export const migrateNote = (mainDir: string, linked: boolean): string => {
+  const first = `Moves this checkout into ${mainDir} and leaves this folder in place.`;
+  if (!linked) {
+    return first;
+  }
+  return `${first} Existing git worktrees move next to ${mainDir} and keep their names.`;
+};
 
 /** What the page sends to the extension. */
 export type DialogMessage =
@@ -194,6 +205,11 @@ const SCRIPT = `
     }
     return undefined;
   };
+  const noteOf = (value, linked) => {
+    const first = "Moves this checkout into " + value + " and leaves this folder in place.";
+    if (!linked) return first;
+    return first + " Existing git worktrees move next to " + value + " and keep their names.";
+  };
   const refresh = () => {
     const prefixReason = problemOf(prefix.value);
     const layoutReason = migrate.checked && !migrate.disabled ? mainProblem(mainDir.value) : undefined;
@@ -203,7 +219,7 @@ const SCRIPT = `
     pattern.textContent = prefix.value + "*";
     if (detectedPrefix !== null) detectedPrefix.textContent = prefixLine(prefix.value);
     migrateOptions.hidden = !migrate.checked;
-    migrateNote.textContent = "Moves this checkout into " + mainDir.value + " and leaves this folder in place.";
+    migrateNote.textContent = noteOf(mainDir.value, migrateNote.dataset.linked === "yes");
     init.disabled = busy || reason !== undefined;
     cancel.disabled = busy;
   };
@@ -275,7 +291,7 @@ const migrateBlock = (migrate: MigrateDialog): string => {
     <p id="migrate-reason" class="note"${disabled ? "" : " hidden"}>${escapeHtml(migrate.reason ?? "")}</p>
     <p id="migrate-occupied" hidden>${occupied}</p>
     <div id="migrate-options" hidden>
-      <p id="migrate-note" class="note">Moves this checkout into ${escapeHtml(migrate.mainDir)} and leaves this folder in place.</p>
+      <p id="migrate-note" class="note" data-linked="${migrate.linked === true ? "yes" : "no"}">${escapeHtml(migrateNote(migrate.mainDir, migrate.linked === true))}</p>
       <label class="field">Symlinks
         <input id="symlinks" type="text" value="${escapeHtml(migrate.symlinks)}" spellcheck="false" autocomplete="off" />
       </label>
