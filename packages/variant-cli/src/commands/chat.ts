@@ -1,8 +1,8 @@
 import { command } from "cleye";
 import { createVariantClient, logD, logI, logW } from "variant-api";
 import { SPEC_PHASES } from "variant-config";
+import { requestChatEmoji } from "variant-ipc";
 import { renderHelp } from "../help.js";
-import { requestChatEmoji } from "../ipc-vscode.js";
 import { type OutputFormat, renderOutput, stdoutColor } from "../output.js";
 import { printWarnings } from "../warnings.js";
 

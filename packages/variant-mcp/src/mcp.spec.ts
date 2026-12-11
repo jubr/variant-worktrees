@@ -13,6 +13,7 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { readRuntime } from "variant-config";
 import { createListener, type IpcRequest, socketPath } from "variant-ipc";
 import { LogLevel } from "variant-log";
 import { loggingData } from "./logging-data.ts";
@@ -198,6 +199,7 @@ describe("MCP server", () => {
         "variant_down",
         "variant_deprovision",
         "variant_implode",
+        "variant_chat_phase",
       ]);
       expect(names).not.toContain("variant_free");
       expect(names).not.toContain("variant_destroy");
@@ -1037,5 +1039,249 @@ describe("MCP logging", () => {
       expect(created.text).toContain("127.0.0.1");
       expect(created.text).not.toContain("SELECT");
       expect(created.text).not.toContain("s3cret");
+    }));
+});
+
+const CHAT_PHASE_DESCRIPTION =
+  "Record the spec phase of the Cursor chat calling this tool and put that phase emoji on its title. The tool call does not include the chat id. Pass chatId as the output of `printenv CURSOR_CONVERSATION_ID` from this chat's shell, unchanged.";
+
+const CHAT_PHASE_ARGS = {
+  slug: "Variant slug; defaults to the current git worktree",
+  phase:
+    "Spec phase just reached: start, start-done, iterate, iterate-done, pipeline, pipeline-done, wrapup, or wrapup-done.",
+  chatId:
+    "Id of the Cursor chat calling this tool. Required. The tool call does not include it, and this server does not read it from the environment. In this chat's shell run `printenv CURSOR_CONVERSATION_ID` and pass that output unchanged. Do not invent an id and do not reuse an id from another chat.",
+  title: "Title of this chat to record. Omit when unknown.",
+} as const;
+
+const PHASES = ["start", "start-done", "iterate", "iterate-done", "pipeline", "pipeline-done", "wrapup", "wrapup-done"];
+
+interface ChatPhaseTool {
+  name: string;
+  description?: string;
+  inputSchema: {
+    properties: Record<string, { description?: string; enum?: string[] }>;
+    required?: string[];
+  };
+}
+
+const byId = (
+  result: McpResult,
+  id: number,
+): {
+  error?: { message?: string };
+  result?: { isError?: boolean; tools?: ChatPhaseTool[]; content?: { text: string }[] };
+} => result.lines.map((line) => JSON.parse(line)).find((message) => message.id === id);
+
+const failedCall = (result: McpResult, id: number): boolean => {
+  const response = byId(result, id);
+  return response?.error !== undefined || response?.result?.isError === true;
+};
+
+/** A SQLite project whose runtime state is whatever `variant_chat_phase` writes. */
+const withChatProject = async (run: (directory: string, configPath: string) => Promise<void>): Promise<void> => {
+  const directory = realpathSync(tempDirectory());
+  try {
+    await run(directory, configFile(directory));
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+};
+
+const chatPhaseCall = (id: number, args: object, meta?: object): object => ({
+  jsonrpc: "2.0",
+  id,
+  method: "tools/call",
+  params: { name: "variant_chat_phase", arguments: args, ...(meta === undefined ? {} : { _meta: meta }) },
+});
+
+describe("variant_chat_phase", () => {
+  it("lists the tool with the chat id source and the four parameters", () =>
+    withChatProject(async (directory, configPath) => {
+      const result = await mcp(
+        [...initMessages(), { jsonrpc: "2.0", id: 2, method: "tools/list", params: {} }],
+        configPath,
+        {
+          cwd: directory,
+        },
+      );
+      const tool = byId(result, 2)?.result?.tools?.find((entry) => entry.name === "variant_chat_phase");
+
+      expect(tool?.description).toBe(CHAT_PHASE_DESCRIPTION);
+      expect(Object.keys(tool?.inputSchema.properties ?? {})).toEqual(["slug", "phase", "chatId", "title"]);
+      expect(tool?.inputSchema.properties.slug?.description).toBe(CHAT_PHASE_ARGS.slug);
+      expect(tool?.inputSchema.properties.phase?.description).toBe(CHAT_PHASE_ARGS.phase);
+      expect(tool?.inputSchema.properties.phase?.enum).toEqual(PHASES);
+      expect(tool?.inputSchema.properties.chatId?.description).toBe(CHAT_PHASE_ARGS.chatId);
+      expect(tool?.inputSchema.properties.title?.description).toBe(CHAT_PHASE_ARGS.title);
+      expect(tool?.inputSchema.required).toEqual(["phase", "chatId"]);
+    }));
+
+  it.each([
+    ["an unknown argument", { phase: "start", chatId: "c1", backfill: true }],
+    ["a missing chat id", { phase: "start" }],
+    ["an empty chat id", { phase: "start", chatId: "" }],
+    ["a whitespace chat id", { phase: "start", chatId: "   " }],
+    ["an unknown phase", { phase: "finished", chatId: "c1" }],
+  ])("%s fails and records nothing", (_label, args) =>
+    withChatProject(async (directory, configPath) => {
+      const result = await mcp([...initMessages(), chatPhaseCall(2, args)], configPath, {
+        cwd: directory,
+        env: { CURSOR_CONVERSATION_ID: "c1" },
+      });
+
+      expect(failedCall(result, 2)).toBe(true);
+      expect(readRuntime(directory, {})).toBeUndefined();
+    }));
+
+  it("records the chat id argument when the server environment names another chat", () =>
+    withChatProject(async (directory, configPath) => {
+      const result = await mcp(
+        [...initMessages(), chatPhaseCall(2, { slug: "demo", phase: "start", chatId: "c9" })],
+        configPath,
+        { cwd: directory, env: { CURSOR_CONVERSATION_ID: "c1" } },
+      );
+
+      expect(failedCall(result, 2)).toBe(false);
+      expect(readRuntime(directory, {})?.chats?.cursor).toEqual([{ id: "c9", phase: "start" }]);
+    }));
+
+  it("does not take a missing chat id from the server environment", () =>
+    withChatProject(async (directory, configPath) => {
+      const result = await mcp([...initMessages(), chatPhaseCall(2, { phase: "start" })], configPath, {
+        cwd: directory,
+        env: { CURSOR_CONVERSATION_ID: "c1" },
+      });
+
+      expect(failedCall(result, 2)).toBe(true);
+      expect(readRuntime(directory, {})).toBeUndefined();
+    }));
+
+  it("records the chat id argument when request metadata names another chat", () =>
+    withChatProject(async (directory, configPath) => {
+      const result = await mcp(
+        [...initMessages(), chatPhaseCall(2, { slug: "demo", phase: "start", chatId: "c9" }, { chatId: "c1" })],
+        configPath,
+        { cwd: directory, env: { CURSOR_CONVERSATION_ID: "" } },
+      );
+
+      expect(failedCall(result, 2)).toBe(false);
+      expect(readRuntime(directory, {})?.chats?.cursor).toEqual([{ id: "c9", phase: "start" }]);
+    }));
+
+  it("does not take a missing chat id from request metadata", () =>
+    withChatProject(async (directory, configPath) => {
+      const result = await mcp(
+        [...initMessages(), chatPhaseCall(2, { phase: "start" }, { chatId: "c1" })],
+        configPath,
+        { cwd: directory, env: { CURSOR_CONVERSATION_ID: "" } },
+      );
+
+      expect(failedCall(result, 2)).toBe(true);
+      expect(readRuntime(directory, {})).toBeUndefined();
+    }));
+
+  it("does not fall back to the variant's last chat", () =>
+    withChatProject(async (directory, configPath) => {
+      mkdirSync(join(directory, ".cache", "variant"), { recursive: true });
+      const state = "slug: demo\nphase: start\nchats:\n  cursor:\n    - id: c2\n      phase: start\n";
+      writeFileSync(join(directory, ".cache", "variant", "state.yaml"), state);
+      const result = await mcp([...initMessages(), chatPhaseCall(2, { slug: "demo", phase: "iterate" })], configPath, {
+        cwd: directory,
+        env: { CURSOR_CONVERSATION_ID: "" },
+      });
+
+      expect(failedCall(result, 2)).toBe(true);
+      expect(readFileSync(join(directory, ".cache", "variant", "state.yaml"), "utf8")).toBe(state);
+    }));
+
+  it("records the phase and asks the editor for the emoji", () =>
+    withChatProject(async (directory, configPath) => {
+      const requests: IpcRequest[] = [];
+      const listener = createListener(socketPath(directory), (request) => {
+        if (request.name === "setChatEmoji") {
+          requests.push(request);
+        }
+        return { title: "🔨 demo" };
+      });
+      await listener.start();
+      try {
+        const result = await mcp(
+          [...initMessages(), chatPhaseCall(2, { slug: "demo", phase: "iterate", chatId: "c1" })],
+          configPath,
+          { cwd: directory, env: { CURSOR_CONVERSATION_ID: "c9" } },
+        );
+        const body = JSON.parse(byId(result, 2)?.result?.content?.[0]?.text ?? "");
+
+        expect(failedCall(result, 2)).toBe(false);
+        expect(body).toMatchObject({ slug: "demo", phase: "iterate", chat: { id: "c1" } });
+        expect(readRuntime(directory, {})).toMatchObject({
+          slug: "demo",
+          phase: "iterate",
+          chats: { cursor: [{ id: "c1", phase: "iterate" }] },
+        });
+        expect(requests).toEqual([{ name: "setChatEmoji", args: { chatId: "c1", emoji: "🔨" } }]);
+      } finally {
+        await listener.stop();
+      }
+    }));
+
+  it("returns JSON when no editor is listening", () =>
+    withChatProject(async (directory, configPath) => {
+      const result = await mcp(
+        [...initMessages(), chatPhaseCall(2, { slug: "demo", phase: "start", chatId: "c1" })],
+        configPath,
+        { cwd: directory, env: { CURSOR_CONVERSATION_ID: "" } },
+      );
+      const text = byId(result, 2)?.result?.content?.[0]?.text ?? "";
+
+      expect(failedCall(result, 2)).toBe(false);
+      expect(JSON.parse(text)).toMatchObject({ phase: "start", chat: { id: "c1" } });
+      expect(readRuntime(directory, {})).toMatchObject({
+        phase: "start",
+        chats: { cursor: [{ id: "c1", phase: "start" }] },
+      });
+    }));
+
+  it("stores the title it is given", () =>
+    withChatProject(async (directory, configPath) => {
+      const result = await mcp(
+        [...initMessages(), chatPhaseCall(2, { slug: "demo", phase: "start", chatId: "c1", title: "My chat" })],
+        configPath,
+        { cwd: directory, env: { CURSOR_CONVERSATION_ID: "" } },
+      );
+
+      expect(failedCall(result, 2)).toBe(false);
+      expect(readRuntime(directory, {})?.chats?.cursor).toEqual([{ id: "c1", title: "My chat", phase: "start" }]);
+    }));
+
+  it("records an omitted slug for the worktree variant", () =>
+    withChatProject(async (_directory, _configPath) => {
+      const parent = realpathSync(mkdtempSync(join("/tmp", "variant-mcp-chat-")));
+      const main = join(parent, "main");
+      const demo = join(parent, "demo");
+      try {
+        execFileSync("git", ["init", "-q", "-b", "main", main]);
+        execFileSync("git", ["-C", main, "config", "user.email", "variant@example.test"]);
+        execFileSync("git", ["-C", main, "config", "user.name", "Variant Tests"]);
+        writeFileSync(join(main, "README.md"), "test\n");
+        execFileSync("git", ["-C", main, "add", "README.md"]);
+        execFileSync("git", ["-C", main, "commit", "-q", "-m", "initial"]);
+        execFileSync("git", ["-C", main, "worktree", "add", "-b", "feat/demo", demo]);
+        const configPath = configFile(demo);
+        const result = await mcp([...initMessages(), chatPhaseCall(2, { phase: "start", chatId: "c1" })], configPath, {
+          cwd: demo,
+          env: { CURSOR_CONVERSATION_ID: "c9" },
+        });
+
+        expect(failedCall(result, 2)).toBe(false);
+        expect(readRuntime(demo, {})).toMatchObject({
+          slug: "demo",
+          phase: "start",
+          chats: { cursor: [{ id: "c1", phase: "start" }] },
+        });
+      } finally {
+        rmSync(parent, { recursive: true, force: true });
+      }
     }));
 });

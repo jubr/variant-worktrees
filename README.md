@@ -278,7 +278,7 @@ Configure an MCP client to run `variant mcp`, the same executable as the command
 
 Tools: `variant_bootstrap`, `variant_init`, `variant_config`, `variant_create`, `variant_list`, `variant_status`,
 `variant_provision`, `variant_up`, `variant_down`, `variant_deprovision`, `variant_watch` (always
-detached), and `variant_implode`. See the [MCP guide](https://jubr.github.io/variant-worktrees/vscode/mcp).
+detached), `variant_implode`, and `variant_chat_phase`. See the [MCP guide](https://jubr.github.io/variant-worktrees/vscode/mcp).
 
 ## Chat renamer
 

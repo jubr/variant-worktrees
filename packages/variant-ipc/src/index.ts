@@ -267,3 +267,5 @@ export const connect = (path: string, options?: ConnectOptions): Promise<IpcClie
       });
     });
   });
+
+export { CHAT_EMOJI_MS, requestChatEmoji } from "./chat-emoji.js";

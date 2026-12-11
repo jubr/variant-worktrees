@@ -2,8 +2,13 @@
 
 ## Unreleased
 
+### Added
+
+- The MCP tool `variant_chat_phase` records a spec phase for one Cursor chat. The caller passes that chat's id; the tool call does not include it.
+
 ### Changed
 
+- The extension registers its Cursor MCP server as `variant`. Cursor shows that server as `extension-variant`.
 - The documented install command is `mise use packslip:jubr/variant-worktrees`. `variant init` rewrites a `github:jubr/variant-worktrees` Mise entry to `packslip:jubr/variant-worktrees` and reports that migration.
 - The Bun standalone slim page and the README show the current bun-slim size table and a `variant` size table of the same shape. A publish commits those tables with `[skip ci]`.
 

@@ -490,7 +490,7 @@ describe("mcp registration", () => {
 
     expect(registered).toEqual([
       {
-        name: "mcp",
+        name: "variant",
         server: {
           command: process.execPath,
           args: scriptArgs("/ext", "/repo"),
@@ -499,7 +499,7 @@ describe("mcp registration", () => {
       },
     ]);
     expect(providers).toBe(0);
-    expect(unregistered).toEqual(["mcp"]);
+    expect(unregistered).toEqual(["variant"]);
   });
 
   it("registers the VS Code provider when Cursor's API is absent", async () => {

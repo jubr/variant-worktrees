@@ -195,3 +195,17 @@ There is no `variant_destroy`; `variant_implode` replaces it.
 | `force` | boolean | Implode work that is not merged and a worktree with local changes |
 | `branchRm` | `yes` or `no` | `yes` or `no`. Omitted, it is `yes`, and `no` keeps the local branch |
 | `verbose` | boolean | Full output of quiet steps |
+
+## Chat
+
+### `variant_chat_phase`
+
+[`variant chat`](/guide/cli#variant-chat) records a spec phase.
+The caller passes the chat id: the tool call does not include it, and the tool does not read `CURSOR_CONVERSATION_ID`.
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `slug` | string | Variant slug; defaults to the current git worktree |
+| `phase` | string <span class="mandatory">*</span> | `start`, `start-done`, `iterate`, `iterate-done`, `pipeline`, `pipeline-done`, `wrapup`, or `wrapup-done` |
+| `chatId` | string <span class="mandatory">*</span> | Pass the unchanged output of `printenv CURSOR_CONVERSATION_ID`. The tool call does not include the chat id |
+| `title` | string | Title of this chat to record. Omit when unknown |

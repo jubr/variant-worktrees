@@ -59,6 +59,7 @@ describe("variant chat phase", () => {
     const help = await runCommand(cli, ["chat", "--help"]);
 
     expect(top.stdout).toContain("chat");
+    expect(top.stdout).not.toContain("chatPhase");
     expect(help.exitCode).toBe(0);
     expect(help.stdout).toContain("--chat-id");
     expect(help.stdout).toContain("--title");

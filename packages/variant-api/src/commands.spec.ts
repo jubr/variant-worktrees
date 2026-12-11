@@ -292,16 +292,20 @@ describe("command registry", () => {
     expect(definition("watch").mcpFixed).toEqual({ detach: true });
   });
 
-  it("is not wired to the editor socket in the CLI or the MCP server", () => {
-    const sources = [
+  it("keeps lifecycle commands off the editor socket", () => {
+    const libraryAndCli = [
       new URL("./commands.ts", import.meta.url),
       new URL("./index.ts", import.meta.url),
       new URL(import.meta.resolve("variant-cli/bundle")),
-      new URL(import.meta.resolve("variant-mcp/bundle")),
     ]
       .map((url) => readFileSync(url, "utf8"))
       .join("\n");
 
-    expect(sources).not.toContain("variant-ipc");
+    expect(libraryAndCli).not.toContain("variant-ipc");
+
+    const mcp = readFileSync(new URL(import.meta.resolve("variant-mcp/bundle")), "utf8");
+    const chatEmojiImport = 'import { requestChatEmoji } from "variant-ipc";';
+    expect(mcp).toContain(chatEmojiImport);
+    expect(mcp.replace(chatEmojiImport, "")).not.toContain("variant-ipc");
   });
 });

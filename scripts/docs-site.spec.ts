@@ -784,6 +784,31 @@ describe("mcp tools have a heading each", () => {
       expect(firstCells(section)).toEqual(offered);
     });
   }
+
+  test("Chat follows Lifecycle commands and variant_chat_phase links to the CLI page", () => {
+    const pageHtml = html();
+    const h2 = headingsOf(pageHtml).filter((heading) => heading.level === 2).map((heading) => heading.text);
+    expect(h2.indexOf("Chat")).toBeGreaterThan(h2.indexOf("Lifecycle commands"));
+    expect(h3Under(pageHtml, "Chat")).toEqual(["variant_chat_phase"]);
+    const heading = h3ObjectsUnder(pageHtml, "Chat")[0];
+    const section = sectionOf(pageHtml, heading?.id ?? "");
+    const anchor = [...section.matchAll(/<a\b[^>]*href="([^"]*#variant-chat)"[^>]*>([\s\S]*?)<\/a>/g)][0];
+    expect(cellText(anchor?.[2] ?? "")).toBe("variant chat");
+    expect(linksOf(section, "vscode/mcp.html")).toContainEqual({ path: "/guide/cli", hash: "variant-chat" });
+    expect(section).toContain("does not include");
+    expect(section).toContain("CURSOR_CONVERSATION_ID");
+    const table = tableNamed(section, "Parameter", "missing variant_chat_phase table");
+    expectRows(table, ["Parameter", "Type", "Description"], [
+      { name: "slug", typeText: "string", required: false },
+      { name: "phase", typeText: "string", required: true },
+      { name: "chatId", typeText: "string", required: true },
+      { name: "title", typeText: "string", required: false },
+    ]);
+    const chatId = table.rows.find((row) => row.text[0] === "chatId");
+    expect(chatId?.text[2]).toContain("printenv CURSOR_CONVERSATION_ID");
+    expect(chatId?.text[2]).toContain("unchanged");
+    expect(chatId?.text[2]).toContain("does not include");
+  });
 });
 
 const cellText = (html: string): string => decodeEntities(html.replace(/<[^>]+>/g, "")).replace(/\s+/g, " ").trim();

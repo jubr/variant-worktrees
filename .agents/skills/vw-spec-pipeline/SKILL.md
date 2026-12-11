@@ -20,7 +20,7 @@ Ship `$slug` through GitHub Actions. Assume local `task check:full` already pass
 
 - If not in `mise hook-env`: Always `mise x -- …` for `openspec`, `task`, `bun`, and other project tools.
   This applies to all command invocations in this file. Also note `mise` manages env vars for child processes.
-- `variant watch -s $slug` may be required for a live stack. `variant down -s $slug` stops the watches and leaves schemas. `variant deprovision -s $slug` also drops that slug's schemas. Do not deprovision or implode in this skill.
+- `variant -s $slug watch` may be required for a live stack. `variant -s $slug down` stops the watches and leaves schemas. `variant -s $slug deprovision` also drops that slug's schemas. Do not deprovision or implode in this skill.
 - Git: commit only when the user asked or when fixing CI requires a new commit; never `--no-verify` unless explicitly requested. Stop and ask when non-trivial uncommitted work is present. Product-code pushes must not use `[skip ci]`.
 
 ## Caffeinate
@@ -31,7 +31,7 @@ Stop caffeinate when the pipeline is SUCCESS (or the user aborts). If wrapup fol
 
 ## Loop
 
-1. Report `variant chat phase pipeline -s $slug` fire-n-forget.
+1. Report `variant -s $slug chat phase pipeline` fire-n-forget, no chat output.
 2. Ensure branch `feat/$slug` (or current feature branch) is pushed: `git push -u origin HEAD` as needed.
 3. Open PR if missing: `gh pr create --base main --title '…' --body '…'` with summary + test plan. If a PR already exists for the branch, reuse it (`gh pr view --json url`). Note the PR URL in chat asap.
 4. Find the Actions run for the tip commit (`gh run list --branch <branch>`). Prefer `gh run watch <id>`.
@@ -43,7 +43,7 @@ Stop caffeinate when the pipeline is SUCCESS (or the user aborts). If wrapup fol
 ## Done when
 
 - The overall result is **success**.
-- Lastly `variant chat phase pipeline-done -s $slug` fire-n-forget.
+- Lastly `variant -s $slug chat phase pipeline-done` fire-n-forget, no chat output.
 
 ## Notes
 
