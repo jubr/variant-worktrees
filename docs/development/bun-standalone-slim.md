@@ -30,10 +30,10 @@ More about the runtimes, in the `bun-slim` repository:
 
 | Target | Upstream Bun | `bun-alone` | vs. upstream | `bun-slim` | vs. upstream |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| linux-x64 | - | - | - | - | - |
-| linux-arm64 | - | - | - | - | - |
-| darwin-x64 | - | - | - | - | - |
-| darwin-arm64 | - | - | - | - | - |
+| linux-x64 | 107.8 MiB | 80.2 MiB | -25.6% | 63.1 MiB | -41.5% |
+| linux-arm64 | 107.9 MiB | 78.4 MiB | -27.3% | 60.8 MiB | -43.6% |
+| darwin-x64 | 96.8 MiB | 68.5 MiB | -29.2% | 51.4 MiB | -46.9% |
+| darwin-arm64 | 88.8 MiB | 59.3 MiB | -33.3% | 45.1 MiB | -49.2% |
 <!-- variant-sizes:end -->
 
 ## Which runtime is inside
