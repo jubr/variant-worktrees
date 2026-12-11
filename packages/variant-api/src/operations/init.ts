@@ -37,6 +37,8 @@ export interface InitContext {
   miseBinPath?: string;
   /** Replaces `renameSync` for the checkout move. Callers leave it unset. */
   rename?: (from: string, to: string) => void;
+  /** Replaces `git worktree move`. Callers leave it unset. */
+  moveWorktree?: (from: string, to: string) => void;
 }
 
 const validatePrefix = (prefix: string): void => {
@@ -72,7 +74,6 @@ const sourcesOf = (directory: string, binary: string | undefined): Record<string
 const skipped = { changed: false, file: null, message: "skipped" } as const;
 
 export const MIGRATE_NOT_CHECKOUT = "Migrate to workspace layout needs a git checkout at this folder.";
-export const MIGRATE_OTHER_WORKTREES = "Migrate to workspace layout needs a checkout with no other worktrees.";
 export const MIGRATE_ALREADY_MAIN = "This folder is already the main checkout of a workspace.";
 
 const gitText = (cwd: string, args: string[]): string | undefined => {
@@ -103,17 +104,12 @@ const entryExists = (path: string): boolean => {
   }
 };
 
-/** A simple root checkout: toplevel, `.git` is a directory, no other worktree, no parent link into it. */
+/** A simple root checkout: toplevel, `.git` is a directory, no parent link into it. */
 const assertCanMigrate = (directory: string): void => {
   const toplevel = gitText(directory, ["rev-parse", "--show-toplevel"]);
   const gitDirectory = entryExists(join(directory, ".git")) && lstatSync(join(directory, ".git")).isDirectory();
   if (toplevel === undefined || realpathSync(toplevel) !== realpathSync(directory) || !gitDirectory) {
     throw new Error(MIGRATE_NOT_CHECKOUT);
-  }
-  const listed = gitText(directory, ["worktree", "list", "--porcelain"]) ?? "";
-  const worktrees = listed.split("\n").filter((line) => line.startsWith("worktree ")).length;
-  if (worktrees > 1) {
-    throw new Error(MIGRATE_OTHER_WORKTREES);
   }
   const parent = dirname(directory);
   for (const name of DEFAULT_SYMLINKS.split(",")) {
@@ -176,6 +172,102 @@ const staysAtRoot = (entry: string): boolean =>
   entry === "_reference" ||
   entry.startsWith("_v-");
 
+type LinkedWorktree = { path: string; locked: boolean };
+
+/** Linked worktrees whose directories exist, excluding this checkout, in list order. */
+const linkedWorktrees = (directory: string): LinkedWorktree[] => {
+  const text = gitText(directory, ["worktree", "list", "--porcelain"]) ?? "";
+  const root = realpathSync(directory);
+  const found: LinkedWorktree[] = [];
+  let current: LinkedWorktree | undefined;
+  const push = (): void => {
+    if (current === undefined) {
+      return;
+    }
+    const entry = current;
+    current = undefined;
+    if (!entryExists(entry.path) || realpathSync(entry.path) === root) {
+      return;
+    }
+    found.push(entry);
+  };
+  for (const line of text.split("\n")) {
+    if (line.startsWith("worktree ")) {
+      push();
+      current = { path: line.slice("worktree ".length), locked: false };
+      continue;
+    }
+    if (current !== undefined && (line === "locked" || line.startsWith("locked "))) {
+      current.locked = true;
+    }
+  }
+  push();
+  return found;
+};
+
+const gitMoveWorktree = (cwd: string, from: string, to: string): void => {
+  const result = spawnSync("git", ["worktree", "move", from, to], {
+    cwd,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+    env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+  });
+  if (result.error || result.status !== 0) {
+    const detail = (result.stderr || result.error?.message || "git worktree move failed").trim();
+    throw new Error(detail);
+  }
+};
+
+/**
+ * Refuse a locked move or a landing clash before any move, then move each linked worktree
+ * to `{root}/<basename>` when it is not already there.
+ */
+const placeLinkedWorktrees = (
+  directory: string,
+  main: string,
+  move: (from: string, to: string) => void,
+): { from: string; to: string }[] => {
+  const root = realpathSync(directory);
+  const plan = linkedWorktrees(directory).map((entry) => ({
+    ...entry,
+    to: join(root, basename(entry.path)),
+  }));
+  const claimed = new Set<string>();
+  for (const entry of plan) {
+    const here = realpathSync(entry.path) === entry.to;
+    if (entry.locked && !here) {
+      throw new Error(`Cannot migrate: worktree ${entry.path} is locked.`);
+    }
+    const landsOnCheckout = entry.to === main || entry.to === join(root, basename(main));
+    if (!here && (landsOnCheckout || entryExists(entry.to) || claimed.has(entry.to))) {
+      throw new Error(`Cannot migrate: worktree ${entry.path} would land on ${entry.to}.`);
+    }
+    claimed.add(entry.to);
+  }
+  return plan.map((entry) => {
+    if (realpathSync(entry.path) === entry.to) {
+      return { from: entry.path, to: entry.to };
+    }
+    try {
+      move(entry.path, entry.to);
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      throw new Error(`Cannot migrate: failed to move worktree ${entry.path}. ${detail}`);
+    }
+    return { from: entry.path, to: entry.to };
+  });
+};
+
+/** Paths of linked worktrees whose directories exist, excluding this checkout, in list order. */
+export const linkedWorktreePaths = (directory: string): string[] =>
+  linkedWorktrees(directory).map((entry) => entry.path);
+
+/** `Moving worktree` / `Keeping worktree` lines for a layout result, in list order. */
+export const worktreeLayoutLines = (worktrees: readonly { from: string; to: string }[]): string[] =>
+  worktrees.map((entry) =>
+    entry.from === entry.to ? `Keeping worktree ${entry.from}` : `Moving worktree ${entry.from} to ${entry.to}`,
+  );
+
 const migrateProject = (context: InitContext, options: InitOptions): InitResult => {
   const directory = resolve(context.cwd);
   assertCanMigrate(directory);
@@ -184,11 +276,17 @@ const migrateProject = (context: InitContext, options: InitOptions): InitResult 
   if (entryExists(main)) {
     throw new Error(`Cannot migrate: ${main} already exists.`);
   }
+  const worktrees = placeLinkedWorktrees(
+    directory,
+    main,
+    context.moveWorktree ?? ((from, to) => gitMoveWorktree(directory, from, to)),
+  );
+  const staying = new Set(worktrees.map((entry) => basename(entry.to)));
   const names = symlinkNames(options.symlinks ?? DEFAULT_SYMLINKS);
   mkdirSync(main);
   const rename = context.rename ?? renameSync;
   for (const entry of readdirSync(directory)) {
-    if (entry === name || staysAtRoot(entry)) {
+    if (entry === name || staysAtRoot(entry) || staying.has(entry)) {
       continue;
     }
     const from = join(directory, entry);
@@ -197,6 +295,18 @@ const migrateProject = (context: InitContext, options: InitOptions): InitResult 
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
       throw new Error(`Cannot migrate: failed to move ${entry}. ${detail}`);
+    }
+  }
+  if (worktrees.length > 0) {
+    const repaired = spawnSync("git", ["worktree", "repair"], {
+      cwd: main,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+    });
+    if (repaired.error || repaired.status !== 0) {
+      const detail = (repaired.stderr || repaired.error?.message || "").trim();
+      throw new Error(`Cannot migrate: failed to move worktree. ${detail}`);
     }
   }
   warnTemporaryDirectory(directory);
@@ -214,7 +324,7 @@ const migrateProject = (context: InitContext, options: InitOptions): InitResult 
   } catch (error) {
     throw untrustedFailure(error, main);
   }
-  return { ...result, layout: { root: directory, main, symlinks, miseLocal, miseTrust: trusted } };
+  return { ...result, layout: { root: directory, main, symlinks, miseLocal, miseTrust: trusted, worktrees } };
 };
 
 export const initProject = (context: InitContext, options: InitOptions = {}): InitResult => {

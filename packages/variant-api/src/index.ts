@@ -29,11 +29,12 @@ export {
 export { type AugmentMiseOptions, type AugmentMiseResult, augmentMiseConfig, MISE_TOOL } from "./mise-augment.js";
 export {
   derivedMainName,
+  linkedWorktreePaths,
   MIGRATE_ALREADY_MAIN,
   MIGRATE_NOT_CHECKOUT,
-  MIGRATE_OTHER_WORKTREES,
   migrateRefusal,
   presentSymlinks,
+  worktreeLayoutLines,
 } from "./operations/init.js";
 export { readyProbeLine } from "./ready.js";
 export { redacted } from "./redact.js";
