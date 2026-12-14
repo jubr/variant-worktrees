@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+### Added
+
+- Claude Code sessions are renamed from their first prompt in VS Code and in Cursor, with a `custom-title` line in the transcript. A tab that is already open can keep its old title until it is reopened.
+- The machine stays awake while a Claude Code session of the window is working or running a shell command.
+- `chat-renamer.providers.enabled` switches `Claude Code Extension` and `Cursor/Grok Build IDE` on or off.
+
+### Changed
+
+- A host without Cursor's agent-host API sets up without a warning; the log says so once at info level.
+
 ## [0.1.2] - 2026-12-11
 
 ### Release notes

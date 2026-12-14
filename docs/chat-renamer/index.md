@@ -1,6 +1,7 @@
 # Chat Renamer Extension
 
-Renames the Cursor chat from its first prompt. `variant-vscode` embeds it.
+Renames the Cursor chat, and the Claude Code session in VS Code and Cursor, from its first prompt.
+`variant-vscode` embeds it.
 If the standalone Chat Renamer extension is installed in the same window, `variant-vscode` owns renaming and the standalone copy stays idle.
 
 ## Slash command
@@ -28,6 +29,26 @@ A pattern title with no trailing digits is numbered against the other open chats
 A title you type with trailing digits, such as `abc7`, stays `abc7`.
 A chat whose current title already has that base is left as it is.
 
+## Claude Code
+
+The renamer also follows the sessions of the Claude Code extension in this window, in VS Code and in Cursor.
+It uses no hook and no private API: it reads what Claude Code writes under its config home (`~/.claude`, or the folder in `CLAUDE_CONFIG_DIR`, also when the `claudeCode.environmentVariables` setting sets it).
+
+- **Rename.**
+  A session of this window (started by the Claude Code extension, in a folder you have open) that starts after the renamer is renamed from its first prompt, with the same rules as a Cursor chat: a slash command or an activation pattern, at most 30 seconds old, numbered against the other sessions and open tabs.
+  The title is written as a `custom-title` line at the end of the session's transcript, the way the Claude Code extension renames a session.
+  A tab that is already open can keep its old title until it is reopened.
+- **Existing sessions.**
+  [`chatRenamer.renameExistingDays`](./configuration#chatrenamer-renameexistingdays) covers Claude Code sessions in the same window as Cursor chats.
+- **Awake.**
+  While a session of this window is working or running a shell command, the process of [Awake](#awake) is held, as for a Cursor turn.
+  A permission prompt and an idle session do not hold it.
+- **Providers.**
+  [`chatRenamer.providers.enabled`](./configuration#chatrenamer-providers-enabled) switches `Claude Code Extension` and `Cursor/Grok Build IDE` on or off, each by name, without a reload.
+  Both are on by default.
+
+In an editor without Cursor's agent-host API, such as VS Code, the Cursor part stays off and the log says so once at info level.
+
 ## Existing chats
 
 [`chatRenamer.renameExistingDays`](./configuration#chatrenamer-renameexistingdays) (default `7`, `0` turns it off) also renames chats created in that window before the editor started.
@@ -49,7 +70,7 @@ It is split on spaces and run without a shell, so it must stay in the foreground
 A command that waits on that pid, like the default, exits when that host exits; any other command can outlive a host that is killed.
 Any `awake.cmd` is tried, once at startup for up to 1 second with no chat running, so a command that cannot be executed logs one `[awake]` warning right after the startup line and is not warned about again.
 After this host's last turn, [`chatRenamer.awake.graceDelaySecs`](./configuration#chatrenamer-awake-gracedelaysecs) (default `180`, `0` stops at once) keeps that process.
-The startup line names `agentHost+poll` or `poll`.
+The startup line names the sources that run: `agentHost`, `poll` and `claudeCode`, joined with `+`, or `none`.
 At Trace level the poll writes one `[awake] activity` line when its result flips, naming the composer ids that hold the process, so a process that does not stop can be traced to a chat.
 `variant.log.highVolumeCategories` is an opt-in checkbox list whose first entry is `awake.agentHostEvents`.
 `variant.enable` does not turn this off.

@@ -115,8 +115,19 @@ The tools and the client configuration for other editors are in [MCP Server](./m
 
 ## Chat renamer
 
-The extension embeds the full [Chat Renamer Extension](/chat-renamer/) functionality: it names a Cursor chat after the variant it works on, from the first prompt (`/chat-rename my-title`, `/vw-spec-start my-slug`, or a dragged worktree folder), numbers chats of the same name, and keeps the host awake while chats are active.
+The extension embeds the full [Chat Renamer Extension](/chat-renamer/) functionality: it names a Cursor chat or a Claude Code session after the variant it works on, from the first prompt (`/chat-rename my-title`, `/vw-spec-start my-slug`, or a dragged worktree folder), numbers chats of the same name, and keeps the host awake while chats are active.
 See [configuration](/chat-renamer/configuration).
+
+### Claude Code
+
+Claude Code sessions work in VS Code and in Cursor, with no hook and no private API.
+The extension reads the registry (`sessions/<pid>.json`) and the transcripts that Claude Code keeps under its config home, and writes a new title as a `custom-title` line in a transcript.
+
+- A new session of this window is renamed from its first prompt, and gets its phase, the emoji of that phase on its title and an entry in `runtime.chats.claudeCode` of the variant, the way a Cursor chat does.
+  [`variant.renameExistingDays`](/chat-renamer/configuration#chatrenamer-renameexistingdays) covers older sessions of the last days.
+- The machine stays awake while a session of this window is working or running a shell command.
+- The setting `variant.providers.enabled` (or [`chatRenamer.providers.enabled`](/chat-renamer/configuration#chatrenamer-providers-enabled) in `variants.yaml`) switches `Claude Code Extension` and `Cursor/Grok Build IDE` on or off by name.
+- A Claude Code tab that is already open can keep its old title until it is reopened, because Claude Code does not watch its transcript for a new title.
 
 ## Palette Commands
 

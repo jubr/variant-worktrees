@@ -283,7 +283,7 @@ detached), `variant_implode`, and `variant_chat_phase`. See the [MCP guide](http
 
 ## Chat renamer
 
-[`chat-renamer`](https://github.com/jubr/variant-worktrees/blob/main/packages/chat-renamer-vscode/README.md) renames the Cursor chat from the first prompt, so every agent chat is named after its variant. `/chat-rename my-title` sets that title. An activation pattern does the same: `/vw-spec-start my-slug` becomes `my-slug`. When that extension and `variant-vscode` are both installed, `variant-vscode` owns renaming. Options live in the `chatRenamer` section of `variants.yaml` (see [Configuration](https://jubr.github.io/variant-worktrees/chat-renamer/configuration#options) and the [chat renamer guide](https://jubr.github.io/variant-worktrees/chat-renamer/)). An editor setting you set explicitly wins.
+[`chat-renamer`](https://github.com/jubr/variant-worktrees/blob/main/packages/chat-renamer-vscode/README.md) renames the Cursor chat and the Claude Code session (in VS Code and Cursor, with no hook) from the first prompt, so every agent chat is named after its variant. `/chat-rename my-title` sets that title. An activation pattern does the same: `/vw-spec-start my-slug` becomes `my-slug`. When that extension and `variant-vscode` are both installed, `variant-vscode` owns renaming. Options live in the `chatRenamer` section of `variants.yaml` (see [Configuration](https://jubr.github.io/variant-worktrees/chat-renamer/configuration#options) and the [chat renamer guide](https://jubr.github.io/variant-worktrees/chat-renamer/)). An editor setting you set explicitly wins.
 
 ## Packages
 
