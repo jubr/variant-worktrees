@@ -657,6 +657,7 @@ export type {
   ResolvedRuntime,
   Runtime,
   RuntimeChat,
+  RuntimeChats,
   VariantRuntime,
   VariantsConfig,
   VariantsLocal,

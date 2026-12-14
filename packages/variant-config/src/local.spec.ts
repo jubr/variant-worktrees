@@ -208,6 +208,34 @@ describe("writeRuntime", () => {
       expect(readRuntime(directory)).toEqual({ slug: "demo", phase: "iterate", chats });
     }));
 
+  it("round-trips a Claude Code list and writes no cursor list", () =>
+    withProject(undefined, (directory) => {
+      const chats = { claudeCode: [{ id: "s1", title: "demo", phase: "start" as const }] };
+
+      writeRuntime(directory, { slug: "demo", chats });
+
+      expect(parseYaml(readFileSync(statePath(directory), "utf8"))).toEqual({ slug: "demo", chats });
+      expect(readRuntime(directory)).toEqual({ slug: "demo", chats });
+    }));
+
+  it("writes no chats key when every list is empty", () =>
+    withProject(undefined, (directory) => {
+      writeRuntime(directory, { slug: "demo", chats: { cursor: [], claudeCode: [] } });
+
+      expect(parseYaml(readFileSync(statePath(directory), "utf8"))).toEqual({ slug: "demo" });
+      expect(readRuntime(directory)).toEqual({ slug: "demo" });
+    }));
+
+  it("writes only the list that has an entry", () =>
+    withProject(undefined, (directory) => {
+      writeRuntime(directory, { slug: "demo", chats: { cursor: [], claudeCode: [{ id: "s1", phase: "start" }] } });
+
+      expect(parseYaml(readFileSync(statePath(directory), "utf8"))).toEqual({
+        slug: "demo",
+        chats: { claudeCode: [{ id: "s1", phase: "start" }] },
+      });
+    }));
+
   it("refuses a phase that is not one of the eight and a chat without an id", () =>
     withProject(undefined, (directory) => {
       expect(() => writeRuntime(directory, { phase: "finished" as never })).toThrow();
@@ -308,6 +336,26 @@ describe("recoverable operational reads", () => {
 
       expect(state.runtime).toEqual({ slug: "demo", watches: { fe: { pid: 123 } } });
       expect(state.warnings).toEqual([`${statePath(directory)}: invalid watches.fe.startedAt`]);
+    }));
+
+  it("reads an empty list as absent", () =>
+    withProject(undefined, (directory) => {
+      writeState(directory, "slug: demo\nchats:\n  cursor: []\n  claudeCode:\n    - id: s1\n      phase: start\n");
+
+      expect(readRuntime(directory)).toEqual({ slug: "demo", chats: { claudeCode: [{ id: "s1", phase: "start" }] } });
+    }));
+
+  it("drops an unknown editor list with one warning and keeps the known one", () =>
+    withProject(undefined, (directory) => {
+      writeState(
+        directory,
+        "slug: demo\nchats:\n  vim:\n    - id: v1\n      phase: start\n  cursor:\n    - id: c1\n      phase: iterate\n",
+      );
+
+      const state = readRuntimeState(directory);
+
+      expect(state.runtime).toEqual({ slug: "demo", chats: { cursor: [{ id: "c1", phase: "iterate" }] } });
+      expect(state.warnings).toEqual([`${statePath(directory)}: unknown key chats.vim`]);
     }));
 
   it("drops an unknown key on a chat and keeps id and phase", () =>

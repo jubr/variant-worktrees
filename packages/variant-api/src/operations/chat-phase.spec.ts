@@ -468,4 +468,89 @@ describe("client.chatPhase", () => {
         phase: "start",
       });
     }));
+
+  describe("with editor claudeCode", () => {
+    it("records the first session in its own list and leaves the cursor list absent", () =>
+      withProject(async ({ client, directory }) => {
+        await client().chatPhase("demo", { phase: "start", chatId: "s1", editor: "claudeCode" });
+
+        const runtime = readRuntime(directory, {});
+        expect(runtime?.phase).toBe("start");
+        expect(runtime?.chats).toEqual({ claudeCode: [{ id: "s1", phase: "start" }] });
+      }));
+
+    it("keeps the lists apart and shares runtime.phase", () =>
+      withProject(async ({ client, directory }) => {
+        await client().chatPhase("demo", { phase: "start", chatId: "c1" });
+
+        await client().chatPhase("demo", { phase: "iterate", chatId: "s1", editor: "claudeCode" });
+
+        const runtime = readRuntime(directory, {});
+        expect(runtime?.phase).toBe("iterate");
+        expect(runtime?.chats).toEqual({
+          cursor: [{ id: "c1", phase: "start" }],
+          claudeCode: [{ id: "s1", phase: "iterate" }],
+        });
+      }));
+
+    it("falls back to the front session of the editor's own list when no chat id is given", () =>
+      withProject(async ({ client, directory }) => {
+        await client().chatPhase("demo", { phase: "start", chatId: "s1", editor: "claudeCode" });
+        await client().chatPhase("demo", { phase: "start", chatId: "s2", editor: "claudeCode" });
+        await client().chatPhase("demo", { phase: "start", chatId: "c1" });
+
+        const result = await client().chatPhase("demo", { phase: "iterate", editor: "claudeCode" });
+
+        expect(result.chat?.id).toBe("s2");
+        expect(readRuntime(directory, {})?.chats?.claudeCode?.map((chat) => chat.id)).toEqual(["s2", "s1"]);
+      }));
+
+    it("appends a backfilled session after the others", () =>
+      withProject(async ({ client, directory }) => {
+        await client().chatPhase("demo", { phase: "start", chatId: "s1", editor: "claudeCode" });
+        await client().chatPhase("demo", { phase: "start", chatId: "s2", editor: "claudeCode" });
+
+        await client().chatPhase("demo", { phase: "start", chatId: "s3", editor: "claudeCode", backfill: true });
+
+        expect(readRuntime(directory, {})?.chats?.claudeCode?.map((chat) => chat.id)).toEqual(["s2", "s1", "s3"]);
+      }));
+
+    it("asks the hook for the emoji with the session id", () =>
+      withProject(async ({ client }) => {
+        const asked: Array<[string, string]> = [];
+
+        await client().chatPhase("demo", {
+          phase: "start",
+          chatId: "s1",
+          editor: "claudeCode",
+          setEmoji: async (id, emoji) => {
+            asked.push([id, emoji]);
+            return { title: `${emoji} demo` };
+          },
+        });
+
+        expect(asked).toEqual([["s1", "▶️"]]);
+      }));
+
+    it("records into the cursor list when no editor is given", () =>
+      withProject(async ({ client, directory }) => {
+        await client().chatPhase("demo", { phase: "start", chatId: "c1" });
+
+        expect(readRuntime(directory, {})?.chats).toEqual({ cursor: [{ id: "c1", phase: "start" }] });
+      }));
+
+    it("reports both lists in the meta information of list", () =>
+      withProject(async ({ client }) => {
+        await client().chatPhase("demo", { phase: "start", chatId: "c1" });
+        await client().chatPhase("demo", { phase: "start", chatId: "s1", editor: "claudeCode" });
+
+        const records = await client({ worktree: true }).list({ verbose: true });
+
+        const chats = records.flatMap((record) => (record.runtime?.chats ? [record.runtime.chats] : []));
+        expect(chats[0]).toEqual({
+          cursor: [{ id: "c1", phase: "start" }],
+          claudeCode: [{ id: "s1", phase: "start" }],
+        });
+      }));
+  });
 });

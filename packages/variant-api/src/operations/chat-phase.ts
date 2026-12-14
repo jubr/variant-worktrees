@@ -32,23 +32,24 @@ const withChat = (
   reported: SpecPhase,
   title: string | undefined,
   backfill: boolean,
-): { cursor: Chat[]; entry: Chat } => {
+): { list: Chat[]; entry: Chat } => {
   const existing = chats.find((chat) => chat.id === id);
   const phase = highestPhase(existing?.phase, reported) as SpecPhase;
   const kept = title ?? existing?.title;
   const entry: Chat = { id, ...(kept === undefined ? {} : { title: kept }), phase };
   if (backfill) {
     return {
-      cursor: existing === undefined ? [...chats, entry] : chats.map((chat) => (chat === existing ? entry : chat)),
+      list: existing === undefined ? [...chats, entry] : chats.map((chat) => (chat === existing ? entry : chat)),
       entry,
     };
   }
-  return { cursor: [entry, ...chats.filter((chat) => chat.id !== id)], entry };
+  return { list: [entry, ...chats.filter((chat) => chat.id !== id)], entry };
 };
 
 /**
  * Records a phase of the spec workflow for a variant: `runtime.phase` becomes the highest of its value and `reported`,
- * and the chat that reported it moves to the front of `runtime.chats.cursor`; with `options.backfill` the chat keeps
+ * and the chat that reported it moves to the front of `runtime.chats.cursor` (`runtime.chats.claudeCode` for
+ * `options.editor` `claudeCode`; the other list is left as it is); with `options.backfill` the chat keeps
  * its place or goes last, and the emoji of its own phase is asked for even when `runtime.phase` did not change. When the
  * reported phase is the chat's phase (it landed) and `variant.phase.titleEmoji` is `update`, `options.setEmoji` is
  * asked once to put that phase's emoji on the chat's title, also when `runtime.phase` did not change. A report below
@@ -71,7 +72,8 @@ export const chatPhaseVariant = async (
   const previous = readRuntime(variantConfigDir(config, worktree), {});
   const phase = highestPhase(previous?.phase, reported) as SpecPhase;
   const changed = phase !== previous?.phase;
-  const chats = previous?.chats?.cursor ?? [];
+  const editor = options.editor ?? "cursor";
+  const chats = previous?.chats?.[editor] ?? [];
   const given = options.chatId !== undefined && options.chatId !== "";
   const chatId = given ? options.chatId : chats[0]?.id;
   if (!given && chatId !== undefined) {
@@ -79,15 +81,15 @@ export const chatPhaseVariant = async (
   }
   const backfill = options.backfill === true;
   const recorded = chatId === undefined ? undefined : withChat(chats, chatId, reported, options.title, backfill);
-  const write = (cursor: Chat[] | undefined): void => {
+  const write = (list: Chat[] | undefined): void => {
     writeVariantRuntime(config, worktree, {
       ...previous,
       slug: previous?.slug ?? slug,
       phase,
-      ...(cursor === undefined ? {} : { chats: { ...previous?.chats, cursor } }),
+      ...(list === undefined ? {} : { chats: { ...previous?.chats, [editor]: list } }),
     });
   };
-  write(recorded?.cursor);
+  write(recorded?.list);
 
   const emoji = specPhaseEmoji(phase, config.variant.phase.emoji);
   // AIDEV-NOTE: the title gets the emoji of the chat's own phase. A backfill may be below `runtime.phase`; a report
@@ -111,7 +113,7 @@ export const chatPhaseVariant = async (
       outcome = { status: "set" };
       if (answer?.title !== undefined && answer.title !== title) {
         title = answer.title;
-        write(recorded.cursor.map((chat) => (chat.id === chatId ? { ...chat, title } : chat)));
+        write(recorded.list.map((chat) => (chat.id === chatId ? { ...chat, title } : chat)));
       }
     } catch (error) {
       outcome = { status: "failed", reason: error instanceof Error ? error.message : String(error) };
