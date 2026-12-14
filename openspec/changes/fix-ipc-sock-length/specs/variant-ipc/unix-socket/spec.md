@@ -7,7 +7,13 @@
 
 ### Requirement: Socket paths are an ordered list
 
-For a start directory the package SHALL give an ordered list of socket paths, and every process that asks for the same start directory, or for two directories that resolve to the same `resolveMainVscodeDir` result, SHALL get the same list. The first path SHALL be the directory from `resolveMainVscodeDir` joined with the file name `vw.sock`. The second path SHALL be `vw-<hash>.sock` inside the directory `variant-worktrees` of the operating system's temporary directory (`$TMPDIR` when set), where `<hash>` is the first 12 lowercase hexadecimal digits of the SHA-256 of the `resolveMainVscodeDir` result as UTF-8. This package SHALL NOT choose a different `.vscode` directory.
+For a start directory the package SHALL give an ordered list of socket paths, and every process of one user that asks for the same start directory, or for two directories that resolve to the same `resolveMainVscodeDir` result, SHALL get the same list. The list SHALL begin with these paths, in this order:
+
+1. The directory from `resolveMainVscodeDir` joined with the file name `vw.sock`.
+2. `vw-<hash>.sock` inside the directory `variant-worktrees` of `$TMPDIR`, only when `$TMPDIR` is set and the resulting path differs from the third path.
+3. `vw-<hash>.sock` inside a directory of the platform's temporary location that does not depend on `$TMPDIR` or any other environment variable: `/tmp/variant-worktrees` on macOS and Linux, and `<home>\AppData\Local\Temp\variant-worktrees` on Windows, where `<home>` is the user's home directory and `%TEMP%` is not used.
+
+`<hash>` SHALL be the first 12 lowercase hexadecimal digits of the SHA-256 of the `resolveMainVscodeDir` result as UTF-8. The package SHALL NOT bind a path beyond these three. This package SHALL NOT choose a different `.vscode` directory.
 
 #### Scenario: Join the file name
 
@@ -19,11 +25,32 @@ For a start directory the package SHALL give an ordered list of socket paths, an
 - **WHEN** `resolveMainVscodeDir` returns `/work/.vscode`
 - **THEN** the first socket path is `/work/.vscode/vw.sock`
 
-#### Scenario: Fallback path is derived from the resolved directory
+#### Scenario: TMPDIR path comes before the platform path
 
-- **WHEN** `$TMPDIR` is `/tmp/u1` and `resolveMainVscodeDir` returns `/work/.vscode`
-- **THEN** the second socket path is `/tmp/u1/variant-worktrees/vw-<hash>.sock`
+- **WHEN** `$TMPDIR` is `/var/folders/ab/T` and `resolveMainVscodeDir` returns `/work/.vscode`
+- **THEN** the second socket path is `/var/folders/ab/T/variant-worktrees/vw-<hash>.sock`
 - **AND** `<hash>` is the first 12 hexadecimal digits of the SHA-256 of `/work/.vscode`
+
+#### Scenario: No TMPDIR
+
+- **WHEN** `$TMPDIR` is unset
+- **THEN** the list has no path inside a `$TMPDIR` directory
+- **AND** the second socket path is the platform path
+
+#### Scenario: TMPDIR equals the platform directory
+
+- **WHEN** the platform is Linux and `$TMPDIR` is `/tmp`
+- **THEN** the list holds `/tmp/variant-worktrees/vw-<hash>.sock` once
+
+#### Scenario: Platform path ignores the environment
+
+- **WHEN** the platform is macOS or Linux, whatever `$TMPDIR` is
+- **THEN** the platform socket path is `/tmp/variant-worktrees/vw-<hash>.sock`
+
+#### Scenario: Windows platform path
+
+- **WHEN** the platform is Windows and the home directory is `C:\Users\me`
+- **THEN** the platform socket path is `C:\Users\me\AppData\Local\Temp\variant-worktrees\vw-<hash>.sock`
 
 #### Scenario: Two start directories, one list
 
@@ -34,7 +61,7 @@ For a start directory the package SHALL give an ordered list of socket paths, an
 
 ### Requirement: Listener binds the first path that works
 
-Starting a listener on a list of socket paths SHALL try the paths in order and bind the first one that binds. A path that cannot be bound, for example because the operating system rejects its length, SHALL be skipped. Each skipped path SHALL emit one `warn` event whose step is `listen` and whose message names the skipped path, the reason, and the path tried next. A path where a live listener already accepts connections SHALL NOT be skipped: the start SHALL fail as it does for a single path. When no path binds, the start SHALL fail with a message naming every path and its reason, and SHALL emit one `error` event whose step is `listen`. A directory created for the second path SHALL allow only its owner to access it, and an existing directory for it SHALL be used only when it belongs to the current user and allows no access to group or others; otherwise that path SHALL be skipped.
+Starting a listener on the list of socket paths SHALL try the paths in order and bind the first one that binds, and SHALL bind none beyond the first three. A path that cannot be bound, for example because the operating system rejects its length, SHALL be skipped. Each skipped path that is followed by another path SHALL emit one `warn` event whose step is `listen` and whose message names the skipped path, the reason, and the path tried next. A path where a live listener already accepts connections SHALL NOT be skipped: the start SHALL fail as it does for a single path. When no path binds, the start SHALL fail with a message naming every path tried and its reason, and SHALL emit one `error` event whose step is `listen`. A directory created for a path outside the `.vscode` directory SHALL allow only its owner to access it, and an existing directory for such a path SHALL be used only when it belongs to the current user and allows no access to group or others; otherwise that path SHALL be skipped.
 
 #### Scenario: First path binds
 
@@ -60,12 +87,12 @@ Starting a listener on a list of socket paths SHALL try the paths in order and b
 
 - **WHEN** the first path cannot be bound and the directory of the fallback path exists with group or other access
 - **THEN** the fallback path is skipped with a `warn` event
-- **AND** the start fails
+- **AND** the start fails when no other path binds
 
 #### Scenario: Nothing binds
 
 - **WHEN** no path of the list can be bound
-- **THEN** the start fails with a message that names every path
+- **THEN** the start fails with a message that names every path tried
 - **AND** one `error` event has step `listen`
 
 ### Requirement: Connect uses the first path that accepts

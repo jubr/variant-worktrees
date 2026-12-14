@@ -2,7 +2,7 @@
 
 ### Requirement: Activation binds the resolved socket
 
-When the extension activates, it SHALL listen for the workspace folder on the first path of its socket path list that binds: `{resolveMainVscodeDir}/vw.sock`, else `$TMPDIR/variant-worktrees/vw-<hash>.sock`. Distinct socket path lists SHALL each get a listener. Repeated resolutions of one list SHALL share one listener. When no workspace folder is open, it SHALL NOT create a socket. A path that was skipped SHALL be visible in the Variant Worktrees log channel as a warning, and a list where no path binds SHALL be visible there as an error; a bind failure SHALL NOT pass silently.
+When the extension activates, it SHALL listen for the workspace folder on the first path of its socket path list that binds: `{resolveMainVscodeDir}/vw.sock`, else the fallback paths of that list in order. Distinct socket path lists SHALL each get a listener. Repeated resolutions of one list SHALL share one listener. When no workspace folder is open, it SHALL NOT create a socket. A path that was skipped SHALL be visible in the Variant Worktrees log channel as a warning, and a list where no path binds SHALL be visible there as an error; a bind failure SHALL NOT pass silently.
 
 #### Scenario: Worktree workspace in a symlink container
 
@@ -28,13 +28,13 @@ When the extension activates, it SHALL listen for the workspace folder on the fi
 #### Scenario: Path too long for the operating system
 
 - **WHEN** the extension activates for a workspace whose `{resolveMainVscodeDir}/vw.sock` is longer than the operating system allows for a socket path
-- **THEN** a listener accepts connections on `$TMPDIR/variant-worktrees/vw-<hash>.sock` for the hash of `resolveMainVscodeDir`
-- **AND** the Variant Worktrees log channel has one warning that names both paths
+- **THEN** a listener accepts connections on the first fallback path of the list that binds
+- **AND** the Variant Worktrees log channel has one warning that names the skipped path and the path tried next
 
 #### Scenario: No path binds
 
-- **WHEN** the extension activates and neither path of the list can be bound
-- **THEN** the Variant Worktrees log channel has one error that names both paths
+- **WHEN** the extension activates and no path of the list can be bound
+- **THEN** the Variant Worktrees log channel has one error that names every path tried
 - **AND** the activation still completes
 
 #### Scenario: No workspace folder
@@ -53,7 +53,7 @@ When the extension deactivates, it SHALL remove each socket file bound during th
 
 #### Scenario: Deactivate unlinks the fallback socket
 
-- **WHEN** the extension activated and bound the fallback path `$TMPDIR/variant-worktrees/vw-<hash>.sock` and then deactivates
+- **WHEN** the extension activated and bound a fallback path of its list and then deactivates
 - **THEN** that file is gone
 
 #### Scenario: Deactivate with a connected client
