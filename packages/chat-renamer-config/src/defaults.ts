@@ -47,3 +47,16 @@ export const DEFAULT_AWAKE_CMD = "/usr/bin/caffeinate -disu -w ${extensionHostPi
 
 /** Seconds to keep caffeinate after the last active chat goes idle. 0 stops at once. */
 export const DEFAULT_AWAKE_GRACE_DELAY_SECS = 180;
+
+/**
+ * The sources of chat events, sorted by name: the Claude Code extension (VS Code and Cursor) and Cursor's agent host
+ * (also Grok Build). `providers.enabled` switches each off; a provider that is not listed is enabled.
+ */
+export const CHAT_PROVIDERS = ["Claude Code Extension", "Cursor/Grok Build IDE"] as const;
+export type ChatProvider = (typeof CHAT_PROVIDERS)[number];
+export const DEFAULT_PROVIDERS_ENABLED: Readonly<Record<ChatProvider, boolean>> = {
+  "Claude Code Extension": true,
+  "Cursor/Grok Build IDE": true,
+};
+
+export const isChatProvider = (value: unknown): value is ChatProvider => CHAT_PROVIDERS.includes(value as ChatProvider);

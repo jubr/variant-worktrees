@@ -55,6 +55,14 @@ export const awakeGraceDelaySecsSchema = z
   .min(0)
   .describe("Seconds to keep the machine awake after the last active chat goes idle. 0 stops at once.");
 
+/** Switches per provider. A provider that is missing is enabled, so one added later is on. */
+export const providersEnabledSchema = z
+  .strictObject({
+    "Claude Code Extension": z.boolean().optional(),
+    "Cursor/Grok Build IDE": z.boolean().optional(),
+  })
+  .describe("Which chat event sources run. A provider that is not listed is enabled; false turns one off.");
+
 /** The full set of chat renamer options. Every option is optional; an absent one takes its default. */
 export const ChatRenamerConfigSchema = z.strictObject({
   trigger: triggerSchema.optional(),
@@ -63,6 +71,7 @@ export const ChatRenamerConfigSchema = z.strictObject({
   worktreePrefixes: worktreePrefixesSchema.optional(),
   renameExistingDays: renameExistingDaysSchema.optional(),
   titleEventPromptLines: promptLineLimitSchema.optional(),
+  providers: z.strictObject({ enabled: providersEnabledSchema.optional() }).optional(),
   awake: z
     .strictObject({
       when: awakeWhenSchema.optional(),

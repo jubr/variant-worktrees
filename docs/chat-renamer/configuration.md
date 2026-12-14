@@ -18,6 +18,10 @@ chatRenamer:
     - _v-
   renameExistingDays: 7 # 0 turns off renaming of chats that existed before the editor started
   titleEventPromptLines: 10 # lines of a new chat's first prompt the title event tests (at least 1)
+  providers:
+    enabled: # a provider that is not listed is enabled
+      Claude Code Extension: true # false turns off renaming, awake and harvest for Claude Code sessions
+      Cursor/Grok Build IDE: true # false turns off the same for Cursor chats
   awake:
     when: chatsActive # never; hold the Mac awake while a chat is in a turn
     cmd: "/usr/bin/caffeinate -disu -w ${extensionHostPid}" # any command, split on spaces, no shell; ${extensionHostPid} is this host's pid
@@ -70,6 +74,27 @@ Neither does a row Cursor left behind after a turn (a leftover chat-generation m
 ### `chatRenamer.hookScope`
 
 `workspace` (default) or `user`: where the hook is installed when [`chatRenamer.trigger`](#chatrenamer-trigger) is `hook`, the first workspace folder or the user home.
+
+### `chatRenamer.providers`
+
+The sources of chat events the renamer follows.
+Its one option is [`chatRenamer.providers.enabled`](#chatrenamer-providers-enabled).
+
+### `chatRenamer.providers.enabled`
+
+A switch per provider: `Claude Code Extension` and `Cursor/Grok Build IDE`.
+Both are enabled by default, and a provider that is not listed is enabled too, so one added later is on.
+`false` turns a provider off: its title events, hook, awake input, existing-chats run and harvest stop, and the rename commands stay registered.
+In the editor it is the setting `chat-renamer.providers.enabled` (`variant.providers.enabled` in Variant), a table of checkboxes; a name you set there wins over `variants.yaml`.
+A property that is not a provider name is ignored with a warning in the log, and so is a value that is not a boolean.
+
+### `chatRenamer.providers.enabled.Claude Code Extension`
+
+`false` turns off the Claude Code source: no session is followed, renamed, harvested or counted for awake, and no transcript is written.
+
+### `chatRenamer.providers.enabled.Cursor/Grok Build IDE`
+
+`false` turns off the Cursor source: the title trigger, a hook the renamer wrote (it is removed), the Cursor awake inputs, the Cursor existing-chats run and the Cursor harvest.
 
 ### `chatRenamer.renameExistingDays`
 

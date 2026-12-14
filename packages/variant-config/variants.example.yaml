@@ -125,6 +125,10 @@ chatRenamer:
     - _v- # default: variant.prefix (above); list them here only to replace it, e.g. _work-
   renameExistingDays: 7 # 0 turns off renaming of chats that existed before the editor started
   titleEventPromptLines: 10 # how many lines of a new chat's first prompt the title event tests (at least 1)
+  providers:
+    enabled: # a provider that is not listed is enabled
+      Claude Code Extension: true # false turns off renaming, awake and harvest for Claude Code sessions
+      Cursor/Grok Build IDE: true # false turns off the same for Cursor chats
   awake:
     # Follows this window's turn events and also polls the first 20 last-focused composers every 5 seconds.
     # The startup line names agentHost+poll or poll. variant.log.highVolumeCategories is an opt-in checkbox
