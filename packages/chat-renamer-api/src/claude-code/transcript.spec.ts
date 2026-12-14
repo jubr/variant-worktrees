@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { makeConfigHome, readFixture, writeTranscript } from "./test-helpers";
 import {
   claudeTitle,
+  listClaudeTranscripts,
   locateClaudeTranscript,
   readClaudePrompts,
   readClaudeTitle,
@@ -47,12 +48,40 @@ describe("locateClaudeTranscript", () => {
   });
 });
 
+describe("listClaudeTranscripts", () => {
+  it("lists the transcripts of the project folders of the workspace folders and their subfolders", async () => {
+    const own = writeTranscript(env.home, "/work/app", "s1", "");
+    const below = writeTranscript(env.home, "/work/app/packages/a", "s2", "");
+    writeTranscript(env.home, "/work/other", "s3", "");
+    writeTranscript(env.home, "/work/application", "s4", "");
+    mkdirSync(join(env.home, "projects", "-work-app", "memory"));
+
+    const listed = await listClaudeTranscripts({ configHome: env.home, workspaceFolders: ["/work/app"] });
+
+    expect(listed.map((entry) => [entry.sessionId, entry.file]).sort()).toEqual([
+      ["s1", own],
+      ["s2", below],
+    ]);
+  });
+
+  it("reports the modification time and gives an empty list without a projects folder or folders", async () => {
+    const file = writeTranscript(env.home, "/w", "s1", "");
+    utimesSync(file, new Date(1_000_000), new Date(1_000_000));
+    expect((await listClaudeTranscripts({ configHome: env.home, workspaceFolders: ["/w"] }))[0]?.mtimeMs).toBe(
+      1_000_000,
+    );
+    expect(await listClaudeTranscripts({ configHome: env.home, workspaceFolders: [] })).toEqual([]);
+    expect(await listClaudeTranscripts({ configHome: join(env.home, "none"), workspaceFolders: ["/w"] })).toEqual([]);
+  });
+});
+
 describe("readFirstClaudePrompt", () => {
   it("reads a plain prompt and its time, skipping IDE context blocks", async () => {
     const file = writeTranscript(env.home, "/work/app", "s1", readFixture("transcript-plain.jsonl"));
     expect(await readFirstClaudePrompt(file)).toEqual({
       text: "fix the build",
       submittedAtMs: Date.parse("2026-12-14T10:00:00.200Z"),
+      cwd: "/work/app",
     });
   });
 

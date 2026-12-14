@@ -55,7 +55,10 @@ export const createActivityWatch = ({
     if (!shouldPoll()) {
       timer?.cancel();
       timer = null;
-      trace?.("activity", { active: false, reason: "poll off" });
+      // AIDEV-NOTE: a host with no Cursor input never polls, so only a poll that stops while active is traced.
+      if (lastActive) {
+        trace?.("activity", { active: false, reason: "poll off" });
+      }
       lastActive = false;
       onActive?.(false);
       return false;
@@ -81,7 +84,9 @@ export const createActivityWatch = ({
     if (!shouldPoll()) {
       timer?.cancel();
       timer = null;
-      trace?.("activity", { active: false, reason: "poll off" });
+      if (lastActive) {
+        trace?.("activity", { active: false, reason: "poll off" });
+      }
       lastActive = false;
       onActive?.(false);
       return false;

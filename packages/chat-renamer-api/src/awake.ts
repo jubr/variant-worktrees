@@ -24,7 +24,11 @@ export type AwakeInput = {
   graceDelaySecs: number;
 };
 
-export type AwakeDetection = "agentHost+poll" | "poll";
+/**
+ * The sources of activity that run, joined with `+` in this order: `agentHost` (Cursor's turn watcher), `poll`
+ * (Cursor's composer rows) and `claudeCode` (the Claude Code registry). `none` when no source runs.
+ */
+export type AwakeDetection = string;
 
 export type AwakeControllerDeps = {
   spawn: (argv: readonly string[]) => AwakeProcess;
@@ -32,7 +36,7 @@ export type AwakeControllerDeps = {
   parentPid: number;
   /** Called once, when the controller is created. */
   caffeinateAvailable: () => boolean;
-  /** `agentHost+poll` when the turn watcher was created, otherwise `poll`. */
+  /** The running sources, see `AwakeDetection`. */
   detection: AwakeDetection;
   log: Logger;
   now: () => number;

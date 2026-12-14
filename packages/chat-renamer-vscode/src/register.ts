@@ -42,6 +42,15 @@ export type RegisterChatRenamerOptions = ChatRenamerNamesInput & {
    */
   onTitleEvent?: TriggerHost["onTitleEvent"];
   /**
+   * Called with every title of a followed Claude Code session, also one the renamer wrote. Only the instance that owns
+   * renaming calls it. A failure is logged only.
+   */
+  onClaudeTitle?: TriggerHost["onClaudeTitle"];
+  /** Environment that names the Claude Code config home. Default: this process. For tests. */
+  env?: TriggerHost["env"];
+  /** Timers, file watchers and the pid check of the Claude Code sources. For tests. */
+  claudeWatch?: TriggerHost["claudeWatch"];
+  /**
    * Called after every existing-chats run that is not off (startup, a change of `renameExistingDays`, the command)
    * with the chats Cursor lists then and the window the run obeyed. A failure is logged only.
    */
@@ -78,6 +87,9 @@ export const registerChatRenamer = (
     parentPid,
     caffeinateAvailable,
     onTitleEvent,
+    onClaudeTitle,
+    env,
+    claudeWatch,
     onExistingChats,
     ...nameInput
   }: RegisterChatRenamerOptions = {},
@@ -111,6 +123,9 @@ export const registerChatRenamer = (
     parentPid,
     caffeinateAvailable,
     onTitleEvent,
+    onClaudeTitle,
+    env,
+    claudeWatch,
   });
   return { names, ready };
 };

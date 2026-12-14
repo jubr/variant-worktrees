@@ -8,7 +8,7 @@ import { join } from "node:path";
 
 import { claudeProjectsDir } from "./config-home";
 
-export type ClaudePrompt = { text: string; submittedAtMs?: number };
+export type ClaudePrompt = { text: string; submittedAtMs?: number; cwd?: string };
 
 /** What a transcript holds so far, advanced by reading only the lines appended since `offset`. */
 export type TranscriptDigest = {
@@ -72,6 +72,55 @@ export const locateClaudeTranscript = async ({
   return undefined;
 };
 
+export type ClaudeTranscriptFile = { sessionId: string; file: string; mtimeMs: number };
+
+/**
+ * The transcripts in the project folders of the given folders and of the folders below them. The folder name only
+ * encodes the cwd, and `a/b-c` encodes like `a/b/c`, so a caller that needs the exact cwd reads it from the prompt.
+ */
+export const listClaudeTranscripts = async ({
+  configHome,
+  workspaceFolders,
+}: {
+  configHome: string;
+  workspaceFolders: readonly string[];
+}): Promise<ClaudeTranscriptFile[]> => {
+  const projects = claudeProjectsDir(configHome);
+  const wanted = workspaceFolders.map((folder) => claudeProjectFolder(folder.replace(/[\\/]+$/, "")));
+  let folders: string[];
+  try {
+    folders = (await readdir(projects)).sort();
+  } catch {
+    return [];
+  }
+  const listed: ClaudeTranscriptFile[] = [];
+  for (const folder of folders) {
+    if (!wanted.some((name) => name !== "" && (folder === name || folder.startsWith(`${name}-`)))) {
+      continue;
+    }
+    let names: string[];
+    try {
+      names = await readdir(join(projects, folder));
+    } catch {
+      continue;
+    }
+    for (const name of names.sort()) {
+      const sessionId = name.endsWith(".jsonl") ? name.slice(0, -".jsonl".length) : "";
+      if (!SAFE_ID.test(sessionId)) {
+        continue;
+      }
+      try {
+        const file = join(projects, folder, name);
+        const info = await stat(file);
+        if (info.isFile()) {
+          listed.push({ sessionId, file, mtimeMs: info.mtimeMs });
+        }
+      } catch {}
+    }
+  }
+  return listed;
+};
+
 const stripBlocks = (text: string): string =>
   text.replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, "").replace(/<(ide_[a-z_]+)>[\s\S]*?<\/\1>/g, "");
 
@@ -120,7 +169,11 @@ const promptOf = (line: Record<string, unknown>): ClaudePrompt | undefined => {
     return undefined;
   }
   const submittedAtMs = typeof line.timestamp === "string" ? Date.parse(line.timestamp) : Number.NaN;
-  return Number.isFinite(submittedAtMs) ? { text, submittedAtMs } : { text };
+  return {
+    text,
+    ...(Number.isFinite(submittedAtMs) ? { submittedAtMs } : {}),
+    ...(typeof line.cwd === "string" && line.cwd !== "" ? { cwd: line.cwd } : {}),
+  };
 };
 
 const WANTED = ['"type":"user"', '"type":"ai-title"', '"type":"custom-title"'].map((needle) => Buffer.from(needle));
