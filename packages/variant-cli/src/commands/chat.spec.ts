@@ -6,7 +6,7 @@
 import { describe, expect, it } from "bun:test";
 import { join } from "node:path";
 import { readRuntime } from "variant-config";
-import { createListener, type IpcRequest, socketPath } from "variant-ipc";
+import { createListener, type IpcRequest, socketPaths } from "variant-ipc";
 import { runCommand, withVariants } from "../test/cli.js";
 
 const cli = ["bun", "run", join(import.meta.dir, "../cli.ts")];
@@ -34,7 +34,7 @@ interface Reported {
 /** A listener for the editor socket of the project that records the `setChatEmoji` requests. */
 const editor = async (directory: string, answer: (request: IpcRequest) => unknown) => {
   const requests: IpcRequest[] = [];
-  const listener = createListener(socketPath(directory), (request) => {
+  const listener = createListener(socketPaths(directory)[0] as string, (request) => {
     if (request.name !== "setChatEmoji") {
       return {};
     }
