@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- The editor socket is `.vscode/vw.sock` and has fallback paths in a temporary directory, so a workspace in a deep directory gets a socket instead of silently none. A path that cannot be bound is a warning in the Variant Worktrees log channel, and a socket that cannot be bound anywhere is an error.
+
+### Added
+
+- The extension warns when the `variant` command that Mise provides is older than the extension needs, with a `mise upgrade` button.
+
 ## [0.1.2] - 2026-12-11
 
 ### Added
