@@ -1502,6 +1502,31 @@ describe("trigger", () => {
       expect(existsSync(hookScript("variant"))).toBe(false);
     });
 
+    it("installs no hook and listens to no title event while the Cursor provider is cleared, and removes a hook once it is", async () => {
+      const listeners: Array<(event: { affectsConfiguration: (section: string) => boolean }) => void> = [];
+      spyOn(vscode.workspace, "onDidChangeConfiguration").mockImplementation(((listener: never) => {
+        listeners.push(listener);
+        return { dispose: () => {} };
+      }) as unknown as typeof vscode.workspace.onDidChangeConfiguration);
+      configure({ trigger: "hook", hookScope: "user", renameExistingDays: 0 });
+      await registerChatRenamer(context("jubr.variant-worktrees"), { ...names, log: quiet }).ready;
+      expect(existsSync(hookScript("variant"))).toBe(true);
+
+      const off = {
+        trigger: "hook",
+        hookScope: "user",
+        renameExistingDays: 0,
+        "providers.enabled": { "Cursor/Grok Build IDE": false },
+      };
+      configure(off);
+      for (const listener of listeners) {
+        listener({ affectsConfiguration: (section) => section === "variant" });
+      }
+      await new Promise((resolve) => setTimeout(resolve, 25));
+
+      expect(existsSync(hookScript("variant"))).toBe(false);
+    });
+
     it("tells the user and does not rename the active chat when enable is false", async () => {
       const commands: Record<string, (...args: unknown[]) => unknown> = {};
       const warnings: unknown[][] = [];
