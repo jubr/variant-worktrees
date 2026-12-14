@@ -46,7 +46,7 @@ import {
   startTurnWatch,
   type TurnWatch,
 } from "./cursor/turn-watcher";
-import type { ExistingChatsRunner, ExistingChatsTrigger } from "./existing-chats";
+import type { ExistingChatsRunner, ExistingChatsTrigger, OnExistingChats } from "./existing-chats";
 import { type HostSettings, readProviders, readSettings } from "./settings";
 
 /**
@@ -89,6 +89,8 @@ export type TriggerHost = {
   onTitleEvent?: (change: CatalogTitleChange) => void | Promise<void>;
   /** Told of every title of a followed Claude Code session, also one the renamer wrote. A failure is logged only. */
   onClaudeTitle?: ClaudeFollowInput["onTitle"];
+  /** Told, after each Claude Code existing-sessions run that is not off, the sessions of the window. Failure logged only. */
+  onClaudeExistingChats?: OnExistingChats;
   /** Environment that names the Claude Code config home. Default: this process. */
   env?: Record<string, string | undefined>;
   /** Timers, file watchers and the pid check of the Claude Code sources. For tests. */
@@ -111,6 +113,12 @@ const variantWorktreesHost = (selfId: string): string | undefined => {
 const hasAgentHostTitleEvent = (): boolean => {
   const cursor = (vscode as unknown as { cursor?: { onDidChangeAgentHostSessionCatalogTitle?: unknown } }).cursor;
   return typeof cursor?.onDidChangeAgentHostSessionCatalogTitle === "function";
+};
+
+/** Whether this host lists Cursor's session catalog, which the existing-chats run reads. */
+const hasAgentHostCatalog = (): boolean => {
+  const cursor = (vscode as unknown as { cursor?: { listAgentHostSessionCatalog?: unknown } }).cursor;
+  return typeof cursor?.listAgentHostSessionCatalog === "function";
 };
 
 export const startChatRenameTrigger = (
@@ -381,11 +389,14 @@ export const startChatRenameTrigger = (
         days: () => readSettings(names.configSection, host.fileConfig).renameExistingDays,
         now,
         settingName: `${names.configSection}.renameExistingDays`,
+        onSessions: host.onClaudeExistingChats,
         isRecorded: (sessionId) =>
-          context.globalState.get<string[]>(`${names.configSection}.examinedClaudeSessions`, []).includes(sessionId),
+          (context.globalState.get<string[]>(`${names.configSection}.examinedClaudeSessions`, []) ?? []).includes(
+            sessionId,
+          ),
         record: async (sessionIds) => {
           const key = `${names.configSection}.examinedClaudeSessions`;
-          const recorded = new Set(context.globalState.get<string[]>(key, []));
+          const recorded = new Set(context.globalState.get<string[]>(key, []) ?? []);
           for (const sessionId of sessionIds) {
             recorded.add(sessionId);
           }
@@ -590,7 +601,7 @@ export const startChatRenameTrigger = (
         log.info('provider "Claude Code Extension" is off: no Claude Code session is followed');
       }
       configureExisting(settings.renameExistingDays, firstApply ? "startup" : "setting changed", {
-        cursor: cursorOn,
+        cursor: cursorOn && (hasAgentHostTitleEvent() || hasAgentHostCatalog()),
         claude: claudeOn,
       });
       firstApply = false;

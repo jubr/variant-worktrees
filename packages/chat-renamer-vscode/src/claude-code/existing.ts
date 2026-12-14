@@ -15,6 +15,8 @@ import {
   writeClaudeTitle,
 } from "chat-renamer-api";
 
+import type { OnExistingChats } from "../existing-chats";
+
 const DAY_MS = 86_400_000;
 
 export type ClaudeExistingTrigger = "startup" | "setting changed" | "command";
@@ -45,6 +47,11 @@ export type ClaudeExistingInput = {
   record?: (sessionIds: string[]) => void | Promise<void>;
   /** The setting name for log lines, such as `chat-renamer.renameExistingDays`. */
   settingName?: string;
+  /**
+   * Told, after the renames of a run that is not off, the sessions of this window's folders modified since the start of
+   * the window, with their titles. A failure is logged only.
+   */
+  onSessions?: OnExistingChats;
 };
 
 export type ClaudeExistingRunner = {
@@ -80,11 +87,10 @@ export const createClaudeExistingRunner = (input: ClaudeExistingInput): ClaudeEx
       const listed = await listClaudeTranscripts({ configHome: input.configHome(), workspaceFolders: folders });
       const candidates: ExistingChat[] = [];
       const examined: string[] = [];
+      const inWindow: Array<{ sessionId: string; file: string }> = [];
       for (const entry of listed) {
-        if (!ignoreRecord && input.isRecorded?.(entry.sessionId)) {
-          continue;
-        }
-        if (entry.mtimeMs < notBeforeMs) {
+        const earlier = !ignoreRecord && input.isRecorded?.(entry.sessionId) === true;
+        if (entry.mtimeMs < notBeforeMs || (earlier && input.onSessions === undefined)) {
           continue;
         }
         const prompt = await readFirstClaudePrompt(entry.file);
@@ -94,7 +100,8 @@ export const createClaudeExistingRunner = (input: ClaudeExistingInput): ClaudeEx
         if (prompt.cwd !== undefined && !within(folders, prompt.cwd)) {
           continue;
         }
-        if (prompt.submittedAtMs < notBeforeMs) {
+        inWindow.push({ sessionId: entry.sessionId, file: entry.file });
+        if (earlier || prompt.submittedAtMs < notBeforeMs) {
           continue;
         }
         examined.push(entry.sessionId);
@@ -144,6 +151,19 @@ export const createClaudeExistingRunner = (input: ClaudeExistingInput): ClaudeEx
         }
       }
       await input.record?.(examined);
+      if (input.onSessions !== undefined) {
+        try {
+          const sessions = await Promise.all(
+            inWindow.map(async ({ sessionId, file }) => {
+              const title = await readClaudeTitle(file);
+              return { sessionId, ...(title === undefined ? {} : { title }) };
+            }),
+          );
+          await input.onSessions(sessions, { notBeforeMs, startedAtMs: input.startedAtMs, days: windowDays, trigger });
+        } catch (error) {
+          log.error(`the host failed to handle the sessions of the run (${trigger})`, error);
+        }
+      }
       const skipped = result.listed - result.renamed.length;
       log.debug(
         `run finished (${trigger}, ${setting}): listed ${result.listed}, renamed ${result.renamed.length}, skipped ${skipped} in ${Math.max(0, now() - began)}ms`,

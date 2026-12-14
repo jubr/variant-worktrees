@@ -2091,6 +2091,16 @@ describe("trigger", () => {
       expect(captured.entries.filter((entry) => entry.level === "error" || entry.level === "warn")).toEqual([]);
     });
 
+    it("runs no Cursor existing-chats run in a host without Cursor's API and logs no error", async () => {
+      registry("idle");
+      const { ready, captured } = start({ renameExistingDays: 7 }, { existingChatsDelayMs: 0 });
+      await ready;
+      await settle();
+
+      expect(captured.entries.filter((entry) => entry.level === "error" || entry.level === "warn")).toEqual([]);
+      expect(captured.lines.some((line) => line.includes("[claude-code.existing-chats] run finished"))).toBe(true);
+    });
+
     it("follows no session when the Claude Code provider is off, and says so", async () => {
       registry("idle");
       const { ready, captured } = start({ "providers.enabled": { "Claude Code Extension": false } });

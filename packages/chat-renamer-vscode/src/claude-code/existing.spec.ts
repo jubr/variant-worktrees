@@ -172,4 +172,58 @@ describe("the existing Claude Code sessions run", () => {
     const [a, b] = await Promise.all([existing.run("startup"), existing.run("command")]);
     expect([a.kind, b.kind]).toEqual(["done", "done"]);
   });
+
+  describe("telling the host", () => {
+    it("hands over the sessions of the window with their titles after the renames", async () => {
+      session(1, slash("abc"), 2);
+      session(2, "fix the build", 3);
+      session(3, slash("old"), 20);
+      session(4, slash("abc"), 2, "/work/other");
+      const told: Array<{ chats: unknown; window: unknown }> = [];
+
+      await runner({ onSessions: (chats, window) => void told.push({ chats, window }) }).run("startup");
+
+      expect(told).toHaveLength(1);
+      expect(told[0]?.chats).toEqual([{ sessionId: id(1), title: "abc" }, { sessionId: id(2) }]);
+      expect(told[0]?.window).toEqual({
+        notBeforeMs: NOW - 7 * DAY,
+        startedAtMs: NOW,
+        days: 7,
+        trigger: "startup",
+      });
+    });
+
+    it("hands over a session an earlier run examined too", async () => {
+      session(1, slash("abc"), 2);
+      const told: string[][] = [];
+      const existing = runner({ onSessions: (chats) => void told.push(chats.map((chat) => chat.sessionId)) });
+
+      await existing.run("startup");
+      await existing.run("setting changed");
+
+      expect(told).toEqual([[id(1)], [id(1)]]);
+    });
+
+    it("is not told when the window is 0, and a failure of the host is logged only", async () => {
+      session(1, slash("abc"), 2);
+      let calls = 0;
+      days = 0;
+      await runner({
+        onSessions: () => {
+          calls += 1;
+        },
+      }).run("startup");
+      expect(calls).toBe(0);
+
+      days = 7;
+      const outcome = await runner({
+        onSessions: () => {
+          throw new Error("boom");
+        },
+      }).run("startup");
+
+      expect(outcome.kind).toBe("done");
+      expect(captured.entries.some((entry) => entry.level === "error" && entry.message.includes("boom"))).toBe(true);
+    });
+  });
 });
