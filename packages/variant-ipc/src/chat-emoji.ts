@@ -1,5 +1,5 @@
 import { logD } from "variant-log";
-import { connect, type IpcClient, socketPath } from "./index.js";
+import { connect, type IpcClient, socketPaths } from "./index.js";
 
 /** How long the editor has to answer `setChatEmoji`. */
 export const CHAT_EMOJI_MS = 5000;
@@ -35,7 +35,7 @@ export const requestChatEmoji =
     const request = { name: "setChatEmoji", args: { chatId, emoji } };
     let client: IpcClient;
     try {
-      client = await connect(socketPath(directory));
+      client = await connect(socketPaths(directory));
     } catch (error) {
       const reason = `no editor: ${connectReason(error)}`;
       logD(`recv failed: ${reason}`, { step: "ipc" });
