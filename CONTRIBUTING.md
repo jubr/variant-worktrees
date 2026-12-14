@@ -50,6 +50,7 @@ Behavior changes follow red-green-refactor:
   Some duplication between the `*.vscode` packages is allowed.
 - The extension's tests run against `packages/variant-vscode/src/test/mock-vscode.ts`: add the part of the VS Code API a test needs to that mock.
 - A new transport MUST pass the shared describeTransportContract` suite of `variant-ui/testing`.
+- Bump `minimumVariantVersion` in `packages/variant-vscode/src/variant-version.ts` when the extension starts to rely on CLI behavior that older releases lack; the extension warns when the workspace's `variant` is older.
 - Documentation-only baseline changes do not require new product tests, but they must run the existing checks cited as evidence by the selected OpenSpec change.
 
 ## Documenting new commands and functionality

@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { LogLevel, log, platformToken, setLogSink } from "variant-api";
 import * as vscode from "vscode";
 import { activate, deactivate } from "./extension.ts";
+import { setVariantVersionRunner } from "./variant-version.ts";
 
 const registerCommand = spyOn(vscode.commands, "registerCommand");
 const getCommands = spyOn(vscode.commands, "getCommands");
@@ -430,6 +431,63 @@ describe("extension", () => {
       expect(createTreeView.mock.calls.map((call) => call[0])).toEqual(["variant.variants", "variant.worktrees"]);
       expect(ids.filter((id) => id === "variant.play")).toEqual(["variant.play"]);
       expect(ids).toEqual(expect.arrayContaining(["variant.play", "variant.stop", "variant.implode"]));
+    });
+
+    describe("variant command version", () => {
+      const settle = async (ready: () => boolean): Promise<void> => {
+        for (let attempt = 0; attempt < 100 && !ready(); attempt += 1) {
+          await Bun.sleep(10);
+        }
+      };
+
+      it("warns when Mise provides an older variant command, without delaying the activation", async () => {
+        const showWarning = spyOn(vscode.window, "showWarningMessage");
+        showWarning.mockClear();
+        const commands: string[][] = [];
+        let answerVersion: (value: string) => void = () => {};
+        setVariantVersionRunner((_binary, args) => {
+          commands.push(args);
+          return args[0] === "x" ? new Promise<string>((resolve) => (answerVersion = resolve)) : Promise.resolve("[]");
+        });
+        const binary = join(mkdtempSync(join("/tmp", "variant-vscode-mise-")), "mise");
+        writeFileSync(binary, "#!/bin/sh\n", { mode: 0o755 });
+        const configuration = spyOn(vscode.workspace, "getConfiguration").mockReturnValue({
+          get: (key: string) => (key === "mise.binPath" ? binary : undefined),
+        } as unknown as vscode.WorkspaceConfiguration);
+        vscode.workspace.workspaceFolders = [{ uri: { fsPath: "/tmp/variant-vscode-no-config" } }];
+        try {
+          await activate(extensionContext);
+          expect(showWarning.mock.calls.some((call) => String(call[0]).includes("variant command"))).toBe(false);
+
+          answerVersion("0.0.1 (2026-01-01)\n");
+          const versionWarnings = () =>
+            showWarning.mock.calls.filter((call) => String(call[0]).includes("variant command"));
+          await settle(() => versionWarnings().length > 0);
+
+          expect(commands[0]).toEqual(["x", "--", "variant", "--version"]);
+          expect(versionWarnings()).toHaveLength(1);
+          expect(String(versionWarnings()[0]?.[0])).toContain("0.0.1");
+          expect(versionWarnings()[0]?.[1]).toBe("mise upgrade");
+        } finally {
+          configuration.mockRestore();
+          vscode.workspace.workspaceFolders = undefined;
+          rmSync(join(binary, ".."), { recursive: true, force: true });
+        }
+      });
+
+      it("does not run the check without a workspace folder", async () => {
+        const commands: string[][] = [];
+        setVariantVersionRunner(async (_binary, args) => {
+          commands.push(args);
+          return "0.0.1\n";
+        });
+        vscode.workspace.workspaceFolders = undefined;
+
+        await activate(extensionContext);
+        await Bun.sleep(20);
+
+        expect(commands).toEqual([]);
+      });
     });
 
     it("registers no Variants view without a workspace folder", () => {
