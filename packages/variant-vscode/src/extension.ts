@@ -1,12 +1,15 @@
 import { readFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   createExtensionLog,
   cursorStateDbPath,
   readFirstPrompt,
+  readProviders,
   readUserPrompts,
   registerChatRenamer,
+  resolveClaudeConfigHome,
 } from "chat-renamer";
 import {
   type LogEvent,
@@ -19,7 +22,8 @@ import {
 } from "variant-api";
 import { resolveMiseBinary } from "variant-config";
 import * as vscode from "vscode";
-import { createChatPhaseTracker } from "./cursor/chat-phase-harvest.ts";
+import { createClaudeHarvestHost } from "./claude-code/harvest-host.ts";
+import { createChatPhaseTracker, createWriteQueue } from "./cursor/chat-phase-harvest.ts";
 import { formatProbeReport } from "./cursor/cursor-command-probe.ts";
 import { formatVariantLog, isListCommandLog } from "./format-log.ts";
 import { bindSockets, runSetChatEmoji, stopSockets } from "./ipc.ts";
@@ -98,10 +102,15 @@ export const activate = (context: vscode.ExtensionContext): Promise<void> => {
   // chat is in the window of `variant.renameExistingDays`; a chat
   // that a `setChatEmoji` request marks is recorded with the phase of its emoji. The harvest logs under `[harvest]`;
   // the recording logs under `[phase]`.
+  // The chats of both editors write the same variant state, so their trackers share one queue.
+  const writeQueue = createWriteQueue();
+  const fileConfig = chatRenamerConfigFor(workspaceRoot);
+  const cursorProviderOn = (): boolean => readProviders("variant", fileConfig)["Cursor/Grok Build IDE"];
   const phases =
     workspaceRoot === undefined
       ? undefined
       : createChatPhaseTracker({
+          queue: writeQueue,
           client: () => loadVariantClient(workspaceRoot, miseBinPathSetting)(),
           readPrompts: async (sessionId) =>
             (await readUserPrompts({ dbPath: cursorStateDbPath(context.globalStorageUri.fsPath), sessionId })).prompts,
@@ -111,12 +120,31 @@ export const activate = (context: vscode.ExtensionContext): Promise<void> => {
           setEmoji: async (chatId, emoji) => ({ title: await runSetChatEmoji(chatId, emoji) }),
           log,
         });
+  // Claude Code sessions get their phase the same way, from the title the renamer follows and from the window of
+  // `variant.renameExistingDays`. The renamer reports nothing while `Claude Code Extension` is cleared in
+  // `variant.providers.enabled`.
+  const claudeConfigHome = (): string =>
+    resolveClaudeConfigHome({
+      home: homedir(),
+      env: process.env,
+      settingVariables: vscode.workspace.getConfiguration("claudeCode").get("environmentVariables") as never,
+    });
+  const claudePhases =
+    workspaceRoot === undefined
+      ? undefined
+      : createChatPhaseTracker({
+          editor: "claudeCode",
+          queue: writeQueue,
+          client: () => loadVariantClient(workspaceRoot, miseBinPathSetting)(),
+          ...createClaudeHarvestHost({ configHome: claudeConfigHome }),
+          log,
+        });
   registerChatRenamer(context, {
     commandPrefix: "variant",
     configSection: "variant",
     // The chatRenamer section of variants.yaml over `variant.prefix` as the worktree prefix; settings the user set
     // explicitly in the editor still win.
-    fileConfig: chatRenamerConfigFor(workspaceRoot),
+    fileConfig,
     log,
     ...(phases === undefined
       ? {}
@@ -125,6 +153,13 @@ export const activate = (context: vscode.ExtensionContext): Promise<void> => {
           // The chats of the window of `variant.renameExistingDays` get a phase too, at startup and when it changes.
           onExistingChats: (chats, { notBeforeMs, days, trigger }) =>
             phases.harvestWithin(chats, { notBeforeMs, days, trigger }),
+        }),
+    ...(claudePhases === undefined
+      ? {}
+      : {
+          onClaudeTitle: ({ sessionId, title }) => claudePhases.harvest({ sessionId, title }),
+          onClaudeExistingChats: (chats, { notBeforeMs, days, trigger }) =>
+            claudePhases.harvestWithin(chats, { notBeforeMs, days, trigger }),
         }),
   });
   if (workspaceRoot !== undefined) {
@@ -146,7 +181,13 @@ export const activate = (context: vscode.ExtensionContext): Promise<void> => {
       void stopSockets();
     },
   });
-  return bindSockets(showLog, phases === undefined ? {} : { onChatEmoji: phases.record });
+  // A `setChatEmoji` request marks a Cursor chat, so it is recorded only while that provider is on.
+  return bindSockets(
+    showLog,
+    phases === undefined
+      ? {}
+      : { onChatEmoji: (chat) => (cursorProviderOn() ? phases.record(chat) : Promise.resolve()) },
+  );
 };
 
 export const deactivate = (): Promise<void> => {
