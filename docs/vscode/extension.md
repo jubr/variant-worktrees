@@ -120,6 +120,8 @@ See [configuration](/chat-renamer/configuration).
 
 ### Claude Code
 
+What each provider does, and how to opt out, is in [Providers](./providers).
+
 Claude Code sessions work in VS Code and in Cursor, with no hook and no private API.
 The extension reads the registry (`sessions/<pid>.json`) and the transcripts that Claude Code keeps under its config home, and writes a new title as a `custom-title` line in a transcript.
 
