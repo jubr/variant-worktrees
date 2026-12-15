@@ -1,0 +1,249 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>tree icon center proof</title>
+    <style>
+      body { margin: 16px; background: #1e1e1e; color: #ddd; font: 13px/1.4 ui-sans-serif, system-ui, sans-serif; }
+      h1 { font-size: 18px; font-weight: 600; margin: 0 0 8px; }
+      p { margin: 0 0 16px; color: #aaa; max-width: 820px; }
+      table { border-collapse: collapse; }
+      th, td { vertical-align: top; padding: 8px; border-bottom: 1px solid #333; }
+      th { text-align: left; color: #888; font-weight: 500; }
+      .cell { width: 132px; }
+      canvas { display: block; width: 128px; height: 128px; background: #000; }
+      .live { width: 64px; height: 64px; background: #000; margin-top: 6px; }
+      .num { font: 11px/1.3 ui-monospace, monospace; color: #ccc; margin-top: 4px; white-space: pre; }
+      .name { font-weight: 600; }
+      .sub { color: #888; }
+    </style>
+  </head>
+  <body>
+    <h1>Tree-slot rasters, nearest-neighbor ×4</h1>
+    <p>
+      Each square is the 16px icon rasterized at 32 device pixels (a 2× tree slot), then scaled ×4 with smoothing off.
+      Red crosshair is the square center. Cyan dot is the ink bounding-box center. The 64px square under it is a live SVG reflow at 4×.
+    </p>
+    <div id="root">measuring</div>
+    <script>
+      const FILL_DIST = 48;
+
+      const sized = (svg, px) =>
+        svg.replace(/width="[^"]+"/, `width="${px}"`).replace(/height="[^"]+"/, `height="${px}"`);
+
+      const loadImage = async (svg) => {
+        const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        try {
+          const img = new Image();
+          img.decoding = "sync";
+          await new Promise((resolve, reject) => {
+            img.onload = resolve;
+            img.onerror = () => reject(new Error("svg image failed"));
+            img.src = url;
+          });
+          await img.decode();
+          return img;
+        } finally {
+          URL.revokeObjectURL(url);
+        }
+      };
+
+      const raster = async (svg, px) => {
+        const img = await loadImage(sized(svg, px));
+        const canvas = document.createElement("canvas");
+        canvas.width = px;
+        canvas.height = px;
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        ctx.drawImage(img, 0, 0, px, px);
+        return { canvas, data: ctx.getImageData(0, 0, px, px).data };
+      };
+
+      const analyze = (data, size, fill) => {
+        let n = 0;
+        let minX = size;
+        let minY = size;
+        let maxX = -1;
+        let maxY = -1;
+        let sumX = 0;
+        let sumY = 0;
+        for (let y = 0; y < size; y++) {
+          for (let x = 0; x < size; x++) {
+            const i = (y * size + x) * 4;
+            const dist =
+              Math.abs(data[i] - fill[0]) + Math.abs(data[i + 1] - fill[1]) + Math.abs(data[i + 2] - fill[2]);
+            if (data[i + 3] < 200 || dist < FILL_DIST) continue;
+            if (x < minX) minX = x;
+            if (y < minY) minY = y;
+            if (x > maxX) maxX = x;
+            if (y > maxY) maxY = y;
+            sumX += x + 0.5;
+            sumY += y + 0.5;
+            n++;
+          }
+        }
+        if (n === 0) return { n: 0 };
+        const scale = size / 16;
+        const bboxCx = (minX + maxX + 1) / 2 / scale;
+        const bboxCy = (minY + maxY + 1) / 2 / scale;
+        const massCx = sumX / n / scale;
+        const massCy = sumY / n / scale;
+        const round = (value) => Math.round(value * 100) / 100;
+        return {
+          n,
+          dx: round(bboxCx - 8),
+          dy: round(bboxCy - 8),
+          massDx: round(massCx - 8),
+          massDy: round(massCy - 8),
+          boxW: round((maxX - minX + 1) / scale),
+          boxH: round((maxY - minY + 1) / scale),
+          bboxCx: round(bboxCx),
+          bboxCy: round(bboxCy),
+        };
+      };
+
+      const present = (source, stats) => {
+        const factor = 4;
+        const out = document.createElement("canvas");
+        out.width = source.width * factor;
+        out.height = source.height * factor;
+        const ctx = out.getContext("2d");
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(source, 0, 0, out.width, out.height);
+        const c = out.width / 2;
+        ctx.strokeStyle = "rgba(255,70,70,0.95)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(c + 0.5, 0);
+        ctx.lineTo(c + 0.5, out.height);
+        ctx.moveTo(0, c + 0.5);
+        ctx.lineTo(out.width, c + 0.5);
+        ctx.stroke();
+        if (stats.n > 0) {
+          const x = (stats.bboxCx / 16) * out.width;
+          const y = (stats.bboxCy / 16) * out.height;
+          ctx.fillStyle = "rgba(0,220,220,0.95)";
+          ctx.fillRect(Math.round(x) - 2, Math.round(y) - 2, 4, 4);
+        }
+        return out;
+      };
+
+      const liveSvg = (svg) => {
+        const wrap = document.createElement("div");
+        wrap.className = "live";
+        wrap.innerHTML = sized(svg, 64);
+        const el = wrap.querySelector("svg");
+        el.setAttribute("width", "64");
+        el.setAttribute("height", "64");
+        el.style.display = "block";
+        return wrap;
+      };
+
+      const measureMethod = async (svg, fill) => {
+        const slot32 = await raster(svg, 32);
+        const slot16 = await raster(svg, 16);
+        const reflow64 = await raster(svg, 64);
+        const stats32 = analyze(slot32.data, 32, fill);
+        return {
+          slot16: analyze(slot16.data, 16, fill),
+          slot32: stats32,
+          reflow64: analyze(reflow64.data, 64, fill),
+          png: present(slot32.canvas, stats32).toDataURL("image/png"),
+        };
+      };
+
+      const main = async () => {
+        const payload = await (await fetch("./cases.json")).json();
+        const calib = [];
+        for (const item of payload.calib) {
+          const measured = await measureMethod(item.svg, item.fill);
+          calib.push({
+            id: item.id,
+            expect: item.expect,
+            slot32: measured.slot32,
+            png: measured.png,
+          });
+        }
+        const rows = [];
+        for (const row of payload.rows) {
+          const methods = {};
+          for (const method of row.methods) {
+            methods[method.id] = await measureMethod(method.svg, row.fill);
+          }
+          rows.push({
+            emoji: row.emoji,
+            name: row.name,
+            phase: row.phase,
+            theme: row.theme,
+            methods,
+            markup: Object.fromEntries(row.methods.map((method) => [method.id, method.svg])),
+          });
+        }
+        window.__PROOF__ = { dpr: devicePixelRatio, calib, rows };
+        paint(payload, window.__PROOF__);
+      };
+
+      const paint = (payload, proof) => {
+        const root = document.getElementById("root");
+        root.textContent = "";
+        const calibLine = document.createElement("p");
+        calibLine.textContent = proof.calib
+          .map((item) => `${item.id} bbox dx ${item.slot32.dx} dy ${item.slot32.dy} (expect ${item.expect.dx}, ${item.expect.dy}) n=${item.slot32.n}`)
+          .join(" · ");
+        root.appendChild(calibLine);
+
+        const table = document.createElement("table");
+        const head = document.createElement("tr");
+        for (const label of ["Glyph", "Manual fit", "50% anchor", "50% + central", "x=8 y=8 central"]) {
+          const th = document.createElement("th");
+          th.textContent = label;
+          head.appendChild(th);
+        }
+        table.appendChild(head);
+
+        for (const row of proof.rows) {
+          const source = payload.rows.find((item) => item.name === row.name);
+          const tr = document.createElement("tr");
+          const label = document.createElement("td");
+          label.innerHTML = `<div class="name">${row.emoji} ${row.name}</div><div class="sub">${row.phase} · ${row.theme}</div>`;
+          tr.appendChild(label);
+          for (const method of source.methods) {
+            const td = document.createElement("td");
+            td.className = "cell";
+            const stats = row.methods[method.id].slot32;
+            td.appendChild(presentFromPng(row.methods[method.id].png));
+            const num = document.createElement("div");
+            num.className = "num";
+            num.textContent =
+              stats.n === 0
+                ? "no ink"
+                : `bbox ${fmt(stats.dx)} ${fmt(stats.dy)}\nmass ${fmt(stats.massDx)} ${fmt(stats.massDy)}\nbox ${stats.boxW}×${stats.boxH}`;
+            td.appendChild(num);
+            td.appendChild(liveSvg(method.svg));
+            tr.appendChild(td);
+          }
+          table.appendChild(tr);
+        }
+        root.appendChild(table);
+      };
+
+      const presentFromPng = (png) => {
+        const img = new Image();
+        img.src = png;
+        img.width = 128;
+        img.height = 128;
+        img.style.width = "128px";
+        img.style.height = "128px";
+        img.style.imageRendering = "pixelated";
+        return img;
+      };
+
+      const fmt = (value) => `${value > 0 ? "+" : ""}${value.toFixed(2)}`;
+
+      main().catch((error) => {
+        document.getElementById("root").textContent = String(error);
+        window.__PROOF__ = { error: String(error) };
+      });
+    </script>
+  </body>
+</html>

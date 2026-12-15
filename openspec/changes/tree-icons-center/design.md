@@ -1,6 +1,6 @@
 ## Context
 
-See [proposal.md](proposal.md) for why. `treeIconSvg` builds the row icon. The emoji is one `<text>` node, `font-size` 12, `text-anchor` middle, `dominant-baseline` central, inside a 16×16 square. A table gives each default phase emoji its own `x` and `y`. A variation selector is stripped before that lookup. An emoji with no entry stays at `8,8`. The mark path is unchanged.
+See [proposal.md](proposal.md) for why. The rasters, blue crosshairs, and sidebar shots are in [proof/index.html](proof/index.html). [proof/measure.html](proof/measure.html) and [proof/zoom.html](proof/zoom.html) measured the ink box. `treeIconSvg` builds the row icon. The emoji is one `<text>` node, `font-size` 12, `text-anchor` middle, `dominant-baseline` central, inside a 16×16 square. A table gives each default phase emoji its own `x` and `y`. A variation selector is stripped before that lookup. An emoji with no entry stays at `8,8`. The mark path is unchanged.
 
 ## Goals / Non-Goals
 

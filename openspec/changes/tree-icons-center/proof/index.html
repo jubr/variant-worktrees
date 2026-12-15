@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Phase icon centering</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #1e1e1e;
+        --text: #d4d4d4;
+        --muted: #9d9d9d;
+        --line: #333;
+        --cross: #3794ff;
+        --warn: #d7ba7d;
+        --ok: #89d185;
+        --bad: #f48771;
+        --info: #9cdcfe;
+      }
+      body {
+        margin: 24px auto;
+        max-width: 980px;
+        background: var(--bg);
+        color: var(--text);
+        font: 14px/1.45 ui-sans-serif, system-ui, sans-serif;
+      }
+      h1 { font-size: 28px; font-weight: 650; margin: 0 0 8px; }
+      h2 { font-size: 20px; font-weight: 650; margin: 0; }
+      h3 { font-size: 14px; font-weight: 650; margin: 0; }
+      p { margin: 0; }
+      a { color: var(--cross); }
+      .stack { display: flex; flex-direction: column; gap: 20px; }
+      .block { display: flex; flex-direction: column; gap: 10px; }
+      .row { display: flex; gap: 16px; align-items: center; }
+      .row.start { align-items: flex-start; }
+      .muted { color: var(--muted); font-size: 12px; }
+      .callout {
+        border: 1px solid var(--line);
+        border-left-width: 3px;
+        border-radius: 6px;
+        padding: 10px 12px;
+      }
+      .callout strong { display: block; margin-bottom: 4px; }
+      .callout.warn { border-left-color: var(--warn); }
+      .callout.ok { border-left-color: var(--ok); }
+      .callout.info { border-left-color: var(--info); }
+      .stats { display: flex; gap: 12px; flex-wrap: wrap; }
+      .stat {
+        min-width: 180px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 10px 12px;
+      }
+      .stat b { display: block; font-size: 22px; }
+      .stat.warn b { color: var(--warn); }
+      .stat.bad b { color: var(--bad); }
+      .stat.ok b { color: var(--ok); }
+      .tree {
+        width: 210px;
+        background: #f3f3f3;
+        color: #333;
+        border: 1px solid #ddd;
+      }
+      .tree-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding-left: 8px;
+      }
+      .sq { position: relative; width: 64px; height: 64px; flex: none; }
+      .sq svg { position: absolute; inset: 0; width: 64px; height: 64px; display: block; }
+      .peek { display: flex; flex-direction: column; gap: 4px; }
+      .peek .frame { position: relative; }
+      .peek canvas { display: block; image-rendering: pixelated; }
+      .peek svg { position: absolute; inset: 0; pointer-events: none; }
+      .col { width: 64px; }
+      .name { width: 120px; }
+      table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+      th, td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: right; }
+      th:first-child, td:first-child { text-align: left; }
+      th { color: var(--muted); font-weight: 500; }
+      tr:nth-child(even) td { background: #252526; }
+      .shots { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+      .shots img { background: #fff; max-width: 280px; height: auto; }
+      .links { display: flex; gap: 16px; }
+    </style>
+  </head>
+  <body>
+    <div id="app" class="stack"></div>
+    <script>
+      const DARK = "#3C3C3C";
+      const LIGHT = "#D4D4D4";
+      const CROSS = "#3794ff";
+
+      const glyphs = [
+        { phase: "start", emoji: "\u25B6\uFE0F", anchorX: 9.5, anchorY: 8.5, manual: [1.5, 0], baseline: [0, -3.25], central: [0, -0.5], fill: DARK },
+        { phase: "start-done", emoji: "\u23EF\uFE0F", anchorX: 9.5, anchorY: 8.5, manual: [1.5, 0], baseline: [0, -3.25], central: [0, -0.5], fill: DARK },
+        { phase: "iterate", emoji: "\u{1F528}", anchorX: 9.75, anchorY: 8.75, manual: [1.75, 0.25], baseline: [-0.25, -3.5], central: [-0.25, -0.75], fill: DARK },
+        { phase: "iterate-done", emoji: "\u{1F9EA}", anchorX: 9.25, anchorY: 8.5, manual: [1.75, 0], baseline: [0.25, -3.25], central: [0.25, -0.5], fill: DARK },
+        { phase: "pipeline", emoji: "\u{1F6A6}", anchorX: 9.25, anchorY: 8.5, manual: [1.75, 0], baseline: [0.25, -3.25], central: [0.25, -0.5], fill: DARK },
+        { phase: "pipeline-done", emoji: "\u{1F7E2}", anchorX: 9.5, anchorY: 8.5, manual: [1.5, 0], baseline: [0, -3.25], central: [0, -0.5], fill: DARK },
+        { phase: "wrapup", emoji: "\u{1F4E6}", anchorX: 9.5, anchorY: 8.5, manual: [1.5, 0], baseline: [0, -3.25], central: [0, -0.5], fill: DARK },
+        { phase: "wrapup-done", emoji: "\u{1F381}", anchorX: 9.5, anchorY: 8.5, manual: [1.5, 0], baseline: [0, -3.25], central: [0, -0.5], fill: DARK },
+      ];
+
+      const lightHammer = {
+        phase: "iterate",
+        emoji: "\u{1F528}",
+        anchorX: 9.75,
+        anchorY: 8.75,
+        manual: [2, 0.5],
+        baseline: [0, -3.25],
+        central: [0, -0.5],
+        fill: LIGHT,
+      };
+
+      /** Ink center at 16px, 19px (one zoom), and 32px. Second pair is y=8.5. */
+      const nudge = [
+        { phase: "start", emoji: "\u25B6\uFE0F", s16: [[0.5, -0.5], [0.5, 0.5]], s19: [[0.42, -0.42], [0.42, 0.42]], s32: [[0, -0.5], [0, 0]] },
+        { phase: "start-done", emoji: "\u23EF\uFE0F", s16: [[0.5, -0.5], [0.5, 0.5]], s19: [[0.42, -0.42], [0.42, 0.42]], s32: [[0, -0.5], [0, 0]] },
+        { phase: "iterate", emoji: "\u{1F528}", s16: [[0, -1], [0, 0]], s19: [[0, -0.84], [0, 0]], s32: [[-0.25, -0.75], [-0.25, -0.25]] },
+        { phase: "iterate-done", emoji: "\u{1F9EA}", s16: [[1, -0.5], [1, 0.5]], s19: [[0.84, -0.42], [0.84, 0.42]], s32: [[0.25, -0.5], [0.25, 0]] },
+        { phase: "pipeline", emoji: "\u{1F6A6}", s16: [[0.5, -0.5], [0.5, 0.5]], s19: [[0.42, -0.42], [0.42, 0.42]], s32: [[0.25, -0.5], [0.25, 0]] },
+        { phase: "pipeline-done", emoji: "\u{1F7E2}", s16: [[0.5, -0.5], [0.5, 0.5]], s19: [[0.42, -0.42], [0.42, 0.42]], s32: [[0, -0.5], [0, 0]] },
+        { phase: "wrapup", emoji: "\u{1F4E6}", s16: [[0.5, -0.5], [0.5, 0.5]], s19: [[0.42, -0.42], [0.42, 0.42]], s32: [[0, -0.5], [0, 0]] },
+        { phase: "wrapup-done", emoji: "\u{1F381}", s16: [[0.5, -0.5], [0.5, 0.5]], s19: [[0.42, -0.42], [0.42, 0.42]], s32: [[0, -0.5], [0, 0]] },
+      ];
+
+      const el = (tag, attrs = {}, children = []) => {
+        const node = document.createElement(tag);
+        for (const [key, value] of Object.entries(attrs)) {
+          if (key === "class") node.className = value;
+          else if (key === "html") node.innerHTML = value;
+          else node.setAttribute(key, value);
+        }
+        for (const child of children) node.append(child);
+        return node;
+      };
+
+      const text = (tag, value, attrs) => el(tag, attrs, [document.createTextNode(value)]);
+
+      const meanError = (samples, key) => {
+        const total = samples.reduce((sum, sample) => sum + Math.hypot(sample[key][0], sample[key][1]), 0);
+        return `${(total / samples.length).toFixed(2)}px`;
+      };
+
+      const signed = (value) => {
+        const body = value.toFixed(2);
+        return value > 0 ? `+${body}` : body;
+      };
+
+      const pair = (dx, dy) => `${signed(dx)}, ${signed(dy)}`;
+
+      const iconSvg = ({ emoji, fill, x, y, central, px, filterId }) =>
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="${px}" height="${px}"><defs><filter id="${filterId}"><feColorMatrix type="saturate" values="0.5"/></filter></defs><rect width="16" height="16" fill="${fill}"/><text filter="url(#${filterId})" x="${x}" y="${y}" text-anchor="middle"${central ? ' dominant-baseline="central"' : ""} font-size="12">${emoji}</text></svg>`;
+
+      const svgMarkup = (markup) => {
+        const wrap = document.createElement("div");
+        wrap.innerHTML = markup;
+        return wrap.firstElementChild;
+      };
+
+      const crosshair = (size) =>
+        svgMarkup(
+          `<svg viewBox="0 0 16 16" width="${size}" height="${size}" aria-hidden="true"><line x1="8" y1="0" x2="8" y2="16" stroke="${CROSS}" stroke-width="0.25"/><line x1="0" y1="8" x2="16" y2="8" stroke="${CROSS}" stroke-width="0.25"/></svg>`,
+        );
+
+      const phaseSquare = (sample, mode, filterId) => {
+        const manual = mode === "manual";
+        const x = manual ? sample.anchorX : "50%";
+        const y = manual ? sample.anchorY : "50%";
+        const wrap = el("div", { class: "sq" });
+        wrap.insertAdjacentHTML(
+          "beforeend",
+          iconSvg({
+            emoji: sample.emoji,
+            fill: sample.fill,
+            x,
+            y,
+            central: mode !== "baseline",
+            px: 64,
+            filterId,
+          }),
+        );
+        wrap.append(crosshair(64));
+        return wrap;
+      };
+
+      const drawSlot = (canvas, { emoji, y, px, fill }) => {
+        const svg = iconSvg({ emoji, fill, x: "50%", y, central: true, px, filterId: "s" });
+        const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
+        const img = new Image();
+        img.onload = () => {
+          const ctx = canvas.getContext("2d");
+          ctx.clearRect(0, 0, px, px);
+          ctx.drawImage(img, 0, 0, px, px);
+          URL.revokeObjectURL(url);
+        };
+        img.src = url;
+      };
+
+      const slotCanvas = (spec) => {
+        const canvas = el("canvas", { width: String(spec.px), height: String(spec.px), "aria-label": `${spec.px}px slot` });
+        canvas.style.width = `${spec.display ?? spec.px}px`;
+        canvas.style.height = `${spec.display ?? spec.px}px`;
+        if (spec.pixelated) canvas.style.imageRendering = "pixelated";
+        drawSlot(canvas, spec);
+        return canvas;
+      };
+
+      const sidebar = (y, px, rowHeight, fontSize) => {
+        const list = el("div", { class: "tree" });
+        for (const sample of nudge) {
+          const row = el("div", { class: "tree-row" });
+          row.style.height = `${rowHeight}px`;
+          row.append(
+            slotCanvas({ emoji: sample.emoji, y, px, fill: LIGHT, pixelated: true }),
+            text("span", sample.phase, { style: `font-size:${fontSize}px;line-height:${rowHeight}px` }),
+          );
+          list.append(row);
+        }
+        return list;
+      };
+
+      const pixelPeek = (emoji, y, px, label) => {
+        const display = px * 4;
+        const frame = el("div", { class: "frame" });
+        frame.style.width = `${display}px`;
+        frame.style.height = `${display}px`;
+        frame.append(slotCanvas({ emoji, y, px, fill: DARK, display, pixelated: true }));
+        frame.append(
+          svgMarkup(
+            `<svg width="${display}" height="${display}" aria-hidden="true"><line x1="${display / 2}" y1="0" x2="${display / 2}" y2="${display}" stroke="${CROSS}" stroke-width="1"/><line x1="0" y1="${display / 2}" x2="${display}" y2="${display / 2}" stroke="${CROSS}" stroke-width="1"/></svg>`,
+          ),
+        );
+        return el("div", { class: "peek" }, [frame, text("div", label, { class: "muted" })]);
+      };
+
+      const heads = () =>
+        el("div", { class: "row" }, [
+          el("div", { class: "name" }),
+          text("div", "Manual fit", { class: "muted col" }),
+          text("div", "50% anchor", { class: "muted col" }),
+          text("div", "50% + central", { class: "muted col" }),
+        ]);
+
+      const glyphRow = (sample, idPrefix) =>
+        el("div", { class: "row" }, [
+          el("div", { class: "name" }, [
+            text("div", sample.phase, { style: "font-weight:650" }),
+            text("div", sample.fill === LIGHT ? "light square" : "dark square", { class: "muted" }),
+          ]),
+          phaseSquare(sample, "manual", `${idPrefix}-manual`),
+          phaseSquare(sample, "baseline", `${idPrefix}-baseline`),
+          phaseSquare(sample, "central", `${idPrefix}-central`),
+        ]);
+
+      const table = (headers, rows) => {
+        const node = el("table");
+        node.append(el("tr", {}, headers.map((header, index) => text("th", header, index === 0 ? {} : {}))));
+        for (const row of rows) node.append(el("tr", {}, row.map((cell) => text("td", cell))));
+        return node;
+      };
+
+      const app = document.getElementById("app");
+      app.append(
+        el("div", { class: "block" }, [
+          text("h1", "Phase icon centering"),
+          text(
+            "p",
+            "Default phase emoji, font-size 12 inside the 16px tree square, saturation 0.5. The blue crosshair is the square center. Offsets are the ink-box center minus that center, in 16px user units. Measured in Chromium, SVG-as-image, 15 Dec 2026. This change locks x=8 y=8.5 because that centers the 32px backing store.",
+          ),
+        ]),
+        el("div", { class: "callout warn" }, [
+          text("strong", "Posted 50% anchor does not center"),
+          text(
+            "p",
+            "text-anchor middle with x and y at 50%, and no dominant-baseline, puts the alphabetic baseline on the midline. The emoji sits about 3.3px high and is clipped by the top of the square.",
+          ),
+        ]),
+        el("div", { class: "callout ok" }, [
+          text("strong", "50% plus central baseline beats the manual table"),
+          text(
+            "p",
+            "dominant-baseline central makes 50% the same point as x=8 y=8. Mean bounding-box error on the eight dark glyphs is 0.55px, against 1.60px for the per-emoji fits. Those fits shove every glyph right. A half pixel of the central result stays high.",
+          ),
+        ]),
+        el("div", { class: "stats" }, [
+          el("div", { class: "stat warn" }, [text("b", meanError(glyphs, "manual")), text("span", "Manual fit, mean bbox error")]),
+          el("div", { class: "stat bad" }, [text("b", meanError(glyphs, "baseline")), text("span", "50% anchor, mean bbox error")]),
+          el("div", { class: "stat ok" }, [text("b", meanError(glyphs, "central")), text("span", "50% + central, mean bbox error")]),
+        ]),
+        el("div", { class: "callout info" }, [
+          text("strong", "y=8.5 centers the 2× store and mirrors the 16px error"),
+          text(
+            "p",
+            "y=8.5 moves the 16×16 ink from half a pixel high to half a pixel low. One zoom step (19px) does the same, −0.42 to +0.42. The distance to center stays put. That nudge zeros dy on a 32px backing store, the retina paint of this same 16px slot. The hammer is the exception: at 16px it sits a full pixel high, and y=8.5 centers that one glyph.",
+          ),
+        ]),
+        el("div", { class: "block" }, [
+          text("h2", "16×16, the unzoomed sidebar"),
+          text("p", "Light square, row height 22, icon 16. Bitmaps are 16 device pixels, shown 1:1. Shot is the unzoomed Variants tree.", { class: "muted" }),
+          el("div", { class: "shots" }, [
+            el("div", { class: "block" }, [text("h3", "50% + central"), sidebar("50%", 16, 22, 13)]),
+            el("div", { class: "block" }, [text("h3", "y = 8.5"), sidebar("8.5", 16, 22, 13)]),
+            el("figure", { class: "block" }, [
+              text("h3", "Sidebar, no zoom"),
+              el("img", { src: "assets/sidebar-unzoomed.png", alt: "Unzoomed Variants tree, 16px icons on 22px rows" }),
+            ]),
+          ]),
+        ]),
+        el("div", { class: "block" }, [
+          text("h2", "One UI zoom, ×1.2"),
+          text("p", "Window zoom +1 scales the 16px slot to 19.2px. Icons are re-rasterized at 19px, row height 26. Shot is that zoom, not a scaled copy of the 16px bitmap.", { class: "muted" }),
+          el("div", { class: "shots" }, [
+            el("div", { class: "block" }, [text("h3", "50% + central"), sidebar("50%", 19, 26, 16)]),
+            el("div", { class: "block" }, [text("h3", "y = 8.5"), sidebar("8.5", 19, 26, 16)]),
+            el("figure", { class: "block" }, [
+              text("h3", "Sidebar, one zoom"),
+              el("img", { src: "assets/sidebar-zoomed.png", alt: "Variants tree after one window zoom, about 19px icons" }),
+            ]),
+          ]),
+        ]),
+        el("div", { class: "block" }, [
+          text("h2", "Those rasters at 4×, nearest neighbor"),
+          text("p", "The 16px and 19px bitmaps enlarged ×4 with smoothing off, dark square. Blue crosshair is the square center. This is the tree-slot pixel grid, not a font reflow at 64px.", { class: "muted" }),
+          ...nudge
+            .filter((sample) => ["start", "iterate", "pipeline-done"].includes(sample.phase))
+            .map((sample) =>
+              el("div", { class: "block" }, [
+                text("div", sample.phase, { style: "font-weight:650" }),
+                el("div", { class: "row start" }, [
+                  pixelPeek(sample.emoji, "50%", 16, "16 · 50%"),
+                  pixelPeek(sample.emoji, "8.5", 16, "16 · y=8.5"),
+                  pixelPeek(sample.emoji, "50%", 19, "19 · 50%"),
+                  pixelPeek(sample.emoji, "8.5", 19, "19 · y=8.5"),
+                ]),
+              ]),
+            ),
+        ]),
+        table(
+          ["Phase", "16 · 50%", "16 · y=8.5", "19 · 50%", "19 · y=8.5", "32 · 50%", "32 · y=8.5"],
+          nudge.map((sample) => [
+            sample.phase,
+            pair(sample.s16[0][0], sample.s16[0][1]),
+            pair(sample.s16[1][0], sample.s16[1][1]),
+            pair(sample.s19[0][0], sample.s19[0][1]),
+            pair(sample.s19[1][0], sample.s19[1][1]),
+            pair(sample.s32[0][0], sample.s32[0][1]),
+            pair(sample.s32[1][0], sample.s32[1][1]),
+          ]),
+        ),
+        text("p", "32px is the 2× backing store of the 16px slot. y=8.5 centers that raster and mirrors the 16px and 19px error.", { class: "muted" }),
+        el("div", { class: "block" }, [
+          text("h2", "Dark squares at 4×"),
+          text("p", "SVG drawn at 64px, four times the tree slot. Blue crosshair is the viewBox center.", { class: "muted" }),
+          heads(),
+          ...glyphs.map((sample) => glyphRow(sample, sample.phase)),
+        ]),
+        el("div", { class: "block" }, [
+          text("h2", "Light square at 4×"),
+          heads(),
+          glyphRow(lightHammer, "iterate-light"),
+        ]),
+        el("div", { class: "block" }, [
+          text("h2", "Frozen 16px slots"),
+          text("p", "Same two lists, captured while measuring. Top is 50% + central. Bottom is y=8.5.", { class: "muted" }),
+          el("img", { src: "assets/slot-16.png", alt: "Captured 16px slots, 50% plus central above y=8.5" }),
+        ]),
+        el("div", { class: "block" }, [
+          text("h2", "Ink center on the 2× tree slot"),
+          text(
+            "p",
+            "dx, dy of the ink bounding-box center relative to the square center. Positive dx is right, positive dy is down. A calibration circle at 8,8 measured 0,0. A circle at 9.5,8.5 measured +1.50,+0.50. 50% + central matched x=8 y=8 on every glyph.",
+            { class: "muted" },
+          ),
+          table(
+            ["Phase", "Manual fit", "50% anchor", "50% + central", "Manual error", "50% error", "Central error"],
+            [...glyphs, lightHammer].map((sample) => [
+              sample.fill === LIGHT ? `${sample.phase} light` : sample.phase,
+              pair(sample.manual[0], sample.manual[1]),
+              pair(sample.baseline[0], sample.baseline[1]),
+              pair(sample.central[0], sample.central[1]),
+              Math.hypot(sample.manual[0], sample.manual[1]).toFixed(2),
+              Math.hypot(sample.baseline[0], sample.baseline[1]).toFixed(2),
+              Math.hypot(sample.central[0], sample.central[1]).toFixed(2),
+            ]),
+          ),
+        ]),
+        el("div", { class: "links" }, [
+          el("a", { href: "measure.html" }, [document.createTextNode("Ink measurement (red crosshair, cyan ink center)")]),
+          el("a", { href: "zoom.html" }, [document.createTextNode("16px and ×1.2 remeasure")]),
+        ]),
+      );
+    </script>
+  </body>
+</html>
