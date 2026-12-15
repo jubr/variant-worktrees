@@ -1522,7 +1522,9 @@ describe("trigger", () => {
       for (const listener of listeners) {
         listener({ affectsConfiguration: (section) => section === "variant" });
       }
-      await new Promise((resolve) => setTimeout(resolve, 25));
+      for (let waited = 0; existsSync(hookScript("variant")) && waited < 2000; waited += 25) {
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
 
       expect(existsSync(hookScript("variant"))).toBe(false);
     });
