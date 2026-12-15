@@ -78,6 +78,7 @@ $ variant create -s feature-42
 
 Created feature-42
 worktree:  /work/px/_v-feature-42
+maintree:  /work/px/main
 database:  postgres://app:***@127.0.0.1:5432/project_x
 schema:    v_feature_42
 ```
@@ -159,6 +160,7 @@ $ variant create -s feature-42
 
 Created feature-42
 worktree:  /work/px/_v-feature-42
+maintree:  /work/px/main
 database:  mysql://app:***@127.0.0.1:3306/project_x__v_feature_42
 ```
 
@@ -241,5 +243,6 @@ A variant other than `main` whose file would be the file of `main` fails with an
 ```text
 Created feature-42
 worktree:  /work/px/_v-feature-42
+maintree:  /work/px/main
 database:  .cache/variants/feature-42.sqlite
 ```

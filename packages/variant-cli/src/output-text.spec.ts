@@ -644,3 +644,97 @@ describe("config text color", () => {
     expect(stdoutColor({ isTTY: true }, { NO_COLOR: "" })).toBe(false);
   });
 });
+
+describe("maintree line", () => {
+  /** Specification: openspec/specs/variant-cli/variant-text/spec.md (Create, up and watch text name the main tree) */
+  const withMaintree = (command: string, result: unknown, maintree?: string): string =>
+    renderOutput(command, result, {
+      format: "text",
+      variantRoot: "/p",
+      ...(maintree === undefined ? {} : { maintree }),
+    });
+  const record = {
+    slug: "demo",
+    target: "v_demo",
+    type: "postgres",
+    database: "postgres://app:***@db.example:5432/app",
+    statePath: "/p/.cache/variants/demo.yaml",
+    worktree: "/p/_v-demo",
+    createdAt: "2026-11-01T10:00:00.000Z",
+    exists: true,
+  };
+  const started = {
+    slug: "demo",
+    mode: "up",
+    worktree: "/p/_v-demo",
+    target: "v_demo",
+    watches: {},
+    containers: [],
+    urls: {},
+    commands: [],
+    output: "",
+  };
+
+  it("follows worktree in create, aligned with it, before database", () => {
+    const out = withMaintree("create", record, "/p/main");
+
+    expect(out).toBe(
+      [
+        "Created demo",
+        "worktree:  /p/_v-demo",
+        "maintree:  /p/main",
+        "database:  postgres://app:***@db.example:5432/app",
+        "schema:    v_demo",
+      ].join("\n"),
+    );
+  });
+
+  it("follows worktree in up, before target", () => {
+    const out = withMaintree("up", started, "/p/main");
+
+    expect(out.split("\n").slice(0, 4)).toEqual([
+      "Started demo (up)",
+      "worktree:  /p/_v-demo",
+      "maintree:  /p/main",
+      "target:    v_demo",
+    ]);
+  });
+
+  it("follows worktree in the start block of watch", () => {
+    const out = withMaintree("watch", { ...started, mode: "watch", processes: [], exitCode: 0 }, "/p/main");
+
+    expect(out.split("\n").slice(0, 4)).toEqual([
+      "Started demo (watch)",
+      "worktree:  /p/_v-demo",
+      "maintree:  /p/main",
+      "target:    v_demo",
+    ]);
+  });
+
+  it("is left out for the main variant, whose worktree is the main tree", () => {
+    const main = { ...started, slug: "main", worktree: "/p/main" };
+
+    expect(withMaintree("watch", { ...main, mode: "watch", processes: [], exitCode: 0 }, "/p/main")).not.toContain(
+      "maintree:",
+    );
+  });
+
+  it("is not in status or list --verbose, whatever the options say", () => {
+    expect(withMaintree("status", record, "/p/main")).not.toContain("maintree:");
+    expect(
+      renderOutput("list", [record], { format: "text", variantRoot: "/p", verbose: true, maintree: "/p/main" }),
+    ).not.toContain("maintree:");
+  });
+
+  it("is no field of the JSON or YAML of create", () => {
+    for (const format of ["json", "yaml"] as const) {
+      const out = renderOutput("create", record, { format, variantRoot: "/p", maintree: "/p/main" });
+
+      expect(out).not.toContain("maintree");
+    }
+  });
+
+  it("is left out of create text when no main tree is given", () => {
+    expect(withMaintree("create", record)).not.toContain("maintree:");
+  });
+});

@@ -28,6 +28,7 @@ export const provisionVariant = async (
           { pullFf: options.pullFf, command: "provision", reprovision: options.reprovision },
         )
       : (locateWorktree(context, slug) ?? checkoutRoot(repositoryDirectory(context)));
+  await options.onWorktree?.({ slug, worktree });
   if (context.useWorktree && slug !== "main") {
     await installMiseInWorktree(
       worktree,

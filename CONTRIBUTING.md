@@ -68,7 +68,7 @@ Any extra commands or functionality that you add must also be added to the [`REA
 ## Tool execution
 
 **All commands** and project tools (`openspec`, `task`, `bun`, `hk`, `commitlint`, etc) should use mise-managed versions.
-**AI agents** run `cd path/to/folder && eval "$(mise hook-env -s bash; set -x)";` at start of each shell series.
+**AI agents** run `cd path/to/folder && eval "$(mise hook-env -s bash)"; set -x;` at start of each shell series.
 This will set all relevant env vars, including $PATH.
 The `mise x --` prefix is a shorthand for this.
 Then `-x` echos, so no need for `echo '---what---'`.

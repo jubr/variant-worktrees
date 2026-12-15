@@ -55,6 +55,34 @@ describe("command sections", () => {
   });
 });
 
+describe("onWorktree hook", () => {
+  const hook = (): void => undefined;
+
+  it("passes through the args of create, provision, up and watch like onStarted", async () => {
+    for (const name of ["create", "provision", "up", "watch"]) {
+      const { client, calls } = recordingClient();
+
+      await definition(name).execute(client, { slug: "demo", onWorktree: hook });
+
+      expect(calls[0]?.[2]).toMatchObject({ onWorktree: hook });
+    }
+  });
+
+  it("is no declared argument, so MCP tools and webview forms never offer it", () => {
+    for (const command of commands) {
+      expect(command.args.map((arg) => arg.name)).not.toContain("onWorktree");
+    }
+  });
+
+  it("is left out of the options when the args do not carry a function", async () => {
+    const { client, calls } = recordingClient();
+
+    await definition("create").execute(client, { slug: "demo", onWorktree: "yes" });
+
+    expect(calls[0]?.[2]).not.toHaveProperty("onWorktree");
+  });
+});
+
 describe("command registry", () => {
   it("contains the lifecycle, runtime and config commands and no destroy or switch", () => {
     expect(commands.map((command) => command.name)).toEqual([

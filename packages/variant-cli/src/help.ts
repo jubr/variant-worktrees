@@ -1,3 +1,4 @@
+import { CHAT_PHASE_FLAG } from "./chat-phase-flag.js";
 import { LOG_LEVEL_FLAG, VERBOSITY_FLAG } from "./ipc-log.js";
 import { GLOBAL_FLAGS } from "./output.js";
 
@@ -61,6 +62,20 @@ const slugRow = (): [FlagCell, FlagCell] => {
   ];
 };
 
+/** `--chat-phase <phase>`: listed after the slug, since both pick what the command reports for. */
+const chatPhaseRow = (): [FlagCell, FlagCell] => {
+  const data = {
+    name: CHAT_PHASE_FLAG.name,
+    flag: { type: String, description: CHAT_PHASE_FLAG.description, placeholder: CHAT_PHASE_FLAG.placeholder },
+    flagFormatted: `--${CHAT_PHASE_FLAG.name}`,
+    aliasesEnabled: true,
+  };
+  return [
+    { type: "flagName", data },
+    { type: "flagDescription", data },
+  ];
+};
+
 interface Column {
   paddingBottom?: number;
 }
@@ -112,6 +127,7 @@ export const withGlobalFlags = <Node>(nodes: Node[]): Node[] => {
           tableData: [
             shortRow("C", "Change to <path> before reading configuration", "<path>"),
             slugRow(),
+            chatPhaseRow(),
             ...GLOBAL_FLAGS.map(({ name, description }) => flagRow(name, description)),
             flagRow(LOG_LEVEL_FLAG.name, LOG_LEVEL_FLAG.description),
             shortRow(VERBOSITY_FLAG.name, VERBOSITY_FLAG.description),

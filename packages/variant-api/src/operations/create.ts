@@ -3,12 +3,13 @@ import { formatLocalStamp, type Runtime, readRuntime, STATE_FILE, writeRuntime }
 import { databaseTarget } from "../database-target.js";
 import { describeDatabase } from "../describe-database.js";
 import { implodeWouldSucceed } from "../implode-clean.js";
+import { checkoutRoot, locateWorktree, repositoryDirectory } from "../locate.js";
 import { miseBinaryFor } from "../mise.js";
 import { installMiseInWorktree, parseMiseInstall } from "../mise-install.js";
 import { variantConfigDir } from "../runtime-state.js";
 import { resolveSlug } from "../slug.js";
 import { readState } from "../state.js";
-import type { VariantRecord } from "../types.js";
+import type { OnWorktree, VariantRecord } from "../types.js";
 import { ensureWorktree } from "../worktree.js";
 import type { OperationContext } from "./types.js";
 
@@ -55,6 +56,7 @@ export const createVariant = async (
     detach?: boolean;
     reprovision?: boolean;
     miseInstall?: "bg" | "sync" | "no";
+    onWorktree?: OnWorktree;
   },
 ): Promise<VariantRecord> => {
   const command = options?.command ?? "create";
@@ -98,6 +100,12 @@ export const createVariant = async (
   if (variantDirectory !== undefined) {
     rememberCreated(context, variantDirectory, slug, target);
   }
+  // AIDEV-NOTE: the hook runs before Mise install so a report (the chat phase) is not delayed by a slow install
+  // The checkout stands in for the worktree of `main` and when worktrees are off.
+  await options?.onWorktree?.({
+    slug,
+    worktree: worktree ?? locateWorktree(context, slug) ?? checkoutRoot(repositoryDirectory(context)),
+  });
   await installMiseInWorktree(worktree, mode, () => miseBinaryFor(context.config, context.miseBinPath), command, slug);
   const state = existing ?? {
     slug,

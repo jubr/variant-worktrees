@@ -15,6 +15,7 @@ import {
 } from "variant-api";
 import { commands, LIFECYCLE_COMMANDS } from "variant-api/commands";
 import pkg from "../package.json" with { type: "json" };
+import { takeChatPhase } from "./chat-phase-flag.js";
 import { takeDirectory } from "./chdir.js";
 import { rewriteDeprecatedInitFlags } from "./commands/deprecated-init-flags.js";
 import { CLI_ONLY_COMMANDS, cliOnlyCommands } from "./commands/index.js";
@@ -59,7 +60,8 @@ if (process.argv.includes("--internal-watch-relay")) {
     const { args: withoutDir } = takeDirectory(process.argv.slice(2));
     const { args: withoutLevel, level } = takeLogLevel(withoutDir);
     const { args: withoutSlug, slug } = takeSlug(withoutLevel);
-    const { args: parsedArgs, format } = takeFormat(withoutSlug);
+    const { args: withoutPhase, phase: chatPhase } = takeChatPhase(withoutSlug);
+    const { args: parsedArgs, format } = takeFormat(withoutPhase);
     const requested = parsedArgs.find((arg) => !arg.startsWith("-"));
     // AIDEV-NOTE: --file and --mise stay out of the command definition so help and docs omit them
     const rewritten =
@@ -118,7 +120,7 @@ if (process.argv.includes("--internal-watch-relay")) {
           },
           strictFlags: true,
           commands: [
-            ...commands.map((definition) => lifecycleCommand(definition, format, slug)),
+            ...commands.map((definition) => lifecycleCommand(definition, format, slug, chatPhase)),
             ...cliOnlyCommands(format, slug),
           ],
         },

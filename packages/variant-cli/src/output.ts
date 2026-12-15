@@ -20,6 +20,8 @@ export interface OutputOptions {
   verbose?: boolean;
   /** Color config text. Set only when stdout is a terminal and `NO_COLOR` is unset. */
   color?: boolean;
+  /** The main checkout, for the `maintree:` line of `create`, `up` and `watch` text. */
+  maintree?: string;
 }
 
 /** True when config text should be colored: a terminal, and `NO_COLOR` not set at all. An empty value still disables it. */

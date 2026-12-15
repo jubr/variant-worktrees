@@ -54,6 +54,7 @@ export type {
   InitResult,
   ListOptions,
   MiseFailure,
+  OnWorktree,
   RuntimeStatus,
   UpResult,
   VariantClient,
@@ -64,6 +65,7 @@ export type {
   WatchFacts,
   WatchReport,
   WatchResult,
+  WorktreeInfo,
 } from "./types.js";
 export { createVariantClient } from "./variant-client.js";
 export {

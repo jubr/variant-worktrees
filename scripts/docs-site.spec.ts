@@ -1475,6 +1475,45 @@ describe("follow-up edits of the pages", () => {
     expect(flag("--log-level")).not.toContain("warning");
   });
 
+  test("the Global flags table has a --chat-phase row right after -s that names the phases and the failure rule", () => {
+    const html = sectionOf(page("guide/cli.html"), "global-flags");
+    const rows = [...html.matchAll(/<tr>\s*<td[^>]*>([\s\S]*?)<\/td>\s*<td[^>]*>([\s\S]*?)<\/td>/g)].map((match) => ({
+      name: decodeEntities(match[1].replace(/<[^>]+>/g, "")).trim(),
+      text: decodeEntities(match[2].replace(/<[^>]+>/g, "")).trim(),
+    }));
+    const slug = rows.findIndex((row) => row.name.startsWith("-s"));
+    const row = rows[slug + 1];
+    expect(row?.name).toContain("--chat-phase");
+    for (const phase of ["start", "start-done", "iterate", "iterate-done", "pipeline", "pipeline-done", "wrapup", "wrapup-done"]) {
+      expect(row?.text, phase).toContain(phase);
+    }
+    expect(row?.text).toContain("worktree");
+    expect(row?.text).toMatch(/fail/i);
+    expect(row?.text).toContain("--json");
+  });
+
+  test("the options tables of the Commands page have no --chat-phase row", () => {
+    const html = page("guide/commands.html");
+    const first = [...html.matchAll(/<tr>\s*<td[^>]*>([\s\S]*?)<\/td>/g)].map((match) =>
+      decodeEntities(match[1].replace(/<[^>]+>/g, "")).trim(),
+    );
+    expect(first.length).toBeGreaterThan(0);
+    expect(first.filter((name) => name.includes("--chat-phase"))).toEqual([]);
+  });
+
+  test("every example of the text of variant create shows maintree: under worktree:", () => {
+    const examples = [...trackedDocs(), "README.md"]
+      .filter((file) => file.endsWith(".md"))
+      .flatMap((file) =>
+        [...readFileSync(join(root, file), "utf8").matchAll(/^Created \S+\n(worktree: .*)\n(.*)$/gm)].map((match) => ({
+          file,
+          next: match[2],
+        })),
+      );
+    expect(examples.length).toBeGreaterThanOrEqual(4);
+    expect(examples.filter(({ next }) => !next.startsWith("maintree:"))).toEqual([]);
+  });
+
   test("no documentation shows a slug as a positional argument", () => {
     const positional =
       /\bvariant (?:-\S+ +)*(create|provision|up|watch|down|deprovision|implode|status) +(?!-)(?!(?:a|the|and|or|in|is|to|for|when|with|that|it|as|on|of|also|still|only|from|but|has|does|no|every|one|stops|runs|your)\b)[a-z][\w-]*/;
