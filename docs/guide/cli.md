@@ -136,13 +136,12 @@ Resolves the phases to icons and optionally updates the chat and Variant Worktre
 variant chat phase iterate -s demo
 variant chat phase iterate-done --json
 variant chat phase start --chat-id 1b4c0a3e --title "My chat"
-variant chat phase iterate --chat-id 4f1c0e22 --editor claudeCode  # a Claude Code session
+variant chat phase iterate --chat-id 4f1c0e22  # a Claude Code session id works too
 ```
 
 | Option | Type | Description |
 | --- | --- | --- |
-| `--chat-id` | string | Chat id. Omitted, `CURSOR_CONVERSATION_ID`, else `CLAUDE_CODE_SESSION_ID`, else the chat that reported last for that variant. An empty value counts as unset. Without any chat the phase is still recorded, and a warning says no chat was found |
-| `--editor` | string | `cursor` or `claudeCode`: where the chat lives, which selects its list in the runtime state. Omitted, it is `claudeCode` when the id came from `CLAUDE_CODE_SESSION_ID`, else `cursor`. Any other value exits with code 1 |
+| `--chat-id` | string | Chat id of a Cursor chat or a Claude Code session, which the command tells apart by the id. Omitted, `CURSOR_CONVERSATION_ID`, else `CLAUDE_CODE_SESSION_ID`, else the chat that reported last for that variant. An empty value counts as unset. Without any chat the phase is still recorded, and a warning says no chat was found |
 | `--title` | string | Title to record for that chat |
 
 The phases are resolved according to the following table:
@@ -157,6 +156,7 @@ The phases are resolved according to the following table:
 [`variant.phase.emoji`](./configuration#variant-phase-emoji) in `variants.yaml` replaces the emoji of any of these phases.
 
 The command records the phase for the variant of `-s`, else of the current worktree, and keeps the highest phase reached and the chats that reported it: Cursor chats and Claude Code sessions, each in a list of its own.
+The command never needs to be told the editor: the id of `CLAUDE_CODE_SESSION_ID` is a Claude Code session, and any other id is a session when a list of the variant holds it as one or a transcript `projects/<project>/<id>.jsonl` exists in the Claude Code config home (`CLAUDE_CONFIG_DIR`, else `~/.claude`), and a Cursor chat otherwise.
 A lower phase changes nothing about `phase`, and the order is the table's.
 An unknown or missing phase exits with code 1 and names the eight phases.
 When the reported phase is that chat's phase and [`variant.phase.titleEmoji`](./configuration#variant-phase-titleemoji) is `update`, the command asks the editor over the [socket](/vscode/socket-ipc#set-chat-emoji) to put that phase's emoji in front of the chat title, also when the variant's phase did not rise.

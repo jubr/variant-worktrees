@@ -209,4 +209,3 @@ The caller passes the chat id: the tool call does not include it, and the tool d
 | `phase` | string <span class="mandatory">*</span> | `start`, `start-done`, `iterate`, `iterate-done`, `pipeline`, `pipeline-done`, `wrapup`, or `wrapup-done` |
 | `chatId` | string <span class="mandatory">*</span> | Pass the unchanged output of `printenv CURSOR_CONVERSATION_ID` (`printenv CLAUDE_CODE_SESSION_ID` in Claude Code). The tool call does not include the chat id |
 | `title` | string | Title of this chat to record. Omit when unknown |
-| `editor` | string | `cursor` or `claudeCode`: where the chat lives. Omitted, it is `cursor`. Pass `claudeCode` for a Claude Code session |

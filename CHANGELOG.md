@@ -16,7 +16,7 @@
 - Claude Code sessions in VS Code and Cursor are renamed from their first prompt, keep the machine awake while they work, and get their phase and emoji on a variant, with no hook and no private API.
 - `providers.enabled` (`chatRenamer.providers.enabled`, `variant.providers.enabled`, `chat-renamer.providers.enabled`) switches `Claude Code Extension` and `Cursor/Grok Build IDE` on or off.
 - The runtime state lists Claude Code sessions in `chats.claudeCode`, and `chatPhase` takes an `editor` option.
-- `variant chat phase` takes `--editor cursor|claudeCode` and reads `CLAUDE_CODE_SESSION_ID`; `variant_chat_phase` takes `editor`.
+- `variant chat phase` reads `CLAUDE_CODE_SESSION_ID`, and `chatPhase` detects from the chat id whether it is a Cursor chat or a Claude Code session, so no flag or tool parameter names the editor.
 
 ### Changed
 

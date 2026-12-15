@@ -178,7 +178,7 @@ The commands take Claude Code sessions while the provider is on, so a session ca
   In Cursor it applies only when Cursor lists no chat.
   Claude Code does not say which tab has focus, so it cannot pick that one.
 - **Rename Existing Chats** runs the existing-sessions pass again, ignoring the record, and adds its counts to the message.
-- `variant chat phase` and the `variant_chat_phase` tool report a session's phase: the id is `CLAUDE_CODE_SESSION_ID` or `--chat-id` with `--editor claudeCode`, and the session is recorded in `runtime.chats.claudeCode` and marked through the [extension socket](/vscode/socket-ipc#set-chat-emoji).
+- `variant chat phase` and the `variant_chat_phase` tool report a session's phase: the id is `CLAUDE_CODE_SESSION_ID` or a session id given as `--chat-id` or `chatId`, whose transcript tells the session from a Cursor chat, and the session is recorded in `runtime.chats.claudeCode` and marked through the [extension socket](/vscode/socket-ipc#set-chat-emoji).
   A session marked over the socket is recorded only while the provider is on.
 
 ### Logging
