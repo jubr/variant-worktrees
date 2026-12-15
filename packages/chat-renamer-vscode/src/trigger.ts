@@ -32,10 +32,10 @@ import * as vscode from "vscode";
 
 import { caffeinateOnPath, createActivityWatch, spawnCaffeinate } from "./awake-watch";
 import { type ClaudeAwakeSource, startClaudeAwakeSource } from "./claude-code/awake-source";
-import { createClaudeExistingRunner } from "./claude-code/existing";
+import { type ClaudeExistingRunner, createClaudeExistingRunner } from "./claude-code/existing";
 import { type ClaudeFollow, type ClaudeFollowInput, startClaudeFollow } from "./claude-code/follow";
 import { readPanelTabs } from "./claude-code/panel-tabs";
-import { resolveChatRenameDeps } from "./cursor/cursor-host";
+import { hasAgentHostCatalog, isCursorHost, resolveChatRenameDeps } from "./cursor/cursor-host";
 import { readFocusedActiveComposerIds } from "./cursor/focused-composers";
 import { orderedSelectedComposers } from "./cursor/selected-composers";
 import { cursorStateDbPath } from "./cursor/state-db";
@@ -91,6 +91,8 @@ export type TriggerHost = {
   onClaudeTitle?: ClaudeFollowInput["onTitle"];
   /** Told, after each Claude Code existing-sessions run that is not off, the sessions of the window. Failure logged only. */
   onClaudeExistingChats?: OnExistingChats;
+  /** The existing-sessions runner that the rename commands share. Default: one of this trigger's own. */
+  claudeExisting?: ClaudeExistingRunner;
   /** Environment that names the Claude Code config home. Default: this process. */
   env?: Record<string, string | undefined>;
   /** Timers, file watchers and the pid check of the Claude Code sources. For tests. */
@@ -113,15 +115,6 @@ const variantWorktreesHost = (selfId: string): string | undefined => {
 const hasAgentHostTitleEvent = (): boolean => {
   const cursor = (vscode as unknown as { cursor?: { onDidChangeAgentHostSessionCatalogTitle?: unknown } }).cursor;
   return typeof cursor?.onDidChangeAgentHostSessionCatalogTitle === "function";
-};
-
-/** Whether this editor is Cursor (or its Grok Build build), the only host that offers Cursor's agent-host API. */
-const isCursorHost = (): boolean => /cursor|grok/i.test(vscode.env?.appName ?? "");
-
-/** Whether this host lists Cursor's session catalog, which the existing-chats run reads. */
-const hasAgentHostCatalog = (): boolean => {
-  const cursor = (vscode as unknown as { cursor?: { listAgentHostSessionCatalog?: unknown } }).cursor;
-  return typeof cursor?.listAgentHostSessionCatalog === "function";
 };
 
 export const startChatRenameTrigger = (
@@ -383,7 +376,8 @@ export const startChatRenameTrigger = (
     existingTimer = undefined;
   };
   const claudeExisting = claim.owned
-    ? createClaudeExistingRunner({
+    ? (host.claudeExisting ??
+      createClaudeExistingRunner({
         log,
         options,
         configHome: claudeConfigHome,
@@ -405,7 +399,7 @@ export const startChatRenameTrigger = (
           }
           await context.globalState.update(key, [...recorded]);
         },
-      })
+      }))
     : undefined;
   const configureExisting = (
     days: number,

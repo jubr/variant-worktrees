@@ -3,23 +3,20 @@
  * Specification: openspec/specs/chat-renamer/claude-code-renaming/spec.md
  */
 import { existsSync } from "node:fs";
-import { isAbsolute, relative, resolve } from "node:path";
 import {
   applyRenameRequest,
   type ClaudePrompt,
   type ClaudeSession,
   claudeSessionsDir,
   type Logger,
-  locateClaudeTranscript,
   type RenameOptions,
-  readClaudeSessions,
-  readClaudeTitle,
   titleEventDecision,
   watchClaudeSessions,
   writeClaudeTitle,
 } from "chat-renamer-api";
 
 import type { PanelTab } from "./panel-tabs";
+import { createClaudeWindow } from "./window";
 
 export type ClaudeTitleChange = { sessionId: string; title: string; cwd?: string };
 
@@ -44,11 +41,6 @@ export type ClaudeFollowInput = {
 
 export type ClaudeFollow = { dispose(): void };
 
-const within = (folder: string, cwd: string): boolean => {
-  const path = relative(resolve(folder), resolve(cwd));
-  return path === "" || (!path.startsWith("..") && !isAbsolute(path));
-};
-
 const message = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 /** Starts following. Resolves once the sessions that exist are known; they are never renamed as new. */
@@ -61,38 +53,13 @@ export const startClaudeFollow = async (input: ClaudeFollowInput): Promise<Claud
     log.info("no sessions folder in the Claude Code config home yet", { configHome });
   }
 
-  const followed = (session: ClaudeSession): boolean =>
-    session.entrypoint === "claude-vscode" &&
-    session.cwd !== undefined &&
-    input.workspaceFolders.some((folder) => within(folder, session.cwd as string));
-
-  const titleOf = async (session: Pick<ClaudeSession, "sessionId" | "cwd">): Promise<string | undefined> => {
-    const file = await locateClaudeTranscript({ configHome, sessionId: session.sessionId, cwd: session.cwd });
-    return file ? readClaudeTitle(file) : undefined;
-  };
-
-  const peerTitles = async (selfId: string): Promise<string[]> => {
-    const titles: string[] = [];
-    const sessions = await readClaudeSessions({ configHome, ...(isRunning ? { isRunning } : {}) });
-    for (const session of sessions) {
-      if (session.sessionId !== selfId && followed(session)) {
-        const title = await titleOf(session);
-        if (title) {
-          titles.push(title);
-        }
-      }
-    }
-    try {
-      for (const tab of (await input.panelTabs?.()) ?? []) {
-        if (tab.sessionId !== selfId) {
-          titles.push(tab.title);
-        }
-      }
-    } catch (error) {
-      log.debug("open Claude Code tabs unreadable, numbering by the registry only", { detail: message(error) });
-    }
-    return titles;
-  };
+  const { followed, titleOf, peerTitles } = createClaudeWindow({
+    log,
+    configHome: () => configHome,
+    workspaceFolders: () => input.workspaceFolders,
+    panelTabs: input.panelTabs,
+    isRunning,
+  });
 
   const onPrompt = async (session: ClaudeSession, prompt: ClaudePrompt): Promise<void> => {
     const sessionId = session.sessionId;

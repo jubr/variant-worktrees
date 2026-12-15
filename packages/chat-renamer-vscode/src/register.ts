@@ -7,6 +7,7 @@ import {
 } from "chat-renamer-api";
 import type * as vscode from "vscode";
 
+import { createClaudeHost } from "./claude-code/host";
 import { registerRenameChatCommands } from "./commands";
 import { createExistingChatsRunner, type OnExistingChats } from "./existing-chats";
 import { createExtensionLog } from "./log";
@@ -111,7 +112,23 @@ export const registerChatRenamer = (
     fileConfig,
     onExistingChats,
   });
-  context.subscriptions.push(...registerRenameChatCommands(context, logger, options, names, existing, readFirstPrompt));
+  // The commands and the trigger share one existing-sessions runner, so a run by command waits for one by startup.
+  const claude = createClaudeHost({
+    context,
+    log: logger,
+    options,
+    names,
+    home: homeDir,
+    env,
+    now,
+    startedAtMs: (now ?? Date.now)(),
+    fileConfig,
+    onExistingChats: onClaudeExistingChats,
+    isRunning: claudeWatch?.isRunning,
+  });
+  context.subscriptions.push(
+    ...registerRenameChatCommands(context, logger, options, names, existing, readFirstPrompt, claude),
+  );
   const ready = startChatRenameTrigger(context, logger, options, names, {
     homeDir,
     readFirstPrompt,
@@ -130,6 +147,7 @@ export const registerChatRenamer = (
     onClaudeExistingChats,
     env,
     claudeWatch,
+    claudeExisting: claude.existing,
   });
   return { names, ready };
 };

@@ -32,3 +32,12 @@ export const resolveChatRenameDeps = (context: vscode.ExtensionContext): ChatRen
     donor: listed ?? standInAgentHostDescription(),
   };
 };
+
+/** Whether this host lists Cursor's session catalog, which the existing-chats run and the active chat read. */
+export const hasAgentHostCatalog = (): boolean => {
+  const cursor = (vscode as unknown as { cursor?: { listAgentHostSessionCatalog?: unknown } }).cursor;
+  return typeof cursor?.listAgentHostSessionCatalog === "function";
+};
+
+/** Whether this editor is Cursor (or its Grok Build build), the only host that offers Cursor's agent-host API. */
+export const isCursorHost = (): boolean => /cursor|grok/i.test(vscode.env?.appName ?? "");
