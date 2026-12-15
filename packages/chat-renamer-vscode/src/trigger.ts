@@ -115,6 +115,9 @@ const hasAgentHostTitleEvent = (): boolean => {
   return typeof cursor?.onDidChangeAgentHostSessionCatalogTitle === "function";
 };
 
+/** Whether this editor is Cursor (or its Grok Build build), the only host that offers Cursor's agent-host API. */
+const isCursorHost = (): boolean => /cursor|grok/i.test(vscode.env?.appName ?? "");
+
 /** Whether this host lists Cursor's session catalog, which the existing-chats run reads. */
 const hasAgentHostCatalog = (): boolean => {
   const cursor = (vscode as unknown as { cursor?: { listAgentHostSessionCatalog?: unknown } }).cursor;
@@ -532,7 +535,10 @@ export const startChatRenameTrigger = (
       }
 
       if (!hasAgentHostTitleEvent()) {
-        // AIDEV-NOTE: a host without Cursor's private API (VS Code) is not a failure: the Cursor trigger stays off.
+        // AIDEV-NOTE: only Cursor is meant to offer the event. A missing one there is a failure; elsewhere (VS Code) the Cursor trigger just stays off.
+        if (isCursorHost()) {
+          throw new Error("cursor.onDidChangeAgentHostSessionCatalogTitle is not available in this build");
+        }
         log.info(
           "the host has no Cursor agent-host API (cursor.onDidChangeAgentHostSessionCatalogTitle); the Cursor trigger stays off",
         );

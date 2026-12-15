@@ -1984,6 +1984,19 @@ describe("trigger", () => {
       expect(listeners).toHaveLength(0);
     });
 
+    it("is a failure in Cursor: one error line and one warning message", async () => {
+      vscodeMock.env.appName = "Cursor";
+      const warning = spyOn(vscode.window, "showWarningMessage");
+      warning.mockClear();
+      const captured = captureLog();
+
+      await registerChatRenamer(context("variant.chat-renamer"), { log: captured.log }).ready;
+
+      expect(warning).toHaveBeenCalledTimes(1);
+      expect(String(warning.mock.calls[0]?.[0])).toContain("onDidChangeAgentHostSessionCatalogTitle is not available");
+      expect(captured.entries.filter((entry) => entry.level === "error")).toHaveLength(1);
+    });
+
     it("still registers the URI handler and the rename commands", async () => {
       await registerChatRenamer(context("variant.chat-renamer"), { log: quiet }).ready;
 
