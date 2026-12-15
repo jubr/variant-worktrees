@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The tree's phase emoji uses one anchor, x 8 and y 8.5.
 - The editor socket is `.vscode/vw.sock` and has fallback paths in a temporary directory, so a workspace in a deep directory gets a socket instead of silently none. A path that cannot be bound is a warning in the Variant Worktrees log channel, and a socket that cannot be bound anywhere is an error.
 
 ### Added
