@@ -219,6 +219,7 @@ flags in `variant --help` and `variant <command> --help`.
 | --- | --- |
 | `-C <path>` | Change directory before configuration is read |
 | `-s <slug>`, `--slug <slug>` | The variant to act on; without it the slug comes from the current worktree branch. A command that takes no slug ignores it |
+| `--chat-phase <phase>` | Report a spec phase of the chat (`start`, `start-done`, `iterate`, `iterate-done`, `pipeline`, `pipeline-done`, `wrapup`, `wrapup-done`): once the worktree exists for `create`, `provision`, `up` and `watch`, before the command for the others. Text output prints the line of `variant chat phase`; `--json` and `--yaml` print nothing extra. A failed report logs a warning and never fails the command |
 | `--json` | Print the result as JSON |
 | `--yaml` | Print the result as YAML |
 | `--log-level` | Print library log lines on standard error from this level: `trace`, `debug`, `info`, `warn`, `error`. Default `warn` |

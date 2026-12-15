@@ -244,13 +244,19 @@ variant create -s feature-forty-two --mise-install=sync
 | `--mise-install` | string | Install Mise tools in the worktree: `bg`, `sync`, or `no`. Omitted on `create`, the value is `bg`. Omitted on `provision` and `watch`, the value is `sync`. `up` does not take it |
 | `--verbose` | boolean | Print the full output of quiet provisioning steps; for list, all meta information of every variant |
 
-It prints the slug, the worktree and the database of the variant:
+It prints the slug, the worktree, the main checkout of the repository and the database of the variant:
 
 ```text
 Created demo
 worktree:  /work/_v-demo
+maintree:  /work/main
 database:  .cache/variants/demo.sqlite
 ```
+
+`maintree:` is the first entry of `git worktree list`, so a caller has both paths without looking for them.
+It is left out for `main`, whose worktree is the main checkout, and it is no field of `--json` or `--yaml`.
+`variant up` and `variant watch` print it under `worktree:` in the lines they print when they start.
+`--chat-phase=<phase>` reports the phase of [`variant chat`](./cli#variant-chat) once the worktree exists; see the [global flags](./cli#global-flags).
 
 The SQLite file is shown as configured: relative, unless [`db.database`](./configuration#db-database) is absolute.
 PostgreSQL and MySQL print the connection with the password as `***`, and a `schema:` line with the schema of the variant.

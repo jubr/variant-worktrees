@@ -4,11 +4,14 @@
 
 ### Fixed
 
+- The shell prefix agents run is `cd <dir> && eval "$(mise hook-env -s bash)"; set -x;`, so `set -x` traces the shell that runs the commands; `AGENTS.md`, `CONTRIBUTING.md` and the spec skills no longer put it inside the command substitution, where it traced nothing.
 - The tree's phase emoji uses one anchor, x 8 and y 8.5.
 - The editor socket is `.vscode/vw.sock` and has fallback paths in a temporary directory, so a workspace in a deep directory gets a socket instead of silently none. A path that cannot be bound is a warning in the Variant Worktrees log channel, and a socket that cannot be bound anywhere is an error.
 
 ### Added
 
+- The global option `--chat-phase <phase>` reports a spec phase of the chat like `variant chat phase`: for `create`, `provision`, `up` and `watch` as soon as the worktree exists, before `mise install`, provisioning or the watch start; for the other commands before they run. A failed report logs a warning and never fails the command; `--json` and `--yaml` print nothing extra. The shell completions offer it and the eight phases.
+- The text of `variant create`, `variant up` and `variant watch` has a `maintree:` line under `worktree:`, the main checkout of the repository. `--json`, `--yaml`, `status` and `list` do not change.
 - The extension warns when the `variant` command that Mise provides is older than the extension needs, with a `mise upgrade` button.
 
 ## [0.1.2] - 2026-12-11
