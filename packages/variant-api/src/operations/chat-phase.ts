@@ -6,6 +6,7 @@ import {
   type SpecPhase,
   specPhaseEmoji,
 } from "variant-config";
+import { detectChatEditor } from "../chat-editor.js";
 import { locateWorktree } from "../locate.js";
 import { logD } from "../log.js";
 import { variantConfigDir, writeVariantRuntime } from "../runtime-state.js";
@@ -49,7 +50,7 @@ const withChat = (
 /**
  * Records a phase of the spec workflow for a variant: `runtime.phase` becomes the highest of its value and `reported`,
  * and the chat that reported it moves to the front of `runtime.chats.cursor` (`runtime.chats.claudeCode` for
- * `options.editor` `claudeCode`; the other list is left as it is); with `options.backfill` the chat keeps
+ * `options.editor` `claudeCode`, which is detected from the chat id when omitted; the other list is left as it is); with `options.backfill` the chat keeps
  * its place or goes last, and the emoji of its own phase is asked for even when `runtime.phase` did not change. When the
  * reported phase is the chat's phase (it landed) and `variant.phase.titleEmoji` is `update`, `options.setEmoji` is
  * asked once to put that phase's emoji on the chat's title, also when `runtime.phase` did not change. A report below
@@ -72,9 +73,16 @@ export const chatPhaseVariant = async (
   const previous = readRuntime(variantConfigDir(config, worktree), {});
   const phase = highestPhase(previous?.phase, reported) as SpecPhase;
   const changed = phase !== previous?.phase;
-  const editor = options.editor ?? "cursor";
-  const chats = previous?.chats?.[editor] ?? [];
   const given = options.chatId !== undefined && options.chatId !== "";
+  const detected =
+    options.editor === undefined
+      ? detectChatEditor(given ? options.chatId : undefined, previous?.chats, options.claudeConfigHome)
+      : undefined;
+  const editor = options.editor ?? detected?.editor ?? "cursor";
+  if (detected !== undefined) {
+    logD(`editor=${editor} from ${detected.reason}`, { step: "chat", slug });
+  }
+  const chats = previous?.chats?.[editor] ?? [];
   const chatId = given ? options.chatId : chats[0]?.id;
   if (!given && chatId !== undefined) {
     logD(`chatId=${chatId} from the last chat of the variant`, { step: "chat", slug });

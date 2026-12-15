@@ -256,10 +256,13 @@ export interface ChatPhaseOptions {
    */
   backfill?: boolean;
   /**
-   * The editor that reports: `cursor` (the default) records into `runtime.chats.cursor`, `claudeCode` into
-   * `runtime.chats.claudeCode`. `runtime.phase` is shared by both.
+   * The editor that reports: `cursor` records into `runtime.chats.cursor`, `claudeCode` into
+   * `runtime.chats.claudeCode`. `runtime.phase` is shared by both. Omitted, it is detected from the chat id: the list
+   * that holds it, a Claude Code transcript with that id, else `cursor`.
    */
   editor?: ChatEditor;
+  /** Where the Claude Code transcripts are looked up for the detection. Defaults to `CLAUDE_CONFIG_DIR`, else `~/.claude`. */
+  claudeConfigHome?: string;
 }
 
 /** The editors whose chats a variant records. */
