@@ -95,6 +95,7 @@ describe("describeCli", () => {
       "json",
       "yaml",
       "log-level",
+      "chat-phase",
     ]);
   });
 
@@ -106,6 +107,7 @@ describe("describeCli", () => {
       "json",
       "yaml",
       "log-level",
+      "chat-phase",
     ]);
     expect(byName("list").flags.find((flag) => flag.long === "json")?.takesValue).toBe(false);
   });
@@ -126,6 +128,7 @@ describe("describeCli", () => {
       "json",
       "yaml",
       "log-level",
+      "chat-phase",
     ]);
     for (const name of [
       "bootstrap",
@@ -141,6 +144,22 @@ describe("describeCli", () => {
     }
     expect(flags.find((flag) => flag.long === "force")?.takesValue).toBe(false);
     expect(byName("init").takesSlug).toBe(false);
+  });
+
+  it("describes --chat-phase on every lifecycle command, with the eight phases as its values", () => {
+    for (const command of commands) {
+      expect(byName(String(command.name)).flags.find((flag) => flag.long === "chat-phase")).toMatchObject({
+        long: "chat-phase",
+        takesValue: true,
+        values: [...SPEC_PHASES],
+      });
+    }
+  });
+
+  it("leaves --chat-phase off chat, ui, mcp and completions, which ignore it", () => {
+    for (const name of ["chat", "ui", "mcp", "completions"]) {
+      expect(byName(name).flags.some((flag) => flag.long === "chat-phase")).toBe(false);
+    }
   });
 
   it("describes ui with its two flags and no slug", () => {
@@ -192,6 +211,28 @@ describe.each(SHELLS)("%s completion script", (shell) => {
     for (const name of ["ui", "completions"]) {
       expect(section(shell, script, name)).not.toContain(longFlag(shell, "json"));
       expect(section(shell, script, name)).not.toContain(longFlag(shell, "log-level"));
+    }
+  });
+
+  it("offers --chat-phase on create, watch and status, and not on chat", () => {
+    for (const name of ["create", "watch", "status"]) {
+      expect(section(shell, script, name)).toContain(longFlag(shell, "chat-phase"));
+    }
+    expect(section(shell, script, "chat")).not.toContain(longFlag(shell, "chat-phase"));
+  });
+
+  it("offers the eight phases after --chat-phase", () => {
+    const part = section(shell, script, "create");
+    const after: Record<Shell, string> = {
+      bash: part.slice(part.indexOf("value_flags=")),
+      fish: part
+        .split("\n")
+        .filter((line) => line.includes("-l chat-phase"))
+        .join("\n"),
+      zsh: part.slice(part.indexOf(":chat-phase:")),
+    };
+    for (const phase of SPEC_PHASES) {
+      expect(after[shell]).toContain(phase);
     }
   });
 

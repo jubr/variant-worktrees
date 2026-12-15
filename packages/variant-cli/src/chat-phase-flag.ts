@@ -1,5 +1,12 @@
 import { SPEC_PHASES, type SpecPhase } from "variant-config";
 
+/** The global option, as help and the completion scripts name it. */
+export const CHAT_PHASE_FLAG = {
+  name: "chat-phase",
+  placeholder: "<phase>",
+  description: `Report a spec phase of the chat as soon as the variant exists: ${SPEC_PHASES.join(", ")}`,
+} as const;
+
 /**
  * Specification: openspec/specs/variant-cli/global-options/spec.md
  *
