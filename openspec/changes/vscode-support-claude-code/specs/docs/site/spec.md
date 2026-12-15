@@ -30,7 +30,7 @@ The MCP server page SHALL group its tools under the second-level sections *Basic
 
 - **WHEN** the `variant_chat_phase` section of the built MCP page is read
 - **THEN** it links to `/guide/cli#variant-chat` and the link text is `variant chat`
-- **AND** the parameter rows are `slug`, `phase`, `chatId`, `title`, `editor`
+- **AND** the parameter rows are `slug`, `phase`, `chatId`, `title`
 - **AND** `phase` and `chatId` carry the mandatory mark
-- **AND** `slug`, `title` and `editor` do not
+- **AND** `slug` and `title` do not
 - **AND** the `chatId` description tells the caller to pass the unchanged output of `printenv CURSOR_CONVERSATION_ID` and says the tool call does not include the chat id

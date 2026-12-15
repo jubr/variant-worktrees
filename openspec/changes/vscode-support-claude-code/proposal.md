@@ -13,7 +13,7 @@ The chat renamer, awake and phase harvest all hang on Cursor's private agent-hos
 - A host without Cursor's agent-host API no longer fails or warns at startup: the Cursor trigger stays off, with one info line, and the Claude Code source runs. In Cursor both sources run.
 - A sorted opt-out setting `providers.enabled` lists the providers `Claude Code Extension` and `Cursor/Grok Build IDE` as checkboxes, all enabled by default, and a provider added later is enabled too; clearing one turns that source off (rename, awake input, existing-chats run, harvest).
 - The rename commands (`renameChat`, `renameChatFromPrompt`, **Rename active chat**, **Rename Existing Chats**) and `setChatEmoji` also act on Claude Code sessions, gated by the same providers.
-- `variant chat phase` reports from a Claude Code shell: the chat id falls back to `CLAUDE_CODE_SESSION_ID`, `--editor cursor|claudeCode` selects the list of chats, and the `variant_chat_phase` tool takes `editor`. The editor socket's `setChatEmoji` request marks and records a session by its id.
+- `variant chat phase` reports from a Claude Code shell: the chat id falls back to `CLAUDE_CODE_SESSION_ID`, the list of chats follows the id (no editor flag or parameter), and the `variant_chat_phase` tool describes `CLAUDE_CODE_SESSION_ID`. The editor socket's `setChatEmoji` request marks and records a session by its id.
 - Numbering also reads the open Claude Code tabs (`panelTabSessions`) from the window's `state.vscdb`, read-only and best effort. The extension has no database of its own; that memento is the only part of its stored state used.
 - Code lives in `src/claude-code/` of the packages that need it, next to the existing `src/cursor/`.
 
@@ -36,9 +36,9 @@ Non-goals:
 ### Modified Capabilities
 
 - `chat-renamer/chat-renaming`: "Title event trigger" no longer requires Cursor's catalog event to exist.
-- `variant-api/chat-phase`: `chatPhase` takes an `editor` and records Claude Code sessions in `runtime.chats.claudeCode` (added requirement).
-- `variant-cli/chat-phase`: the chat id from `CLAUDE_CODE_SESSION_ID` and the `--editor` flag.
-- `variant-mcp/chat-phase`: the `editor` parameter and the descriptions that name Claude Code.
+- `variant-api/chat-phase`: `chatPhase` takes an optional `editor`, detects it from the id when omitted, and records Claude Code sessions in `runtime.chats.claudeCode` (added requirement).
+- `variant-cli/chat-phase`: the chat id from `CLAUDE_CODE_SESSION_ID`; the editor is detected.
+- `variant-mcp/chat-phase`: the descriptions that name Claude Code; the list follows the id.
 - `variant-config/core`: the runtime state accepts `chats.claudeCode` and writes a chats list only when it is non-empty.
 
 ## Impact
