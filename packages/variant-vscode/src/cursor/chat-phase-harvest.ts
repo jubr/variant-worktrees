@@ -171,7 +171,7 @@ export const createChatPhaseTracker = (host: HarvestHost): ChatPhaseTracker => {
    */
   const examine = async (change: CatalogTitleChange, window?: HarvestWindow, records?: Listed): Promise<Outcome> => {
     const { sessionId, title } = change;
-    if (untitled(title)) {
+    if (title === undefined || untitled(title)) {
       return "emoji";
     }
     const client = await host.client();

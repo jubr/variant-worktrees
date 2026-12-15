@@ -17,6 +17,7 @@ import {
   resolveVersionFacts,
   setLogSink,
 } from "variant-api";
+import { resolveMiseBinary } from "variant-config";
 import * as vscode from "vscode";
 import { createChatPhaseTracker } from "./cursor/chat-phase-harvest.ts";
 import { formatProbeReport } from "./cursor/cursor-command-probe.ts";
@@ -25,6 +26,7 @@ import { bindSockets, runSetChatEmoji, stopSockets } from "./ipc.ts";
 import { registerExtensionMcp, unregisterExtensionMcp } from "./mcp-registration.ts";
 import { miseBinPathSetting, registerOnboardingFlow } from "./onboarding.ts";
 import { chatRenamerConfigFor } from "./renamer-config.ts";
+import { createVariantVersionCheck } from "./variant-version.ts";
 import { loadVariantClient } from "./variants-client.ts";
 import { registerVariantsView } from "./variants-view.ts";
 
@@ -129,6 +131,15 @@ export const activate = (context: vscode.ExtensionContext): Promise<void> => {
     registerExtensionMcp(context, workspaceRoot);
     const view = registerVariantsView(context, { root: workspaceRoot, log, miseBinPath: miseBinPathSetting });
     registerOnboardingFlow(context, { root: workspaceRoot, view, log });
+    // AIDEV-NOTE: not awaited: the check runs a command and waits for the person to answer; activation must not.
+    void createVariantVersionCheck({
+      directory: workspaceRoot,
+      binary: () => resolveMiseBinary({ configured: miseBinPathSetting() }),
+      showWarning: (message, ...buttons) => vscode.window.showWarningMessage(message, ...buttons),
+      showInfo: (message) => vscode.window.showInformationMessage(message),
+      showError: (message) => vscode.window.showErrorMessage(message),
+      log,
+    })();
   }
   context.subscriptions.push({
     dispose: () => {

@@ -1,5 +1,5 @@
 import { type LogEvent, type LogLevel, LogOrigin, loadConfig, logT, resolveSlug, setLogSink } from "variant-api";
-import { connect, type IpcClient, socketPath } from "variant-ipc";
+import { connect, type IpcClient, socketPaths } from "variant-ipc";
 import { showsOnStderr, writeStderrLog } from "./ipc-log.js";
 
 const WRITE_MS = 1000;
@@ -128,7 +128,7 @@ const beginConnect = (): void => {
   const directory = boundDirectory;
   attempts += 1;
   const attempt = attempts;
-  connecting = connect(socketPath(directory), { ref: false }).then(
+  connecting = connect(socketPaths(directory), { ref: false }).then(
     (next) => {
       connecting = undefined;
       if (epochAtStart !== epoch || socketDropped) {

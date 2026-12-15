@@ -14,7 +14,7 @@ import {
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { readRuntime } from "variant-config";
-import { createListener, type IpcRequest, socketPath } from "variant-ipc";
+import { createListener, type IpcRequest, socketPaths } from "variant-ipc";
 import { LogLevel } from "variant-log";
 import { loggingData } from "./logging-data.ts";
 
@@ -914,7 +914,7 @@ describe("MCP logging", () => {
   it("sends a log event to the editor socket marked mcp and leaves the notification unmarked", () =>
     withUnreachableMcp(async (directory, configPath) => {
       const seen: IpcRequest[] = [];
-      const listener = createListener(socketPath(directory), (request) => {
+      const listener = createListener(socketPaths(directory)[0] as string, (request) => {
         seen.push(request);
         return {};
       });
@@ -1198,7 +1198,7 @@ describe("variant_chat_phase", () => {
   it("records the phase and asks the editor for the emoji", () =>
     withChatProject(async (directory, configPath) => {
       const requests: IpcRequest[] = [];
-      const listener = createListener(socketPath(directory), (request) => {
+      const listener = createListener(socketPaths(directory)[0] as string, (request) => {
         if (request.name === "setChatEmoji") {
           requests.push(request);
         }

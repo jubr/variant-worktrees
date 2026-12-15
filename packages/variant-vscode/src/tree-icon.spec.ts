@@ -6,7 +6,7 @@ const textElement = (svg: string): string => svg.match(/<text\b[^>]*>[^<]*<\/tex
 const filterElement = (svg: string): { id: string; body: string } | undefined => {
   const match = svg.match(/<filter\b([^>]*)>([\s\S]*?)<\/filter>/);
   const id = match?.[1]?.match(/\bid="([^"]+)"/)?.[1];
-  if (match === undefined || id === undefined) {
+  if (!match || id === undefined) {
     return undefined;
   }
   return { id, body: match[2] ?? "" };

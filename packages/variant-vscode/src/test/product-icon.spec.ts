@@ -69,7 +69,7 @@ describe("product icon", () => {
   });
 
   it("uses the 256 icon as the docs logo and the small icons as favicons", async () => {
-    expect(docsConfig.themeConfig.logo).toBe("/logo-256.png");
+    expect(docsConfig.themeConfig?.logo).toBe("/logo-256.png");
     for (const [relativePath, prefix] of [
       ["index.md", "./"],
       ["guide/commands.md", "../"],

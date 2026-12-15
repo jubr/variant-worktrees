@@ -1711,7 +1711,7 @@ describe("trigger", () => {
       }) as typeof fs.readdirSync);
       const originalTimeout = globalThis.setTimeout;
       const timeout = spyOn(globalThis, "setTimeout");
-      timeout.mockImplementation(((handler: TimerHandler, ms?: number, ...args: unknown[]) => {
+      timeout.mockImplementation(((handler: Parameters<typeof setTimeout>[0], ms?: number, ...args: unknown[]) => {
         delays.push(ms ?? 0);
         return originalTimeout(handler, ms, ...(args as []));
       }) as typeof setTimeout);
@@ -1893,7 +1893,7 @@ describe("trigger", () => {
       });
       const originalTimeout = globalThis.setTimeout;
       const timeout = spyOn(globalThis, "setTimeout");
-      timeout.mockImplementation(((handler: TimerHandler, ms?: number, ...args: unknown[]) => {
+      timeout.mockImplementation(((handler: Parameters<typeof setTimeout>[0], ms?: number, ...args: unknown[]) => {
         delays.push(ms ?? 0);
         if (ms === 180_000) {
           graceRuns.push(handler as () => void);
