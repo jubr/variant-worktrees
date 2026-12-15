@@ -457,11 +457,11 @@ describe("extension", () => {
         vscode.workspace.workspaceFolders = [{ uri: { fsPath: "/tmp/variant-vscode-no-config" } }];
         try {
           await activate(extensionContext);
-          expect(showWarning.mock.calls.some((call) => String(call[0]).includes("variant command"))).toBe(false);
+          expect(showWarning.mock.calls.some((call) => String(call[0]).includes("variant cli"))).toBe(false);
 
           answerVersion("0.0.1 (2026-01-01)\n");
           const versionWarnings = () =>
-            showWarning.mock.calls.filter((call) => String(call[0]).includes("variant command"));
+            showWarning.mock.calls.filter((call) => String(call[0]).includes("variant cli"));
           await settle(() => versionWarnings().length > 0);
 
           expect(commands[0]).toEqual(["x", "--", "variant", "--version"]);

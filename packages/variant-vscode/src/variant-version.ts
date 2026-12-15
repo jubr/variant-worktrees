@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import type { ActivityLog } from "./variants-actions.ts";
 
 /**
  * Specification: openspec/specs/variant-vscode/cli-version/spec.md
@@ -51,6 +52,8 @@ export interface VariantVersionDeps {
   showWarning: (message: string, ...buttons: string[]) => PromiseLike<string | undefined>;
   showInfo: (message: string) => PromiseLike<unknown>;
   showError: (message: string) => PromiseLike<unknown>;
+  /** Told when the notification is shown, and when the upgrade starts and how it ends. */
+  log?: Pick<ActivityLog, "info" | "error">;
 }
 
 const runWithExecFile = (binary: string, args: string[], cwd: string, timeoutMs: number): Promise<string> =>
@@ -97,13 +100,17 @@ export const createVariantVersionCheck = (deps: VariantVersionDeps): (() => Prom
   let started = false;
 
   const upgrade = async (binary: string): Promise<void> => {
+    const fields = { directory: deps.directory };
+    deps.log?.info("mise upgrade started", { ...fields, command: `mise upgrade --bump --no-global ${TOOL}` });
     try {
       await run(binary, ["upgrade", "--bump", "--no-global", TOOL], deps.directory, UPGRADE_TIMEOUT_MS);
     } catch (error) {
+      deps.log?.error("mise upgrade failed", error, fields);
       void deps.showError(error instanceof Error ? error.message : String(error));
       return;
     }
-    void deps.showInfo("Upgraded the variant command with Mise. Restart the terminal or window to use it.");
+    deps.log?.info("mise upgrade succeeded", fields);
+    void deps.showInfo("Upgraded the variant cli with Mise. Restart the terminal or window to use it.");
   };
 
   return async () => {
@@ -133,9 +140,14 @@ export const createVariantVersionCheck = (deps: VariantVersionDeps): (() => Prom
     }
     const bleed = await bleedIsActive(deps, binary);
     const message =
-      `The variant command is ${found}, older than ${minimum}, which this extension needs to reach the editor. ` +
-      "Update it." +
+      `The variant cli is ${found}, older than ${minimum}, which this extension needs to reach the editor. ` +
+      "Please update it." +
       (bleed ? " A bleed build is the active one, so updating with Mise does not replace it." : "");
+    deps.log?.info("variant cli is older than the extension needs: showing the mise upgrade button", {
+      found,
+      minimum,
+      bleed,
+    });
     if ((await deps.showWarning(message, UPGRADE)) === UPGRADE) {
       await upgrade(binary);
     }

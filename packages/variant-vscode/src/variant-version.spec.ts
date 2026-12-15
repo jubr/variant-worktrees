@@ -21,6 +21,8 @@ const harness = (
   const warnings: Array<{ message: string; buttons: string[] }> = [];
   const infos: string[] = [];
   const errors: string[] = [];
+  const logs: Array<{ level: "info" | "error"; message: string; fields?: Record<string, unknown>; cause?: unknown }> =
+    [];
   let press: string | undefined;
   const deps: VariantVersionDeps = {
     directory: WORKSPACE,
@@ -48,6 +50,14 @@ const harness = (
     showError: async (message) => {
       errors.push(message);
     },
+    log: {
+      info: (message, fields) => {
+        logs.push({ level: "info", message, ...(fields ? { fields } : {}) });
+      },
+      error: (message, cause, fields) => {
+        logs.push({ level: "error", message, cause, ...(fields ? { fields } : {}) });
+      },
+    },
     ...overrides,
   };
   return {
@@ -56,6 +66,7 @@ const harness = (
     warnings,
     infos,
     errors,
+    logs,
     pressButton: (label: string) => {
       press = label;
     },
@@ -211,6 +222,57 @@ describe("variant version check", () => {
 
     expect(infos).toEqual([]);
     expect(errors).toEqual(["mise ERROR no matching release"]);
+  });
+
+  it("logs that the notification is shown, with both versions and the bleed state", async () => {
+    const { check, logs } = harness({ version: OLD, ls: JSON.stringify([{ version: "bleed" }]) });
+
+    await check();
+
+    expect(logs).toEqual([
+      {
+        level: "info",
+        message: "variant cli is older than the extension needs: showing the mise upgrade button",
+        fields: { found: "0.1.2", minimum: "0.1.3", bleed: true },
+      },
+    ]);
+  });
+
+  it("logs the start and the result of the upgrade when the button is pressed", async () => {
+    const { check, logs, pressButton } = harness({ version: OLD, ls: "[]", upgrade: "" });
+    pressButton("mise upgrade");
+
+    await check();
+
+    expect(logs.slice(1)).toEqual([
+      {
+        level: "info",
+        message: "mise upgrade started",
+        fields: { directory: WORKSPACE, command: `mise upgrade --bump --no-global ${TOOL}` },
+      },
+      { level: "info", message: "mise upgrade succeeded", fields: { directory: WORKSPACE } },
+    ]);
+  });
+
+  it("logs a failed upgrade as an error with the cause", async () => {
+    const failure = new Error("mise ERROR no matching release");
+    const { check, logs, pressButton } = harness({ version: OLD, ls: "[]", upgrade: failure });
+    pressButton("mise upgrade");
+
+    await check();
+
+    expect(logs.at(-1)).toEqual({
+      level: "error",
+      message: "mise upgrade failed",
+      cause: failure,
+      fields: { directory: WORKSPACE },
+    });
+  });
+
+  it("logs no start when the notification is dismissed", async () => {
+    const { check, logs } = harness({ version: OLD, ls: "[]", upgrade: "" });
+    await check();
+    expect(logs.map((entry) => entry.message)).not.toContain("mise upgrade started");
   });
 
   it("runs no upgrade when the notification is dismissed", async () => {

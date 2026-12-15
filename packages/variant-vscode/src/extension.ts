@@ -138,6 +138,7 @@ export const activate = (context: vscode.ExtensionContext): Promise<void> => {
       showWarning: (message, ...buttons) => vscode.window.showWarningMessage(message, ...buttons),
       showInfo: (message) => vscode.window.showInformationMessage(message),
       showError: (message) => vscode.window.showErrorMessage(message),
+      log,
     })();
   }
   context.subscriptions.push({
