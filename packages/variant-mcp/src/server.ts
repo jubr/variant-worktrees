@@ -18,7 +18,7 @@ import { finishEditorLog, sendEditorLog } from "./editor-log.js";
 import { loggingData } from "./logging-data.js";
 
 const CHAT_PHASE_DESCRIPTION =
-  "Record the spec phase of the Cursor chat calling this tool and put that phase emoji on its title. The tool call does not include the chat id. Pass chatId as the output of `printenv CURSOR_CONVERSATION_ID` from this chat's shell, unchanged.";
+  "Record the spec phase of the Cursor chat or Claude Code session calling this tool and put that phase emoji on its title. The tool call does not include the chat id. In Cursor pass chatId as the output of `printenv CURSOR_CONVERSATION_ID` from this chat's shell, unchanged. In Claude Code pass the output of `printenv CLAUDE_CODE_SESSION_ID` and the editor `claudeCode`.";
 
 /** Specification: openspec/specs/variant-mcp/chat-phase/spec.md */
 const chatPhaseInput = z.strictObject({
@@ -32,9 +32,13 @@ const chatPhaseInput = z.strictObject({
     .string()
     .refine((value) => value.trim() !== "")
     .describe(
-      "Id of the Cursor chat calling this tool. Required. The tool call does not include it, and this server does not read it from the environment. In this chat's shell run `printenv CURSOR_CONVERSATION_ID` and pass that output unchanged. Do not invent an id and do not reuse an id from another chat.",
+      "Id of the Cursor chat or Claude Code session calling this tool. Required. The tool call does not include it, and this server does not read it from the environment. In a Cursor chat's shell run `printenv CURSOR_CONVERSATION_ID` and pass that output unchanged; in Claude Code run `printenv CLAUDE_CODE_SESSION_ID`. Do not invent an id and do not reuse an id from another chat.",
     ),
   title: z.string().describe("Title of this chat to record. Omit when unknown.").optional(),
+  editor: z
+    .enum(["cursor", "claudeCode"])
+    .describe("Where the chat lives: cursor (default) or claudeCode. Pass claudeCode for a Claude Code session.")
+    .optional(),
 });
 
 const MCP_LEVELS = ["debug", "info", "notice", "warning", "error", "critical", "alert", "emergency"] as const;
@@ -160,6 +164,7 @@ export const runMcpServer = async ({ args, version, cwd = process.cwd() }: McpSe
         const result = await client.chatPhase(params.slug, {
           phase: params.phase,
           chatId: params.chatId,
+          ...(params.editor === undefined ? {} : { editor: params.editor }),
           ...(params.title === undefined ? {} : { title: params.title }),
           setEmoji: requestChatEmoji(cwd),
         });

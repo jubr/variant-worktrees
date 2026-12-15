@@ -18,7 +18,13 @@ const chat = (
   directory: string,
   args: string[],
   extra: Record<string, string> = {},
-) => runCommand(cli, ["chat", "phase", ...args], { ...environment, CURSOR_CONVERSATION_ID: "", ...extra }, directory);
+) =>
+  runCommand(
+    cli,
+    ["chat", "phase", ...args],
+    { ...environment, CURSOR_CONVERSATION_ID: "", CLAUDE_CODE_SESSION_ID: "", ...extra },
+    directory,
+  );
 
 const recorded = (directory: string) => readRuntime(directory, {});
 
@@ -63,6 +69,7 @@ describe("variant chat phase", () => {
     expect(help.exitCode).toBe(0);
     expect(help.stdout).toContain("--chat-id");
     expect(help.stdout).toContain("--title");
+    expect(help.stdout).toContain("--editor");
   });
 
   it("fails with exit code 1, names the eight phases and records nothing for an unknown phase", () =>
@@ -119,6 +126,60 @@ describe("variant chat phase", () => {
 
         expect(recorded(directory)?.chats?.cursor?.map(({ id }) => id)).toEqual(["c2", "c1"]);
         expect(recorded(directory)?.chats?.cursor?.[0]?.phase).toBe("iterate-done");
+      }));
+
+    it("is the one of CLAUDE_CODE_SESSION_ID, recorded in the Claude Code list", () =>
+      withVariants(async (environment, directory) => {
+        await chat(environment, directory, ["start", "-s", "alpha"], { CLAUDE_CODE_SESSION_ID: "s1" });
+
+        expect(recorded(directory)?.chats?.claudeCode).toEqual([{ id: "s1", phase: "start" }]);
+        expect(recorded(directory)?.chats?.cursor).toBeUndefined();
+      }));
+
+    it("is the one of CURSOR_CONVERSATION_ID when both variables are set", () =>
+      withVariants(async (environment, directory) => {
+        await chat(environment, directory, ["start", "-s", "alpha"], {
+          CURSOR_CONVERSATION_ID: "c1",
+          CLAUDE_CODE_SESSION_ID: "s1",
+        });
+
+        expect(recorded(directory)?.chats?.cursor).toEqual([{ id: "c1", phase: "start" }]);
+        expect(recorded(directory)?.chats?.claudeCode).toBeUndefined();
+      }));
+
+    it("is recorded in the Claude Code list with --editor claudeCode", () =>
+      withVariants(async (environment, directory) => {
+        await chat(environment, directory, ["start", "-s", "alpha", "--chat-id", "s9", "--editor", "claudeCode"]);
+
+        expect(recorded(directory)?.chats?.claudeCode).toEqual([{ id: "s9", phase: "start" }]);
+      }));
+
+    it("is recorded in the Cursor list with --chat-id and no editor", () =>
+      withVariants(async (environment, directory) => {
+        await chat(environment, directory, ["start", "-s", "alpha", "--chat-id", "c9"]);
+
+        expect(recorded(directory)?.chats?.cursor).toEqual([{ id: "c9", phase: "start" }]);
+      }));
+
+    it("is the last chat of the Claude Code list with --editor claudeCode and no id", () =>
+      withVariants(async (environment, directory) => {
+        await chat(environment, directory, ["start", "-s", "alpha"], { CLAUDE_CODE_SESSION_ID: "s1" });
+        await chat(environment, directory, ["start", "-s", "alpha"], { CURSOR_CONVERSATION_ID: "c1" });
+
+        await chat(environment, directory, ["iterate", "-s", "alpha", "--editor", "claudeCode"]);
+
+        expect(recorded(directory)?.chats?.claudeCode).toEqual([{ id: "s1", phase: "iterate" }]);
+        expect(recorded(directory)?.chats?.cursor).toEqual([{ id: "c1", phase: "start" }]);
+      }));
+
+    it("fails with exit code 1 for an unknown editor and records nothing", () =>
+      withVariants(async (environment, directory) => {
+        const result = await chat(environment, directory, ["start", "-s", "alpha", "--editor", "vim"]);
+
+        expect(result.exitCode).toBe(1);
+        expect(result.stderr).toContain("claudeCode");
+        expect(result.stderr).toContain("cursor");
+        expect(recorded(directory)).toBeUndefined();
       }));
 
     it("is missing: the phase is recorded, the chats stay as they were, a warning says so, and the exit code is 0", () =>
@@ -237,6 +298,15 @@ describe("variant chat phase", () => {
 
   describe("the debug log", () => {
     const debug = "--log-level=debug";
+
+    it("names CLAUDE_CODE_SESSION_ID and the editor", () =>
+      withVariants(async (environment, directory) => {
+        const result = await chat(environment, directory, ["start", "-s", "alpha", debug], {
+          CLAUDE_CODE_SESSION_ID: "s1",
+        });
+
+        expect(result.stderr).toContain("[debug] chat chatId=s1 from CLAUDE_CODE_SESSION_ID editor=claudeCode\n");
+      }));
 
     it("names the chat of the environment and says where it came from", () =>
       withVariants(async (environment, directory) => {

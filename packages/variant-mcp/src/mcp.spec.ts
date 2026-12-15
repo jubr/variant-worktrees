@@ -1043,15 +1043,16 @@ describe("MCP logging", () => {
 });
 
 const CHAT_PHASE_DESCRIPTION =
-  "Record the spec phase of the Cursor chat calling this tool and put that phase emoji on its title. The tool call does not include the chat id. Pass chatId as the output of `printenv CURSOR_CONVERSATION_ID` from this chat's shell, unchanged.";
+  "Record the spec phase of the Cursor chat or Claude Code session calling this tool and put that phase emoji on its title. The tool call does not include the chat id. In Cursor pass chatId as the output of `printenv CURSOR_CONVERSATION_ID` from this chat's shell, unchanged. In Claude Code pass the output of `printenv CLAUDE_CODE_SESSION_ID` and the editor `claudeCode`.";
 
 const CHAT_PHASE_ARGS = {
   slug: "Variant slug; defaults to the current git worktree",
   phase:
     "Spec phase just reached: start, start-done, iterate, iterate-done, pipeline, pipeline-done, wrapup, or wrapup-done.",
   chatId:
-    "Id of the Cursor chat calling this tool. Required. The tool call does not include it, and this server does not read it from the environment. In this chat's shell run `printenv CURSOR_CONVERSATION_ID` and pass that output unchanged. Do not invent an id and do not reuse an id from another chat.",
+    "Id of the Cursor chat or Claude Code session calling this tool. Required. The tool call does not include it, and this server does not read it from the environment. In a Cursor chat's shell run `printenv CURSOR_CONVERSATION_ID` and pass that output unchanged; in Claude Code run `printenv CLAUDE_CODE_SESSION_ID`. Do not invent an id and do not reuse an id from another chat.",
   title: "Title of this chat to record. Omit when unknown.",
+  editor: "Where the chat lives: cursor (default) or claudeCode. Pass claudeCode for a Claude Code session.",
 } as const;
 
 const PHASES = ["start", "start-done", "iterate", "iterate-done", "pipeline", "pipeline-done", "wrapup", "wrapup-done"];
@@ -1096,7 +1097,7 @@ const chatPhaseCall = (id: number, args: object, meta?: object): object => ({
 });
 
 describe("variant_chat_phase", () => {
-  it("lists the tool with the chat id source and the four parameters", () =>
+  it("lists the tool with the chat id source and the five parameters", () =>
     withChatProject(async (directory, configPath) => {
       const result = await mcp(
         [...initMessages(), { jsonrpc: "2.0", id: 2, method: "tools/list", params: {} }],
@@ -1108,12 +1109,14 @@ describe("variant_chat_phase", () => {
       const tool = byId(result, 2)?.result?.tools?.find((entry) => entry.name === "variant_chat_phase");
 
       expect(tool?.description).toBe(CHAT_PHASE_DESCRIPTION);
-      expect(Object.keys(tool?.inputSchema.properties ?? {})).toEqual(["slug", "phase", "chatId", "title"]);
+      expect(Object.keys(tool?.inputSchema.properties ?? {})).toEqual(["slug", "phase", "chatId", "title", "editor"]);
       expect(tool?.inputSchema.properties.slug?.description).toBe(CHAT_PHASE_ARGS.slug);
       expect(tool?.inputSchema.properties.phase?.description).toBe(CHAT_PHASE_ARGS.phase);
       expect(tool?.inputSchema.properties.phase?.enum).toEqual(PHASES);
       expect(tool?.inputSchema.properties.chatId?.description).toBe(CHAT_PHASE_ARGS.chatId);
       expect(tool?.inputSchema.properties.title?.description).toBe(CHAT_PHASE_ARGS.title);
+      expect(tool?.inputSchema.properties.editor?.description).toBe(CHAT_PHASE_ARGS.editor);
+      expect(tool?.inputSchema.properties.editor?.enum).toEqual(["cursor", "claudeCode"]);
       expect(tool?.inputSchema.required).toEqual(["phase", "chatId"]);
     }));
 
@@ -1123,6 +1126,7 @@ describe("variant_chat_phase", () => {
     ["an empty chat id", { phase: "start", chatId: "" }],
     ["a whitespace chat id", { phase: "start", chatId: "   " }],
     ["an unknown phase", { phase: "finished", chatId: "c1" }],
+    ["an unknown editor", { phase: "start", chatId: "c1", editor: "vim" }],
   ])("%s fails and records nothing", (_label, args) =>
     withChatProject(async (directory, configPath) => {
       const result = await mcp([...initMessages(), chatPhaseCall(2, args)], configPath, {
@@ -1144,6 +1148,30 @@ describe("variant_chat_phase", () => {
 
       expect(failedCall(result, 2)).toBe(false);
       expect(readRuntime(directory, {})?.chats?.cursor).toEqual([{ id: "c9", phase: "start" }]);
+    }));
+
+  it("records the chat of a Claude Code session in its own list", () =>
+    withChatProject(async (directory, configPath) => {
+      const result = await mcp(
+        [...initMessages(), chatPhaseCall(2, { slug: "demo", phase: "start", chatId: "s1", editor: "claudeCode" })],
+        configPath,
+        { cwd: directory, env: { CURSOR_CONVERSATION_ID: "" } },
+      );
+
+      expect(failedCall(result, 2)).toBe(false);
+      expect(readRuntime(directory, {})?.chats?.claudeCode).toEqual([{ id: "s1", phase: "start" }]);
+      expect(readRuntime(directory, {})?.chats?.cursor).toBeUndefined();
+    }));
+
+  it("does not take a missing chat id from the Claude Code session variable", () =>
+    withChatProject(async (directory, configPath) => {
+      const result = await mcp([...initMessages(), chatPhaseCall(2, { phase: "start" })], configPath, {
+        cwd: directory,
+        env: { CLAUDE_CODE_SESSION_ID: "s1" },
+      });
+
+      expect(failedCall(result, 2)).toBe(true);
+      expect(readRuntime(directory, {})).toBeUndefined();
     }));
 
   it("does not take a missing chat id from the server environment", () =>
