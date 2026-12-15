@@ -1,5 +1,12 @@
 import { command } from "cleye";
-import { type BootstrapProgress, createVariantClient, logW, type WatchResult, type WorktreeInfo } from "variant-api";
+import {
+  type BootstrapProgress,
+  createVariantClient,
+  logW,
+  primaryWorktree,
+  type WatchResult,
+  type WorktreeInfo,
+} from "variant-api";
 import type { CommandDefinition } from "variant-api/commands";
 import type { SpecPhase } from "variant-config";
 import { renderHelp } from "../help.js";
@@ -13,6 +20,18 @@ import { flagSpecsFor } from "./flags.js";
 
 /** The commands that make or reuse a worktree: `--chat-phase` reports from their `onWorktree` hook, the rest before they run. */
 const REPORTS_ON_WORKTREE: ReadonlySet<string> = new Set(["create", "provision", "up", "watch"]);
+
+/** The commands whose text names the main checkout under `worktree:`. */
+const SHOWS_MAINTREE: ReadonlySet<string> = new Set(["create", "up", "watch"]);
+
+/** The primary checkout of the repository of the working directory; `undefined` outside a git repository. */
+const mainTree = (): string | undefined => {
+  try {
+    return primaryWorktree(process.cwd());
+  } catch {
+    return undefined;
+  }
+};
 
 const flagTypes = { string: String, number: Number, boolean: Boolean } as const;
 
@@ -60,11 +79,13 @@ export const lifecycleCommand = (
       const client = createVariantClient({ worktree: process.env.VARIANT_WORKTREE !== "0" });
       printWarnings(client.config().warnings);
       migrateConfigFiles(client.config());
+      const maintree = format === "text" && SHOWS_MAINTREE.has(String(definition.name)) ? mainTree() : undefined;
       const rendered = {
         format,
         variantRoot: client.config().variant.root,
         verbose: flags.verbose === true,
         color: stdoutColor(process.stdout, process.env),
+        ...(maintree === undefined ? {} : { maintree }),
       };
       // AIDEV-NOTE: the global --chat-phase report never fails or stops the command; `--json`/`--yaml` get no extra line
       const report = async (variant: string | undefined): Promise<void> => {
