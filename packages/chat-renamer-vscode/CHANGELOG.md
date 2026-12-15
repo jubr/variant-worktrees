@@ -14,7 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- A host without Cursor's agent-host API sets up without a warning; the log says so once at info level.
+- An editor that is not Cursor and has no Cursor agent-host API, such as VS Code, sets up without a warning; the log says so once at info level. Cursor without it is still an error.
 
 ## [0.1.2] - 2026-12-11
 

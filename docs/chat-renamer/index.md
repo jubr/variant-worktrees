@@ -47,7 +47,8 @@ It uses no hook and no private API: it reads what Claude Code writes under its c
   [`chatRenamer.providers.enabled`](./configuration#chatrenamer-providers-enabled) switches `Claude Code Extension` and `Cursor/Grok Build IDE` on or off, each by name, without a reload.
   Both are on by default.
 
-In an editor without Cursor's agent-host API, such as VS Code, the Cursor part stays off and the log says so once at info level.
+In an editor that is not Cursor and has no Cursor agent-host API, such as VS Code, the Cursor part stays off and the log says so once at info level.
+A Cursor build without that API is an error: the log and a warning message name the missing event.
 
 ## Existing chats
 

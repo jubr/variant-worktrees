@@ -19,7 +19,7 @@
 
 ### Changed
 
-- A host without Cursor's agent-host API sets up the renamer without a warning; the log says so once at info level.
+- An editor that is not Cursor and has no Cursor agent-host API, such as VS Code, sets up the renamer without a warning; the log says so once at info level. Cursor without it is still an error.
 
 ## [0.1.2] - 2026-12-11
 
