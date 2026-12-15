@@ -3,8 +3,11 @@
  *
  * `variant create` and `variant watch` text from source in a child process, in a git repository with worktrees.
  */
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, setDefaultTimeout } from "bun:test";
 import { cleanProjects, project } from "../test/git-project.js";
+
+// AIDEV-NOTE: each test spawns the CLI several times, and the package tests run beside other steps of the hook
+setDefaultTimeout(30_000);
 
 afterEach(cleanProjects);
 

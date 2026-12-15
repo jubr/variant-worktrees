@@ -4,13 +4,16 @@
  *
  * The global option from source in a child process, in a git repository with SQLite worktrees in a temporary directory.
  */
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, setDefaultTimeout } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { readRuntime } from "variant-config";
 import { cleanProjects, project } from "../test/git-project.js";
 
 const PHASES = ["start", "start-done", "iterate", "iterate-done", "pipeline", "pipeline-done", "wrapup", "wrapup-done"];
+
+// AIDEV-NOTE: each test spawns the CLI several times, and the package tests run beside other steps of the hook
+setDefaultTimeout(30_000);
 
 afterEach(cleanProjects);
 
