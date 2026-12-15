@@ -97,6 +97,10 @@ The standalone extension has two commands.
 - **Chat Renamer: Rename Existing Chats**: Runs the pass for the chats of the last [`chatRenamer.renameExistingDays`](./configuration#chatrenamer-renameexistingdays) days again.
   It ignores the memory of chats that were examined before, so a title you changed by hand is renamed too, still inside the day window.
 
+Both commands take Claude Code sessions as well, while `Claude Code Extension` is [enabled](/vscode/providers#opt-out-in-settings).
+**Rename active chat** takes the Cursor chat first and, in VS Code or when Cursor lists no chat, the Claude Code session of this window that was updated last.
+**Rename Existing Chats** runs the pass of each enabled provider and adds up the counts.
+
 In `variant-vscode` the same two commands are titled **Variant: Rename active chat** and **Variant: Rename Existing Chats**.
 
 ### Set chat emoji
@@ -107,6 +111,8 @@ An emoji at the start of the title is replaced, with or without a space after it
 A leading emoji does not count when titles are compared or numbered, so `🔨 demo` and `demo2` share the base `demo`.
 The command returns `false` and shows a warning when `enable` is `false`.
 It fails when the chat is not in Cursor's session catalog or has no title yet.
+An id that is a Claude Code session, while `Claude Code Extension` is enabled, is marked the same way by a `custom-title` line in its transcript.
+`renameChat` and `renameChatFromPrompt` take such an id too.
 
 ## Logging
 

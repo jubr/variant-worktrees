@@ -140,7 +140,7 @@ The row actions of the Variants view (play, stop, open url, show output, implode
 - **Variant: Initialize in this Repo** (needs a folder): Shows the [onboarding](#onboarding) dialog that runs [`variant init`](/guide/commands#variant-init).
 - **Variant: Open Variants Panel** (needs a folder): Shows the list of variants in an editor panel, in the same order as the view.
 - **Variant: Open Variants in Browser** (needs a folder): Opens the web page of the UI server in the browser, and starts that server in the editor when none is running.
-- **Variant: Rename active chat**: Renames the active Cursor chat from its first prompt.
-- **Variant: Rename Existing Chats**: Renames the chats of the last seven days again, ignoring which ones were examined before.
+- **Variant: Rename active chat**: Renames the active Cursor chat, or in VS Code and when Cursor lists no chat the Claude Code session of this window that was updated last, from its first prompt.
+- **Variant: Rename Existing Chats**: Renames the Cursor chats and the Claude Code sessions of the last seven days again, ignoring which ones were examined before.
 - **Create variant** (needs a folder): Asks for a slug in an input box, then runs [`variant create`](/guide/commands#variant-create) for it and refreshes the view.
   The schema is not created; that is `provision`.

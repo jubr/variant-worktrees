@@ -19,7 +19,7 @@ What a provider does falls into these categories:
 | [Existing chats](#existing-chats) | chats of the last `renameExistingDays` days | sessions of the last `renameExistingDays` days |
 | [Harvest](#harvest) | phase and emoji from Cursor's prompts | phase and emoji from the transcript |
 | [Awake](#awake) | turn watcher and a poll of the composers | the session registry |
-| [Commands](#commands) | the rename commands and `setChatEmoji` | none yet |
+| [Commands](#commands) | the rename commands and `setChatEmoji` | the same commands |
 | [Logging](#logging) | the renamer's own categories | the category `claude-code` |
 
 ## Opt out in Settings
@@ -98,11 +98,12 @@ See [Awake](/chat-renamer/#awake) for the grace delay and the command.
 
 ### Commands
 
-These act on Cursor chats only:
-
 - **Rename active chat** and **Rename Existing Chats** (`Chat Renamer: …` or `Variant: …`).
-- `setChatEmoji(chatId, emoji)`, used by [`variant chat`](/guide/cli#variant-chat) and the [extension socket](/vscode/socket-ipc#set-chat-emoji).
+- `renameChat`, `renameChatFromPrompt` and `setChatEmoji(chatId, emoji)`, the last used by [`variant chat`](/guide/cli#variant-chat) and the [extension socket](/vscode/socket-ipc#set-chat-emoji).
 
+An id that is not a Claude Code session is a Cursor chat.
+**Rename active chat** takes the selected Cursor chat first.
+**Rename Existing Chats** runs the pass of each enabled provider.
 The commands stay registered when the provider is cleared.
 
 ### Logging
@@ -169,8 +170,16 @@ The startup line names the source `claudeCode`.
 
 ### Commands
 
-None yet.
-The palette commands and `setChatEmoji` act on Cursor chats, and reporting with `variant chat phase` from a Claude Code shell is not available, so a Claude Code session gets its phase through the harvest only.
+The commands take Claude Code sessions while the provider is on, so a session can be renamed and marked by hand and by the variant tools:
+
+- `renameChat(id, title)` writes the title, `renameChatFromPrompt(id, prompt)` reads a rename request from the prompt and numbers the title against the other sessions and open tabs, and `setChatEmoji(id, emoji)` puts the emoji in front of the title with a `custom-title` line.
+  The id can be any session of the config home.
+- **Rename active chat** renames the session of this window that was updated last, from its whole first prompt, with no age limit.
+  In Cursor it applies only when Cursor lists no chat.
+  Claude Code does not say which tab has focus, so it cannot pick that one.
+- **Rename Existing Chats** runs the existing-sessions pass again, ignoring the record, and adds its counts to the message.
+- `variant chat phase` and the `variant_chat_phase` tool report a session's phase: the id is `CLAUDE_CODE_SESSION_ID` or `--chat-id` with `--editor claudeCode`, and the session is recorded in `runtime.chats.claudeCode` and marked through the [extension socket](/vscode/socket-ipc#set-chat-emoji).
+  A session marked over the socket is recorded only while the provider is on.
 
 ### Logging
 
