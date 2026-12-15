@@ -70,8 +70,8 @@ export type TriggerHost = {
   fileConfig?: HostSettings;
   /** Delay before the startup run and after the last title event. Default 3000 ms. */
   existingChatsDelayMs?: number;
-  /** Whether any chat is in a turn. Default: Cursor's composer rows in state.vscdb. */
-  readAwakeActivity?: () => Promise<boolean>;
+  /** Whether any chat is in a turn, or the ids of the chats that are. Default: Cursor's composer rows in state.vscdb. */
+  readAwakeActivity?: () => Promise<boolean | readonly string[]>;
   /** Spawns `caffeinate`. Default: the macOS binary, not detached. */
   awakeSpawn?: (argv: readonly string[]) => AwakeProcess;
   /** Extension host pid `caffeinate -w` waits on. Default: this process. */
