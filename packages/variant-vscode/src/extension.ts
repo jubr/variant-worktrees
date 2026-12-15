@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import {
   createExtensionLog,
   cursorStateDbPath,
+  locateClaudeTranscript,
   readFirstPrompt,
   readProviders,
   readUserPrompts,
@@ -22,6 +23,7 @@ import {
 } from "variant-api";
 import { resolveMiseBinary } from "variant-config";
 import * as vscode from "vscode";
+import { createChatEmojiRecorder } from "./claude-code/emoji-recorder.ts";
 import { createClaudeHarvestHost } from "./claude-code/harvest-host.ts";
 import { createChatPhaseTracker, createWriteQueue } from "./cursor/chat-phase-harvest.ts";
 import { formatProbeReport } from "./cursor/cursor-command-probe.ts";
@@ -181,12 +183,22 @@ export const activate = (context: vscode.ExtensionContext): Promise<void> => {
       void stopSockets();
     },
   });
-  // A `setChatEmoji` request marks a Cursor chat, so it is recorded only while that provider is on.
+  // A `setChatEmoji` request marks a Cursor chat or a Claude Code session, and is recorded with the tracker of that
+  // editor while its provider is on.
   return bindSockets(
     showLog,
-    phases === undefined
+    phases === undefined && claudePhases === undefined
       ? {}
-      : { onChatEmoji: (chat) => (cursorProviderOn() ? phases.record(chat) : Promise.resolve()) },
+      : {
+          onChatEmoji: createChatEmojiRecorder({
+            isClaudeSession: async (id) =>
+              (await locateClaudeTranscript({ configHome: claudeConfigHome(), sessionId: id })) !== undefined,
+            claudeOn: () => readProviders("variant", fileConfig)["Claude Code Extension"],
+            cursorOn: cursorProviderOn,
+            claude: claudePhases,
+            cursor: phases,
+          }),
+        },
   );
 };
 
