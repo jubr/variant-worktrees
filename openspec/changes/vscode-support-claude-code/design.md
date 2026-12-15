@@ -31,7 +31,6 @@ The config home is `CLAUDE_CONFIG_DIR` (also settable in `claudeCode.environment
 
 - Anything that needs a Claude Code hook, wrapper, patch or private API.
 - Claude Code sessions of other windows, terminal (`cli`) sessions, remote sessions, or sessions that are not in the config home.
-- The `variant chat phase` command and `setChatEmoji` socket request for Claude sessions.
 
 ## Decisions
 
@@ -69,6 +68,14 @@ Peer titles for numbering come from the registry (live processes) and from `pane
 
 `createChatPhaseTracker` takes `editor` (default `cursor`) in its host and passes it to `chatPhase`. The Claude host (`variant-vscode/src/claude-code/`) supplies `readPrompts`, `firstPromptAt` and `setEmoji` (a `custom-title` write with the emoji in front, through `withLeadingEmoji`), and feeds title events and window runs. One tracker instance per editor, one shared write queue, because every write goes to the same `state.yaml`.
 
+### Commands dispatch on the id
+
+`renameChat`, `renameChatFromPrompt` and `setChatEmoji` keep one entry point per host. A `ClaudeCommands` object (`chat-renamer-vscode/src/claude-code/commands.ts`) answers `has(id)` (the provider is on and a transcript for the id exists) and does the rename, the numbering (the window and peer-title code of `follow.ts`, moved to a shared module and not copied) and the emoji. `commands.ts` asks `has` first and falls through to the Cursor path otherwise, so a Cursor chat id is never read as a session. The existing-sessions runner is created once in `register.ts` and shared by the command and the trigger. The active session of **Rename active chat** is the registry session of this window with the newest `updatedAt`: Claude Code has no API for the focused tab, and the label of `window.tabGroups` carries no session id. Cursor's own choice wins where a Cursor chat is found.
+
+### Chat phase from a Claude Code shell
+
+`variant chat phase` takes the id from `--chat-id`, `CURSOR_CONVERSATION_ID`, then `CLAUDE_CODE_SESSION_ID`, so the Cursor contract is unchanged and a shell that has both stays a Cursor shell. The editor (`cursor` or `claudeCode`) selects the list in `runtime.chats`; it comes from `--editor`, else from the variable the id came from. The socket request `setChatEmoji` needs no editor: the extension resolves a session id by its transcript, and the recorder after the request picks the Claude tracker or the Cursor tracker by the same test. `variant_chat_phase` takes `editor` and, as before, never reads the environment. Whether Claude Code exports `CLAUDE_CODE_SESSION_ID` to the shells of its Bash tool is checked in the spike (task 1.5); `--chat-id` works either way.
+
 ### State: a second list, only when non-empty
 
 `runtime.chats.claudeCode` is a new list beside `cursor` (`variant-config` schema and JSON schema, `variant-api` `chatPhase` option `editor`). `runtime.phase` stays shared. Empty lists are omitted on write so an older `variant` that rejects unknown keys never sees `claudeCode` unless a Claude session was recorded.
@@ -91,4 +98,5 @@ Additive. `providers.enabled` defaults to every provider, so existing installs g
 ## Open Questions
 
 - Whether `shell` means a background shell command only, or any tool shell, matters only for awake tuning, and both count as active here.
+- Whether the focused Claude Code tab can be known; until then **Rename active chat** takes the newest session of the window.
 - Whether the registry `name` follows a `custom-title` write (a cheaper title signal than tailing transcripts); the transcript stays the source either way.

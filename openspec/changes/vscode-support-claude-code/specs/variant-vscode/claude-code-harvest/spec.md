@@ -61,3 +61,17 @@ Every `[harvest]` and `[phase]` line about a Claude Code session SHALL carry `ed
 
 - **WHEN** the prompts of session `s1`, titled `demo2`, hold `/vw-spec-start` and `/vw-spec-iterate`
 - **THEN** the trace line is `[harvest] harvested title="demo2" chatId="s1" editor="claudeCode" skillRefs=2 highestSkill="vw-spec-iterate" phase="iterate"`
+
+### Requirement: A setChatEmoji request for a Claude Code session is recorded
+
+When the editor socket answers `setChatEmoji` (`variant-vscode/ipc-endpoint`) for the id of a Claude Code session (a session with a transcript in the config home), and the provider `Claude Code Extension` is enabled, the extension SHALL record the session as the request does for a Cursor chat: when the emoji is the emoji of a phase in the resolved `variant.phase.emoji` table and the resulting title, without its emoji and trailing digits, is the slug of an active variant, `chatPhase` of that variant SHALL run with that phase, `backfill`, no editor hook and the editor `claudeCode`, so the session is upserted into `runtime.chats.claudeCode`. A Cursor chat id SHALL still be recorded in `runtime.chats.cursor` and only while `Cursor/Grok Build IDE` is enabled. A failure of the recording SHALL be logged under `[phase]` and SHALL NOT change the response.
+
+#### Scenario: Session marked by the CLI
+
+- **WHEN** a client sends `setChatEmoji` with the id of session `s1` titled `demo` and 🔨, and the variant `demo` is active
+- **THEN** the answer is `{"title":"🔨 demo"}` and `runtime.chats.claudeCode` of `demo` has `s1` at `iterate`
+
+#### Scenario: Provider cleared
+
+- **WHEN** `Claude Code Extension` is cleared and the request names a session
+- **THEN** no transcript is written and nothing is recorded
