@@ -1,5 +1,19 @@
 import type { ResolvedConfig, ResolvedRuntime, RuntimeChat, SpecPhase } from "variant-config";
 
+/** The variant whose worktree exists: what {@link OnWorktree} receives. */
+export interface WorktreeInfo {
+  slug: string;
+  worktree: string;
+}
+
+/**
+ * Called once, as soon as the worktree of a variant exists (created, or already there; the checkout for `main`) and
+ * before Mise install, provisioning, container start or watch start. A library caller sets it on `create`, `provision`,
+ * `up` and `watch`; the command definitions, MCP tools and webview forms do not offer it. A throw or rejection is not
+ * caught here.
+ */
+export type OnWorktree = (info: WorktreeInfo) => void | Promise<void>;
+
 export interface VariantState {
   slug: string;
   target: string;
@@ -137,6 +151,8 @@ export interface UpOptions {
   opener?: (url: string) => void | Promise<void>;
   /** Receives progress lines; the default writes to stderr. */
   log?: (line: string) => void;
+  /** Called once the worktree exists, before provisioning and the container or watch start. */
+  onWorktree?: OnWorktree;
 }
 
 export interface WatchOptions extends UpOptions {
@@ -412,7 +428,7 @@ export interface VariantClient {
   bootstrap(options: BootstrapOptions): Promise<BootstrapResult>;
   create(
     slug?: string,
-    options?: { from?: string; pullFf?: boolean; miseInstall?: "bg" | "sync" | "no" },
+    options?: { from?: string; pullFf?: boolean; miseInstall?: "bg" | "sync" | "no"; onWorktree?: OnWorktree },
   ): Promise<VariantRecord>;
   implode(slug?: string, options?: ImplodeOptions): Promise<ImplodeResult>;
   up(slug?: string, options?: UpOptions & { from?: string; pullFf?: boolean }): Promise<UpResult>;
@@ -439,6 +455,7 @@ export interface VariantClient {
       verbose?: boolean;
       log?: (line: string) => void;
       miseInstall?: "bg" | "sync" | "no";
+      onWorktree?: OnWorktree;
     },
   ): Promise<{ slug: string; commands: string[]; output: string }>;
   config(): ResolvedConfig;

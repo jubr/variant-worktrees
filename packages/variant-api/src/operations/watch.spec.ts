@@ -1687,6 +1687,17 @@ describe("watch output terminal", () => {
       }
     }, probe("tty")));
 
+  it("calls onWorktree once and does not hand it to the detached relay", () =>
+    withProject(async ({ watch, directory }) => {
+      const seen: string[] = [];
+      await watch({ detach: true, onWorktree: ({ slug }) => void seen.push(slug) });
+      const log = logIn(directory);
+      await until(() => existsSync(log) && readFileSync(log, "utf8").includes("[watch] "), 2000).catch(() => {});
+
+      expect(seen).toHaveLength(1);
+      expect(readFileSync(log, "utf8").startsWith(modeLine("--detach"))).toBe(true);
+    }, probe("tty")));
+
   it("keeps detached terminal color in the log and off the caller's stdout", () =>
     withProject(async ({ watch, directory }) => {
       const stdout = captureWrite(process.stdout);

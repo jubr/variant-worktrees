@@ -317,6 +317,7 @@ export const watchVariant = async (
     const worktree = locateWorktree(context, slug);
     const pids = worktree === undefined ? undefined : livePids(context, worktree);
     if (worktree !== undefined && pids !== undefined) {
+      await options.onWorktree?.({ slug, worktree });
       const run = await prepareRun(context, slug, worktree);
       const processes = launches(context, run, options.outputMode).flatMap((launch) => {
         const pid = pids[launch.key];
