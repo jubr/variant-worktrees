@@ -15,6 +15,7 @@ const { createWebviewViewStub } = vscode as unknown as {
 };
 
 import { miseBinPathSetting, registerOnboardingFlow } from "./onboarding.ts";
+import { mockHost } from "./test/mock-host.ts";
 import { loadVariantClient } from "./variants-client.ts";
 import { createVariantsStore } from "./variants-store.ts";
 import type { VariantsView } from "./variants-view.ts";
@@ -27,7 +28,7 @@ const showQuickPick = spyOn(vscode.window, "showQuickPick");
 const registerProvider = spyOn(vscode.window, "registerWebviewViewProvider");
 const executeCommand = spyOn(vscode.commands, "executeCommand");
 // Spy the shared configuration object. Replacing `getConfiguration` hides `configuration.update` from other files.
-const getSetting = spyOn(vscode.configuration, "get");
+const getSetting = spyOn(mockHost.configuration, "get");
 
 let root: string;
 
@@ -163,11 +164,11 @@ describe("onboarding flow", () => {
       },
       adoption: async () => ({ status: "detected", label: "postgres+vite" }),
     });
-    executeCommand.mockImplementation(async (id: string) => {
+    executeCommand.mockImplementation((async (id: string) => {
       if (id.endsWith(".focus")) {
         order.push(id);
       }
-    });
+    }) as never);
     showInformationMessage.mockImplementation((async () => {
       order.push("info");
       return undefined;
@@ -458,7 +459,7 @@ describe("onboarding flow", () => {
     const watched: string[] = [];
     let appPath = app;
     let otherPath = other;
-    showQuickPick.mockImplementation(() => new Promise(() => {}) as ReturnType<typeof vscode.window.showQuickPick>);
+    showQuickPick.mockImplementation((() => new Promise(() => {})) as never);
     try {
       mkdirSync(workspace);
       execFileSync("git", ["init", "-q", "-b", "main", app]);
@@ -501,7 +502,7 @@ describe("onboarding flow", () => {
       rmSync(parent, { recursive: true, force: true });
     }
 
-    expect([...(showQuickPick.mock.calls[0]?.[0] as string[])].sort()).toEqual([appPath, otherPath].sort());
+    expect([...(showQuickPick.mock.calls[0]?.[0] as unknown as string[])].sort()).toEqual([appPath, otherPath].sort());
     expect(cwd).toEqual([]);
     expect(watched).toEqual([]);
   });
@@ -674,7 +675,10 @@ describe("onboarding flow", () => {
     await settle();
 
     expect(showErrorMessage.mock.calls.filter((call) => String(call[0]).startsWith("Mise failed"))).toHaveLength(1);
-    expect(showErrorMessage.mock.calls[0]).toEqual(["Mise failed in /proj: mise.toml is not trusted", "Trust"]);
+    expect(showErrorMessage.mock.calls[0] as unknown).toEqual([
+      "Mise failed in /proj: mise.toml is not trusted",
+      "Trust",
+    ]);
     expect(trusted).toEqual(["/proj"]);
     expect(showInformationMessage).toHaveBeenCalledWith("Trusted the Mise configuration of /proj");
     expect(starts).toHaveLength(2);
@@ -687,6 +691,6 @@ describe("onboarding flow", () => {
     publish({ records: [], error: "bad", mise: { directory: "/proj", detail: "invalid TOML", untrusted: false } });
     await settle();
 
-    expect(showErrorMessage.mock.calls[0]).toEqual(["Mise failed in /proj: invalid TOML"]);
+    expect(showErrorMessage.mock.calls[0] as unknown).toEqual(["Mise failed in /proj: invalid TOML"]);
   });
 });

@@ -16,6 +16,7 @@ import { createListener, socketPaths } from "variant-ipc";
 import * as vscode from "vscode";
 import { activate, deactivate } from "./extension.ts";
 import { bindSockets } from "./ipc.ts";
+import { mockHost } from "./test/mock-host.ts";
 
 const tempDirectory = (): string => realpathSync(mkdtempSync(join("/tmp", "variant-vscode-ipc-")));
 
@@ -31,7 +32,7 @@ const context = (): vscode.ExtensionContext =>
   ({ subscriptions: [], extensionUri, globalStorageUri }) as unknown as vscode.ExtensionContext;
 
 const useFolders = (...paths: string[]): void => {
-  vscode.workspace.workspaceFolders = paths.map((fsPath, index) => ({
+  mockHost.workspace.workspaceFolders = paths.map((fsPath, index) => ({
     uri: { fsPath },
     name: fsPath,
     index,
@@ -91,7 +92,7 @@ const roots: string[] = [];
 
 describe("extension socket", () => {
   afterEach(async () => {
-    vscode.workspace.workspaceFolders = undefined;
+    mockHost.workspace.workspaceFolders = undefined;
     await deactivate();
     for (const root of roots.splice(0)) {
       rmSync(root, { recursive: true, force: true });
@@ -173,13 +174,13 @@ describe("extension socket", () => {
         appendLine: () => {},
         show: () => {},
         dispose: () => {},
-      })) as typeof vscode.window.createOutputChannel;
+      })) as unknown as typeof vscode.window.createOutputChannel;
       delete process.env.TMPDIR;
-      vscode.env.appName = "Cursor";
+      mockHost.env.appName = "Cursor";
       try {
         await body(lines);
       } finally {
-        vscode.env.appName = undefined;
+        mockHost.env.appName = undefined;
         vscode.window.createOutputChannel = original;
         if (tmpdir !== undefined) {
           process.env.TMPDIR = tmpdir;
@@ -245,7 +246,7 @@ describe("extension socket", () => {
   it("does not create a socket when no workspace folder is open", async () => {
     const cwdSocket = join(process.cwd(), ".vscode", "vw.sock");
     const before = existsSync(cwdSocket);
-    vscode.workspace.workspaceFolders = undefined;
+    mockHost.workspace.workspaceFolders = undefined;
 
     await activate(context());
 
@@ -326,8 +327,8 @@ describe("extension socket", () => {
       appendLine: () => {},
       show: () => {},
       dispose: () => {},
-    })) as typeof vscode.window.createOutputChannel;
-    vscode.env.appName = "Cursor";
+    })) as unknown as typeof vscode.window.createOutputChannel;
+    mockHost.env.appName = "Cursor";
     const layout = singleRepoLayout();
     roots.push(layout.root);
     useFolders(layout.worktree);
@@ -350,7 +351,7 @@ describe("extension socket", () => {
       expect(infos).toContain('<add-auth> [create] +"mise install"');
       expect(infos.join("")).not.toContain("cmd=");
     } finally {
-      vscode.env.appName = undefined;
+      mockHost.env.appName = undefined;
       vscode.window.createOutputChannel = original;
     }
   });
@@ -376,8 +377,8 @@ describe("extension socket", () => {
       appendLine: () => {},
       show: () => {},
       dispose: () => {},
-    })) as typeof vscode.window.createOutputChannel;
-    vscode.env.appName = "Cursor";
+    })) as unknown as typeof vscode.window.createOutputChannel;
+    mockHost.env.appName = "Cursor";
     const layout = singleRepoLayout();
     roots.push(layout.root);
     useFolders(layout.worktree);
@@ -405,7 +406,7 @@ describe("extension socket", () => {
       }
       expect(infos.filter((line) => line.endsWith(`list @${origin}`) || line.includes(" list "))).toEqual([]);
     } finally {
-      vscode.env.appName = undefined;
+      mockHost.env.appName = undefined;
       vscode.window.createOutputChannel = original;
       await deactivate();
     }
