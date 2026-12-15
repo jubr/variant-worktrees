@@ -75,7 +75,7 @@ export const registerRenameChatCommands = (
     ),
     vscode.commands.registerCommand(
       names.renameChatFromPrompt,
-      logged(log, "renameChatFromPrompt", (id: string, prompt: string) => {
+      logged(log, "renameChatFromPrompt", async (id: string, prompt: string) => {
         if (disabled()) {
           return false;
         }
