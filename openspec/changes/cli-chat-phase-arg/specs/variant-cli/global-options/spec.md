@@ -10,11 +10,11 @@ The report SHALL run as early as the variant can take it:
 
 - for `create`, `provision`, `up` and `watch`, once the worktree of the variant exists (created, or already there) and before `mise install`, provisioning, container start, or watch start; the variant is the one that command resolved, also when no slug was given;
 - for every other command except `chat`, before the command runs;
-- for `variant chat`, never: the command reports a phase itself, so the option SHALL be accepted and ignored there, as a slug is by a command that takes none.
+- for `variant chat`, never: the command reports a phase itself, so the option SHALL be accepted and ignored there, as a slug is by a command that takes none. The CLI-only commands `ui`, `mcp` and `completions` SHALL ignore it the same way, because they own standard output or have no variant.
 
 In text output the report SHALL print the one line `variant chat phase` prints, on standard output, before the output of the command. With `--json` or `--yaml` the report SHALL record the phase and SHALL print nothing, so standard output stays one document. A report that fails (no editor, no chat, an older state file, any error) SHALL log at the `warn` level, SHALL NOT change the exit code, and SHALL NOT stop the command.
 
-The option SHALL NOT be passed on to a detached watch, to the library command definitions, or to the MCP tools.
+The option SHALL be listed in the Global flags section of the help, right after `-s`, with its eight phases. The option SHALL NOT be passed on to a detached watch, to the library command definitions, or to the MCP tools.
 
 #### Scenario: create reports after the worktree exists
 

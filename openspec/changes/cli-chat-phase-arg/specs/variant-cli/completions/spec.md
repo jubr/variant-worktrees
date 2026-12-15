@@ -1,15 +1,20 @@
 ## ADDED Requirements
 
-### Requirement: Completion offers --chat-phase and its phases
+### Requirement: --chat-phase and its phases are completed
 
-Every generated script SHALL offer the global option `--chat-phase` for `variant` and for every subcommand except `chat`, and after `--chat-phase` SHALL offer the eight phases of `variant chat phase` as its values. The help of the option SHALL say that it reports a spec phase as early as the variant exists.
+The generated scripts for `zsh`, `bash`, and `fish` SHALL offer the global option `--chat-phase` for every library command (the lifecycle and basic commands) and SHALL complete the eight phases (`start`, `start-done`, `iterate`, `iterate-done`, `pipeline`, `pipeline-done`, `wrapup`, `wrapup-done`) as its value. They SHALL NOT offer it for `chat`, `ui`, `mcp` or `completions`, which ignore it. The values are rendered from the same model as the flags, so a phase added to the phases of `variant chat phase` is completed without another edit.
 
-#### Scenario: Option offered
+#### Scenario: Flag on a lifecycle command
 
-- **WHEN** the script for any supported shell is generated
-- **THEN** it offers `--chat-phase` for `create`, `watch` and `status`
+- **WHEN** a user completes `variant create --` in a shell that loaded the script
+- **THEN** `--chat-phase` is among the offered flags
 
-#### Scenario: Phases completed
+#### Scenario: Phases after the flag
 
-- **WHEN** a completion is requested after `variant create --chat-phase `
-- **THEN** the eight phases are offered
+- **WHEN** a user completes `variant create --chat-phase st`
+- **THEN** `start` and `start-done` are offered
+
+#### Scenario: Not on chat
+
+- **WHEN** a user completes `variant chat --`
+- **THEN** `--chat-phase` is not offered
