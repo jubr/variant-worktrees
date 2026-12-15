@@ -2,7 +2,7 @@
  * Specification: openspec/specs/meta/spec-skills/spec.md
  */
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const root = join(import.meta.dir, "..");
@@ -86,17 +86,33 @@ const SKILLS = [
   ["vw-spec-wrapup", "wrapup"],
 ] as const;
 
-describe("every spec skill", () => {
-  test.each(SKILLS)("%s reports its phase (%s) as a numbered step and its done phase under Done when", (skill, phase) => {
-    const steps = stepsOf(skill);
+/** The skills that report their own phase with a numbered `chat phase` step; `vw-spec-start` reports through `create`. */
+const STEP_SKILLS = SKILLS.filter(([skill]) => skill !== "vw-spec-start");
 
-    reportOf(steps, phase);
-    if (skill === DONE_AS_STEP) {
-      expect(doneWhenOf(skill)).not.toMatch(reporting(`${phase}-done`));
-    } else {
-      expect(steps.filter((step) => reporting(`${phase}-done`).test(step))).toEqual([]);
-    }
-    expect(doneReportOf(skill, phase)).toContain(`variant -s $slug chat phase ${phase}-done`);
+describe("every spec skill", () => {
+  test.each(STEP_SKILLS)(
+    "%s reports its phase (%s) as a numbered step and its done phase under Done when",
+    (skill, phase) => {
+      const steps = stepsOf(skill);
+
+      reportOf(steps, phase);
+      if (skill === DONE_AS_STEP) {
+        expect(doneWhenOf(skill)).not.toMatch(reporting(`${phase}-done`));
+      } else {
+        expect(steps.filter((step) => reporting(`${phase}-done`).test(step))).toEqual([]);
+      }
+      expect(doneReportOf(skill, phase)).toContain(`variant -s $slug chat phase ${phase}-done`);
+    },
+  );
+
+  test("vw-spec-start reports start through --chat-phase=start on create and start-done under Done when", () => {
+    const steps = stepsOf("vw-spec-start");
+    const create = steps[indexOf(steps, "variant -s $slug create")] as string;
+
+    expect(create).toContain("--chat-phase=start");
+    expect(steps.filter((step) => reporting("start").test(step))).toEqual([]);
+    expect(steps.filter((step) => /chat phase start(?![-\w])/.test(step))).toEqual([]);
+    expect(doneReportOf("vw-spec-start", "start")).toContain("variant -s $slug chat phase start-done");
   });
 
   test.each(SKILLS)("%s numbers its steps one after the other", (skill) => {
@@ -106,14 +122,18 @@ describe("every spec skill", () => {
     expect(numbers).toEqual(numbers.map((_, index) => index + 1));
   });
 
-  test.each(SKILLS)("%s reports its phase (%s) and its done phase fire-n-forget", (skill, phase) => {
+  test.each(STEP_SKILLS)("%s reports its phase (%s) and its done phase fire-n-forget", (skill, phase) => {
     const steps = stepsOf(skill);
 
     expect(steps[reportOf(steps, phase)]).toContain("fire-n-forget, no chat output");
     expect(doneReportOf(skill, phase)).toContain("` fire-n-forget, no chat output");
   });
 
-  test.each(SKILLS)("%s names the variant by slug and never passes a chat id", (skill, phase) => {
+  test("vw-spec-start reports start-done fire-n-forget", () => {
+    expect(doneReportOf("vw-spec-start", "start")).toContain("` fire-n-forget, no chat output");
+  });
+
+  test.each(STEP_SKILLS)("%s names the variant by slug and never passes a chat id", (skill, phase) => {
     const steps = stepsOf(skill);
     const reports = [steps[reportOf(steps, phase)] as string, doneReportOf(skill, phase)];
 
@@ -123,16 +143,36 @@ describe("every spec skill", () => {
       expect(report).not.toContain("--chat-id");
     }
   });
+
+  test("vw-spec-start names the variant by slug and never passes a chat id", () => {
+    const steps = stepsOf("vw-spec-start");
+    const reports = [steps[indexOf(steps, "variant -s $slug create")] as string, doneReportOf("vw-spec-start", "start")];
+
+    expect(reports[1]).toContain("variant -s $slug chat phase start-done");
+    for (const report of reports) {
+      expect(report).not.toContain("--chat-id");
+    }
+  });
 });
 
 describe("vw-spec-start", () => {
   const steps = stepsOf("vw-spec-start");
 
-  test("reports start once the worktree exists, before it proposes anything", () => {
-    const start = reportOf(steps, "start");
+  test("creates the variant before it proposes anything, reporting start through the same command", () => {
+    const create = indexOf(steps, "variant -s $slug create --pull-ff --mise-install=bg --chat-phase=start");
 
-    expect(start).toBeGreaterThan(indexOf(steps, "variant -s $slug create"));
-    expect(start).toBeLessThan(indexOf(steps, "openspec-propose"));
+    expect(create).toBeLessThan(indexOf(steps, "openspec-propose"));
+  });
+
+  test("runs create from the main tree with the shell prefix that traces, and no discovery first", () => {
+    const create = steps[indexOf(steps, "--chat-phase=start")] as string;
+
+    expect(create).toContain(
+      'cd {workspace}/{main} && eval "$(mise hook-env -s bash)"; set -x; variant -s $slug create --pull-ff --mise-install=bg --chat-phase=start',
+    );
+    expect(create).toMatch(/no discovery/);
+    expect(create).toContain("maintree:");
+    expect(create).toContain("worktree:");
   });
 
   test("reports start-done once the change artifacts are committed", () => {
@@ -185,5 +225,38 @@ describe("vw-spec-wrapup", () => {
   test("reports wrapup-done before variant implode, which removes the state", () => {
     expect(reportOf(steps, "wrapup-done")).toBeLessThan(indexOf(steps, "**Implode the worktree**"));
     expect(reportOf(steps, "wrapup-done")).toBeGreaterThan(indexOf(steps, "**Fast-forward the main checkout**"));
+  });
+});
+
+describe("the shell prefix agents run", () => {
+  const documents = [
+    "AGENTS.md",
+    "CONTRIBUTING.md",
+    ...readdirSync(join(root, ".agents", "skills")).map((skill) => `.agents/skills/${skill}/SKILL.md`),
+  ].filter((file) => {
+    try {
+      readFileSync(join(root, file), "utf8");
+      return true;
+    } catch {
+      return false;
+    }
+  });
+
+  test("gives set -x outside the command substitution in AGENTS.md and CONTRIBUTING.md", () => {
+    for (const file of ["AGENTS.md", "CONTRIBUTING.md"]) {
+      expect(readFileSync(join(root, file), "utf8"), file).toContain('eval "$(mise hook-env -s bash)"; set -x;');
+    }
+  });
+
+  test.each(documents)("%s never traces inside the substitution or the eval string", (file) => {
+    const text = readFileSync(join(root, file), "utf8");
+
+    expect(text).not.toContain("hook-env -s bash; set -x)");
+    expect(text).not.toContain('hook-env -s bash); set -x"');
+    for (const match of text.matchAll(/hook-env -s bash/g)) {
+      expect(text.slice(match.index + match[0].length, match.index + match[0].length + 12), file).toStartWith(
+        ')"; set -x',
+      );
+    }
   });
 });
