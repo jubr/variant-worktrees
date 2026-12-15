@@ -37,7 +37,7 @@ The session SHALL NOT have to belong to this window, so that the command can nam
 #### Scenario: Not a session
 
 - **WHEN** `setChatEmoji` runs with an id that has no transcript
-- **THEN** it is handled as a Cursor chat, and in VS Code fails because Cursor lists no such chat
+- **THEN** it is handled as a Cursor chat, and fails as one that Cursor does not list does
 
 #### Scenario: Provider cleared
 
