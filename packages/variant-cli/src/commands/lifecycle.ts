@@ -1,13 +1,18 @@
 import { command } from "cleye";
-import { type BootstrapProgress, createVariantClient, type WatchResult } from "variant-api";
+import { type BootstrapProgress, createVariantClient, logW, type WatchResult, type WorktreeInfo } from "variant-api";
 import type { CommandDefinition } from "variant-api/commands";
+import type { SpecPhase } from "variant-config";
 import { renderHelp } from "../help.js";
 import { migrateConfigFiles } from "../migration.js";
 import { type OutputFormat, renderOutput, stdoutColor } from "../output.js";
 import { renderBootstrapProgress } from "../text.js";
 import { printWarnings } from "../warnings.js";
 import { collectArgs } from "./args.js";
+import { reportChatPhase } from "./chat.js";
 import { flagSpecsFor } from "./flags.js";
+
+/** The commands that make or reuse a worktree: `--chat-phase` reports from their `onWorktree` hook, the rest before they run. */
+const REPORTS_ON_WORKTREE: ReadonlySet<string> = new Set(["create", "provision", "up", "watch"]);
 
 const flagTypes = { string: String, number: Number, boolean: Boolean } as const;
 
@@ -31,7 +36,12 @@ const flagsFor = (definition: CommandDefinition) =>
  * `slug` is the global `-s`/`--slug`, already taken out of the arguments. A positional argument is an error, so a slug
  * typed without `-s` never leaves the command acting on the variant of the current branch.
  */
-export const lifecycleCommand = (definition: CommandDefinition, format: OutputFormat, slug?: string) =>
+export const lifecycleCommand = (
+  definition: CommandDefinition,
+  format: OutputFormat,
+  slug?: string,
+  chatPhase?: SpecPhase,
+) =>
   command(
     {
       name: String(definition.name),
@@ -56,6 +66,31 @@ export const lifecycleCommand = (definition: CommandDefinition, format: OutputFo
         verbose: flags.verbose === true,
         color: stdoutColor(process.stdout, process.env),
       };
+      // AIDEV-NOTE: the global --chat-phase report never fails or stops the command; `--json`/`--yaml` get no extra line
+      const report = async (variant: string | undefined): Promise<void> => {
+        if (chatPhase === undefined) {
+          return;
+        }
+        try {
+          const result = await reportChatPhase(client, {
+            ...(variant === undefined ? {} : { slug: variant }),
+            phase: chatPhase,
+          });
+          if (format === "text") {
+            console.log(renderOutput("chat", result, rendered));
+          }
+        } catch (error) {
+          logW(`chat phase ${chatPhase} not reported: ${error instanceof Error ? error.message : String(error)}`, {
+            step: "chat",
+            ...(variant === undefined ? {} : { slug: variant }),
+          });
+        }
+      };
+      if (REPORTS_ON_WORKTREE.has(String(definition.name))) {
+        args.onWorktree = (info: WorktreeInfo) => report(info.slug);
+      } else {
+        await report(slug);
+      }
       let printedStart = false;
       if (definition.name === "watch" && format === "text" && args.detach !== true) {
         args.onStarted = (started: WatchResult) => {
