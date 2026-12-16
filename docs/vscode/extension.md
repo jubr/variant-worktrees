@@ -115,8 +115,21 @@ The tools and the client configuration for other editors are in [MCP Server](./m
 
 ## Chat renamer
 
-The extension embeds the full [Chat Renamer Extension](/chat-renamer/) functionality: it names a Cursor chat after the variant it works on, from the first prompt (`/chat-rename my-title`, `/vw-spec-start my-slug`, or a dragged worktree folder), numbers chats of the same name, and keeps the host awake while chats are active.
+The extension embeds the full [Chat Renamer Extension](/chat-renamer/) functionality: it names a Cursor chat or a Claude Code session after the variant it works on, from the first prompt (`/chat-rename my-title`, `/vw-spec-start my-slug`, or a dragged worktree folder), numbers chats of the same name, and keeps the host awake while chats are active.
 See [configuration](/chat-renamer/configuration).
+
+### Claude Code
+
+What each provider does, and how to opt out, is in [Providers](./providers).
+
+Claude Code sessions work in VS Code and in Cursor, with no hook and no private API.
+The extension reads the registry (`sessions/<pid>.json`) and the transcripts that Claude Code keeps under its config home, and writes a new title as a `custom-title` line in a transcript.
+
+- A new session of this window is renamed from its first prompt, and gets its phase, the emoji of that phase on its title and an entry in `runtime.chats.claudeCode` of the variant, the way a Cursor chat does.
+  [`variant.renameExistingDays`](/chat-renamer/configuration#chatrenamer-renameexistingdays) covers older sessions of the last days.
+- The machine stays awake while a session of this window is working or running a shell command.
+- The setting `variant.providers.enabled` (or [`chatRenamer.providers.enabled`](/chat-renamer/configuration#chatrenamer-providers-enabled) in `variants.yaml`) switches `Claude Code Extension` and `Cursor/Grok Build IDE` on or off by name.
+- A Claude Code tab that is already open can keep its old title until it is reopened, because Claude Code does not watch its transcript for a new title.
 
 ## Palette Commands
 
@@ -127,7 +140,7 @@ The row actions of the Variants view (play, stop, open url, show output, implode
 - **Variant: Initialize in this Repo** (needs a folder): Shows the [onboarding](#onboarding) dialog that runs [`variant init`](/guide/commands#variant-init).
 - **Variant: Open Variants Panel** (needs a folder): Shows the list of variants in an editor panel, in the same order as the view.
 - **Variant: Open Variants in Browser** (needs a folder): Opens the web page of the UI server in the browser, and starts that server in the editor when none is running.
-- **Variant: Rename active chat**: Renames the active Cursor chat from its first prompt.
-- **Variant: Rename Existing Chats**: Renames the chats of the last seven days again, ignoring which ones were examined before.
+- **Variant: Rename active chat**: Renames the active Cursor chat, or in VS Code and when Cursor lists no chat the Claude Code session of this window that was updated last, from its first prompt.
+- **Variant: Rename Existing Chats**: Renames the Cursor chats and the Claude Code sessions of the last seven days again, ignoring which ones were examined before.
 - **Create variant** (needs a folder): Asks for a slug in an input box, then runs [`variant create`](/guide/commands#variant-create) for it and refreshes the view.
   The schema is not created; that is `provision`.

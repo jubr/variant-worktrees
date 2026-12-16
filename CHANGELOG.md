@@ -13,6 +13,14 @@
 - The global option `--chat-phase <phase>` reports a spec phase of the chat like `variant chat phase`: for `create`, `provision`, `up` and `watch` as soon as the worktree exists, before `mise install`, provisioning or the watch start; for the other commands before they run. A failed report logs a warning and never fails the command; `--json` and `--yaml` print nothing extra. The shell completions offer it and the eight phases.
 - The text of `variant create`, `variant up` and `variant watch` has a `maintree:` line under `worktree:`, the main checkout of the repository. `--json`, `--yaml`, `status` and `list` do not change.
 - The extension warns when the `variant` command that Mise provides is older than the extension needs, with a `mise upgrade` button.
+- Claude Code sessions in VS Code and Cursor are renamed from their first prompt, keep the machine awake while they work, and get their phase and emoji on a variant, with no hook and no private API.
+- `providers.enabled` (`chatRenamer.providers.enabled`, `variant.providers.enabled`, `chat-renamer.providers.enabled`) switches `Claude Code Extension` and `Cursor/Grok Build IDE` on or off.
+- The runtime state lists Claude Code sessions in `chats.claudeCode`, and `chatPhase` takes an `editor` option.
+- `variant chat phase` reads `CLAUDE_CODE_SESSION_ID`, and `chatPhase` detects from the chat id whether it is a Cursor chat or a Claude Code session, so no flag or tool parameter names the editor.
+
+### Changed
+
+- An editor that is not Cursor and has no Cursor agent-host API, such as VS Code, sets up the renamer without a warning; the log says so once at info level. Cursor without it is still an error.
 
 ## [0.1.2] - 2026-12-11
 

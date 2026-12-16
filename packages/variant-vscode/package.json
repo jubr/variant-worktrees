@@ -354,6 +354,27 @@
           ],
           "markdownDescription": "Which hooks.json receives the hook when `#variant.trigger#` is `hook`."
         },
+        "variant.providers.enabled": {
+          "type": "object",
+          "properties": {
+            "Claude Code Extension": {
+              "type": "boolean",
+              "default": true,
+              "description": "Follow Claude Code sessions: rename them, hold the machine awake while they work, and harvest their phase."
+            },
+            "Cursor/Grok Build IDE": {
+              "type": "boolean",
+              "default": true,
+              "description": "Follow Cursor and Grok Build chats: the title trigger, the hook, awake from their turns, and their phase harvest."
+            }
+          },
+          "additionalProperties": false,
+          "default": {
+            "Claude Code Extension": true,
+            "Cursor/Grok Build IDE": true
+          },
+          "markdownDescription": "The sources of chat events, each on unless cleared. Clearing `Claude Code Extension` stops following Claude Code sessions (VS Code and Cursor); clearing `Cursor/Grok Build IDE` stops the Cursor trigger, a hook this extension wrote, the Cursor awake inputs and the Cursor harvest. The rename commands stay. A provider added by a later version is on unless you clear it. Applies without a reload."
+        },
         "variant.mise.binPath": {
           "type": "string",
           "default": "",

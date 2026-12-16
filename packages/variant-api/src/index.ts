@@ -43,6 +43,7 @@ export type {
   BootstrapOptions,
   BootstrapProgress,
   BootstrapResult,
+  ChatEditor,
   ChatEmojiOutcome,
   ChatPhaseOptions,
   ChatPhaseResult,

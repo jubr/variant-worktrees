@@ -14,6 +14,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - The extension warns when the `variant` command that Mise provides is older than the extension needs, with a `mise upgrade` button.
+- Claude Code sessions are renamed from their first prompt, get their phase and the emoji of that phase on their title, and are listed in `runtime.chats.claudeCode` of the variant.
+- A Claude Code session reports its phase with `variant chat phase` (`CLAUDE_CODE_SESSION_ID` or `--chat-id`) or the `variant_chat_phase` tool, and gets the emoji on its title through the socket.
+- `variant.providers.enabled` switches `Claude Code Extension` and `Cursor/Grok Build IDE` on or off.
 
 ## [0.1.2] - 2026-12-11
 

@@ -28,6 +28,17 @@ describe("defaults", () => {
     expect(Object.keys(defaults)).not.toContain("DEFAULT_AWAKE_WHAT");
   });
 
+  it("lists the providers sorted by name, all enabled by default", () => {
+    expect(defaults.CHAT_PROVIDERS).toEqual(["Claude Code Extension", "Cursor/Grok Build IDE"]);
+    expect([...defaults.CHAT_PROVIDERS]).toEqual([...defaults.CHAT_PROVIDERS].sort());
+    expect(defaults.DEFAULT_PROVIDERS_ENABLED).toEqual({
+      "Claude Code Extension": true,
+      "Cursor/Grok Build IDE": true,
+    });
+    expect(defaults.isChatProvider("Claude Code Extension")).toBe(true);
+    expect(defaults.isChatProvider("Vim")).toBe(false);
+  });
+
   it("does not own the variant prefix", () => {
     expect(Object.keys(defaults)).not.toContain("DEFAULT_WORKTREE_PREFIX");
     expect(Object.keys(defaults)).not.toContain("DEFAULT_PREFIX");

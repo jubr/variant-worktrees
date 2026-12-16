@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, spyOn } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LogLevel, log, platformToken, setLogSink } from "variant-api";
@@ -292,7 +292,7 @@ describe("extension", () => {
         // The renamer runs the existing chats a moment after the start.
         for (
           let waited = 0;
-          waited < 15000 && !traces.some((line) => line.startsWith("[harvest] window"));
+          waited < 15000 && !traces.some((line) => line.startsWith("[harvest] window") && !line.includes("editor="));
           waited += 50
         ) {
           await new Promise((resolve) => setTimeout(resolve, 50));
@@ -307,8 +307,75 @@ describe("extension", () => {
         rmSync(directory, { recursive: true, force: true });
       }
 
-      expect(traces.find((line) => line.startsWith("[harvest] window"))).toMatch(
+      expect(traces.find((line) => line.startsWith("[harvest] window") && !line.includes("editor="))).toMatch(
         /^\[harvest\] window trigger="startup" days=\d+ notBefore="[^"]+" chats=2$/,
+      );
+    }, 20000);
+
+    // openspec/specs/variant-vscode/claude-code-harvest/spec.md
+    it("hands the Claude Code sessions of the existing-chats window to the phase harvest at startup", async () => {
+      const directory = mkdtempSync(join("/tmp", "variant-vscode-claude-"));
+      const claudeHome = mkdtempSync(join("/tmp", "variant-vscode-claude-home-"));
+      writeFileSync(join(directory, "variants.yaml"), "db:\n  type: sqlite\n");
+      const sessionId = "11111111-2222-4333-8444-555555555555";
+      const project = join(claudeHome, "projects", directory.replace(/[^A-Za-z0-9]/g, "-"));
+      mkdirSync(project, { recursive: true });
+      const at = new Date(Date.now() - 86_400_000).toISOString();
+      writeFileSync(
+        join(project, `${sessionId}.jsonl`),
+        [
+          { type: "user", message: { role: "user", content: "hello" }, timestamp: at, cwd: directory },
+          { type: "custom-title", sessionId, customTitle: "demo" },
+        ]
+          .map((line) => `${JSON.stringify(line)}\n`)
+          .join(""),
+      );
+      const traces: string[] = [];
+      const noop = () => {};
+      createOutputChannel.mockImplementation((() => ({
+        trace: (message: string) => traces.push(message),
+        debug: noop,
+        info: noop,
+        warn: noop,
+        error: noop,
+        dispose: noop,
+      })) as unknown as typeof vscode.window.createOutputChannel);
+      vscode.workspace.workspaceFolders = [
+        { uri: { fsPath: directory }, name: "p", index: 0 },
+      ] as unknown as vscode.WorkspaceFolder[];
+      vscode.env.appName = "Visual Studio Code";
+      const previousHome = process.env.CLAUDE_CONFIG_DIR;
+      process.env.CLAUDE_CONFIG_DIR = claudeHome;
+      const subscriptions: vscode.ExtensionContext["subscriptions"] = [];
+      const claudeWindow = (line: string) => line.startsWith("[harvest] window") && line.includes("editor=");
+      try {
+        await activate({
+          subscriptions,
+          globalState: { get: () => undefined, update: async () => {} },
+          extension: { id: "jubr.variant-worktrees", packageJSON: { identifier: { value: "jubr.variant-worktrees" } } },
+          extensionUri,
+          globalStorageUri: { fsPath: "/tmp/variant-worktrees-test" },
+        } as unknown as vscode.ExtensionContext);
+        for (let waited = 0; waited < 15000 && !traces.some(claudeWindow); waited += 50) {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+      } finally {
+        for (const item of subscriptions) {
+          item.dispose();
+        }
+        await deactivate();
+        vscode.env.appName = undefined;
+        if (previousHome === undefined) {
+          delete process.env.CLAUDE_CONFIG_DIR;
+        } else {
+          process.env.CLAUDE_CONFIG_DIR = previousHome;
+        }
+        rmSync(directory, { recursive: true, force: true });
+        rmSync(claudeHome, { recursive: true, force: true });
+      }
+
+      expect(traces.find(claudeWindow)).toMatch(
+        /^\[harvest\] window trigger="startup" editor="claudeCode" days=\d+ notBefore="[^"]+" chats=1$/,
       );
     }, 20000);
 

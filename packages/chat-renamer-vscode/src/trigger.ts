@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import {
@@ -22,6 +23,7 @@ import {
   readFirstPrompt,
   readFirstPromptWithRetry,
   renderHookScript,
+  resolveClaudeConfigHome,
   resolveCursorDir,
   subscribeCatalogTitleChanges,
   uninstallChatRenameHook,
@@ -29,7 +31,11 @@ import {
 import * as vscode from "vscode";
 
 import { caffeinateOnPath, createActivityWatch, spawnCaffeinate } from "./awake-watch";
-import { resolveChatRenameDeps } from "./cursor/cursor-host";
+import { type ClaudeAwakeSource, startClaudeAwakeSource } from "./claude-code/awake-source";
+import { type ClaudeExistingRunner, createClaudeExistingRunner } from "./claude-code/existing";
+import { type ClaudeFollow, type ClaudeFollowInput, startClaudeFollow } from "./claude-code/follow";
+import { readPanelTabs } from "./claude-code/panel-tabs";
+import { hasAgentHostCatalog, isCursorHost, resolveChatRenameDeps } from "./cursor/cursor-host";
 import { readFocusedActiveComposerIds } from "./cursor/focused-composers";
 import { orderedSelectedComposers } from "./cursor/selected-composers";
 import { cursorStateDbPath } from "./cursor/state-db";
@@ -38,9 +44,10 @@ import {
   RETRIEVAL_EXTENSION_ID,
   retrievalDonor,
   startTurnWatch,
+  type TurnWatch,
 } from "./cursor/turn-watcher";
-import type { ExistingChatsRunner, ExistingChatsTrigger } from "./existing-chats";
-import { type HostSettings, readSettings } from "./settings";
+import type { ExistingChatsRunner, ExistingChatsTrigger, OnExistingChats } from "./existing-chats";
+import { type HostSettings, readProviders, readSettings } from "./settings";
 
 /**
  * Wires the configured rename trigger:
@@ -80,6 +87,16 @@ export type TriggerHost = {
   caffeinateAvailable?: () => boolean;
   /** Told of every title event, before the renamer decides. A failure is logged and changes nothing else. */
   onTitleEvent?: (change: CatalogTitleChange) => void | Promise<void>;
+  /** Told of every title of a followed Claude Code session, also one the renamer wrote. A failure is logged only. */
+  onClaudeTitle?: ClaudeFollowInput["onTitle"];
+  /** Told, after each Claude Code existing-sessions run that is not off, the sessions of the window. Failure logged only. */
+  onClaudeExistingChats?: OnExistingChats;
+  /** The existing-sessions runner that the rename commands share. Default: one of this trigger's own. */
+  claudeExisting?: ClaudeExistingRunner;
+  /** Environment that names the Claude Code config home. Default: this process. */
+  env?: Record<string, string | undefined>;
+  /** Timers, file watchers and the pid check of the Claude Code sources. For tests. */
+  claudeWatch?: ClaudeFollowInput["watch"];
 };
 
 const DEFAULT_EXISTING_CHATS_DELAY_MS = 3000;
@@ -92,6 +109,12 @@ const isExtension = (id: string, name: string): boolean => id === name || id.end
 const variantWorktreesHost = (selfId: string): string | undefined => {
   const installed = vscode.extensions?.all ?? [];
   return installed.find((extension) => extension.id !== selfId && isExtension(extension.id, "variant-worktrees"))?.id;
+};
+
+/** Whether this host offers Cursor's catalog title event: Cursor does, VS Code does not. */
+const hasAgentHostTitleEvent = (): boolean => {
+  const cursor = (vscode as unknown as { cursor?: { onDidChangeAgentHostSessionCatalogTitle?: unknown } }).cursor;
+  return typeof cursor?.onDidChangeAgentHostSessionCatalogTitle === "function";
 };
 
 export const startChatRenameTrigger = (
@@ -120,6 +143,23 @@ export const startChatRenameTrigger = (
   }
 
   const dbPath = cursorStateDbPath(context.globalStorageUri.fsPath);
+  const warned = new Set<string>();
+  const providersNow = () =>
+    readProviders(names.configSection, host.fileConfig, (message) => {
+      if (!warned.has(message)) {
+        warned.add(message);
+        log.warn(message);
+      }
+    });
+  const claudeConfigHome = (): string =>
+    resolveClaudeConfigHome({
+      home,
+      env: host.env ?? process.env,
+      settingVariables: vscode.workspace.getConfiguration("claudeCode").get("environmentVariables") as never,
+    });
+  const workspaceFolderPaths = (): string[] =>
+    (vscode.workspace.workspaceFolders ?? []).map((folder) => folder.uri.fsPath);
+
   const awake = claim.owned
     ? (() => {
         const settingsNow = () => readSettings(names.configSection, host.fileConfig);
@@ -132,45 +172,73 @@ export const startChatRenameTrigger = (
           return { cancel: () => clearTimeout(timer) };
         };
         let publishActivity = (_poll?: boolean): void => {};
+        let pollActive = false;
+        let claudeActive = false;
         const listed = vscode.extensions?.getExtension(RETRIEVAL_EXTENSION_ID)?.packageJSON as Description | undefined;
-        const turns = startTurnWatch({
-          mine: context.extension.packageJSON as Description,
-          donor: retrievalDonor(listed),
-          create: () => {
-            const cursor = (
-              vscode as unknown as { cursor?: { createAgentHostTurnWatcher?: () => AgentHostTurnWatcher } }
-            ).cursor;
-            const create = cursor?.createAgentHostTurnWatcher;
-            if (typeof create !== "function") {
-              throw new Error("cursor.createAgentHostTurnWatcher is not available");
-            }
-            return create.call(cursor);
-          },
-          log,
-          highVolumeCategories,
-          onTurn: () => publishActivity(),
-        });
+        const startTurns = (): TurnWatch =>
+          startTurnWatch({
+            mine: context.extension.packageJSON as Description,
+            donor: retrievalDonor(listed),
+            create: () => {
+              const cursor = (
+                vscode as unknown as { cursor?: { createAgentHostTurnWatcher?: () => AgentHostTurnWatcher } }
+              ).cursor;
+              const create = cursor?.createAgentHostTurnWatcher;
+              if (typeof create !== "function") {
+                throw new Error("cursor.createAgentHostTurnWatcher is not available");
+              }
+              return create.call(cursor);
+            },
+            log,
+            highVolumeCategories,
+            onTurn: () => publishActivity(),
+          });
+        /** The Cursor inputs run when awake is on and the provider is. */
+        const cursorWanted = (): boolean =>
+          settingsNow().awakeWhen === "chatsActive" && providersNow()["Cursor/Grok Build IDE"];
+        // AIDEV-NOTE: a host that has neither Cursor input (VS Code) schedules no Cursor read, so nothing logs `read failed`.
+        const pollAvailable =
+          host.readAwakeActivity !== undefined ||
+          existsSync(dbPath) ||
+          typeof (vscode as unknown as { cursor?: { createAgentHostTurnWatcher?: unknown } }).cursor
+            ?.createAgentHostTurnWatcher === "function";
+        let turns: TurnWatch | undefined = cursorWanted() ? startTurns() : undefined;
+        const initialProviders = providersNow();
+        const running = [
+          turns?.created ? "agentHost" : undefined,
+          cursorWanted() && pollAvailable ? "poll" : undefined,
+          initialProviders["Claude Code Extension"] ? "claudeCode" : undefined,
+        ].filter((source): source is string => source !== undefined);
         const controller = createAwakeController({
           spawn: host.awakeSpawn ?? spawnCaffeinate,
           parentPid: host.parentPid ?? process.pid,
           caffeinateAvailable: host.caffeinateAvailable ?? caffeinateOnPath,
-          detection: turns.created ? "agentHost+poll" : "poll",
+          detection: running.length > 0 ? running.join("+") : "none",
           log,
           now,
           schedule,
         });
         publishActivity = (poll) => {
           const settings = settingsNow();
-          if (settings.awakeWhen !== "chatsActive") {
-            turns.dispose();
-          } else if (poll !== undefined) {
-            turns.setPollActive(poll);
+          if (poll !== undefined) {
+            pollActive = poll;
           }
+          if (cursorWanted()) {
+            turns ??= startTurns();
+            if (poll !== undefined) {
+              turns.setPollActive(poll);
+            }
+          } else {
+            turns?.dispose();
+            turns = undefined;
+            pollActive = false;
+          }
+          const cursorActive = turns ? turns.active() : pollActive;
           controller.update({
             when: settings.awakeWhen,
             cmd: settings.awakeCmd,
             graceDelaySecs: settings.graceDelaySecs,
-            active: settings.awakeWhen === "chatsActive" && turns.active(),
+            active: settings.awakeWhen === "chatsActive" && (cursorActive || claudeActive),
             owned: true,
           });
         };
@@ -185,15 +253,38 @@ export const startChatRenameTrigger = (
           read: host.readAwakeActivity ?? readFocused,
           everyMs: 5000,
           schedule,
-          shouldPoll: () => settingsNow().awakeWhen === "chatsActive",
+          shouldPoll: () => pollAvailable && cursorWanted(),
           trace: (message, fields) => log.child("awake").trace(message, fields),
           onActive: (active) => publishActivity(active),
         });
+        let claudeSource: ClaudeAwakeSource | undefined;
+        const syncClaudeSource = (): void => {
+          const wanted = providersNow()["Claude Code Extension"] && settingsNow().awakeWhen === "chatsActive";
+          if (wanted && !claudeSource) {
+            claudeSource = startClaudeAwakeSource({
+              configHome: claudeConfigHome,
+              workspaceFolders: workspaceFolderPaths,
+              onActive: (active) => {
+                claudeActive = active;
+                publishActivity();
+              },
+              watch: host.claudeWatch,
+            });
+          } else if (!wanted && claudeSource) {
+            claudeSource.dispose();
+            claudeSource = undefined;
+            claudeActive = false;
+          }
+        };
         return {
-          publish: (): Promise<void> => watch.sync().then(() => undefined),
+          publish: (): Promise<void> => {
+            syncClaudeSource();
+            return watch.sync().then(() => undefined);
+          },
           dispose: (): void => {
             watch.dispose();
-            turns.dispose();
+            turns?.dispose();
+            claudeSource?.dispose();
             controller.dispose();
           },
         };
@@ -284,23 +375,91 @@ export const startChatRenameTrigger = (
     clearTimeout(existingTimer);
     existingTimer = undefined;
   };
-  const configureExisting = (days: number, trigger: ExistingChatsTrigger): void => {
+  const claudeExisting = claim.owned
+    ? (host.claudeExisting ??
+      createClaudeExistingRunner({
+        log,
+        options,
+        configHome: claudeConfigHome,
+        workspaceFolders: workspaceFolderPaths,
+        startedAtMs,
+        days: () => readSettings(names.configSection, host.fileConfig).renameExistingDays,
+        now,
+        settingName: `${names.configSection}.renameExistingDays`,
+        onSessions: host.onClaudeExistingChats,
+        isRecorded: (sessionId) =>
+          (context.globalState.get<string[]>(`${names.configSection}.examinedClaudeSessions`, []) ?? []).includes(
+            sessionId,
+          ),
+        record: async (sessionIds) => {
+          const key = `${names.configSection}.examinedClaudeSessions`;
+          const recorded = new Set(context.globalState.get<string[]>(key, []) ?? []);
+          for (const sessionId of sessionIds) {
+            recorded.add(sessionId);
+          }
+          await context.globalState.update(key, [...recorded]);
+        },
+      }))
+    : undefined;
+  const configureExisting = (
+    days: number,
+    trigger: ExistingChatsTrigger,
+    providers: { cursor: boolean; claude: boolean },
+  ): void => {
     stopExisting();
-    const existing = host.existing;
-    if (!existing) {
+    const existing = providers.cursor ? host.existing : undefined;
+    const claude = providers.claude ? claudeExisting : undefined;
+    if (!existing && !claude) {
       return;
     }
+    const setting = existing?.settingName ?? `${names.configSection}.renameExistingDays`;
     if (days === 0) {
-      log.child("existing-chats").debug(`off: ${existing.settingName}=0, so no startup or automatic runs`);
+      log.child("existing-chats").debug(`off: ${setting}=0, so no startup or automatic runs`);
       return;
     }
     const delay = host.existingChatsDelayMs ?? DEFAULT_EXISTING_CHATS_DELAY_MS;
-    log.child("existing-chats").debug(`on: ${existing.settingName}=${days}; run (${trigger}) in ${delay}ms`);
+    log.child("existing-chats").debug(`on: ${setting}=${days}; run (${trigger}) in ${delay}ms`);
     clearTimeout(existingTimer);
     existingTimer = setTimeout(() => {
       existingTimer = undefined;
-      void existing.run(trigger);
+      if (existing) {
+        void existing.run(trigger);
+      }
+      if (claude) {
+        void claude.run(trigger);
+      }
     }, delay);
+  };
+
+  let claudeFollow: ClaudeFollow | undefined;
+  const stopClaude = (): void => {
+    claudeFollow?.dispose();
+    claudeFollow = undefined;
+  };
+  const startClaude = async (settings: ReturnType<typeof readSettings>): Promise<void> => {
+    stopClaude();
+    try {
+      const panelTabs = async () => {
+        const storageFsPath = context.storageUri?.fsPath;
+        return storageFsPath === undefined
+          ? []
+          : readPanelTabs({ dbPath: join(dirname(storageFsPath), "state.vscdb") });
+      };
+      claudeFollow = await startClaudeFollow({
+        log,
+        options,
+        configHome: claudeConfigHome(),
+        workspaceFolders: workspaceFolderPaths(),
+        startedAtMs,
+        now,
+        maxLines: settings.titleEventPromptLines,
+        panelTabs,
+        onTitle: host.onClaudeTitle,
+        watch: host.claudeWatch,
+      });
+    } catch (error) {
+      log.error("claude code source failed to start", error);
+    }
   };
 
   const apply = async (): Promise<void> => {
@@ -309,10 +468,13 @@ export const startChatRenameTrigger = (
 
     const settings = readSettings(names.configSection, host.fileConfig);
     const { trigger, hookScope, enabled } = settings;
+    const providers = providersNow();
+    const cursorOn = providers["Cursor/Grok Build IDE"];
+    const claudeOn = providers["Claude Code Extension"];
     const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
     const chosenDir = resolveCursorDir(hookScope, workspaceRoot, home);
     const otherDirs = [...new Set([resolveCursorDir("workspace", workspaceRoot, home), join(home, ".cursor")])].filter(
-      (dir) => !(claim.owned && enabled && trigger === "hook") || dir !== chosenDir,
+      (dir) => !(claim.owned && enabled && cursorOn && trigger === "hook") || dir !== chosenDir,
     );
     const uninstallFrom = async (dirs: string[]): Promise<void> => {
       for (const dir of dirs) {
@@ -327,6 +489,7 @@ export const startChatRenameTrigger = (
     if (!enabled) {
       await uninstallFrom([...new Set([chosenDir, ...otherDirs])]);
       stopExisting();
+      stopClaude();
       if (claim.owned) {
         log.info(`chat renaming off: ${names.configSection}.enable=false`);
       }
@@ -349,6 +512,10 @@ export const startChatRenameTrigger = (
     }
 
     const setUpTrigger = async (): Promise<void> => {
+      if (!cursorOn) {
+        log.info('provider "Cursor/Grok Build IDE" is off: no title listener or hook');
+        return;
+      }
       if (trigger === "hook") {
         const uriBase = `${vscode.env.uriScheme}://${context.extension.id}/chat-rename`;
         await installChatRenameHook({
@@ -361,6 +528,16 @@ export const startChatRenameTrigger = (
         return;
       }
 
+      if (!hasAgentHostTitleEvent()) {
+        // AIDEV-NOTE: only Cursor is meant to offer the event. A missing one there is a failure; elsewhere (VS Code) the Cursor trigger just stays off.
+        if (isCursorHost()) {
+          throw new Error("cursor.onDidChangeAgentHostSessionCatalogTitle is not available in this build");
+        }
+        log.info(
+          "the host has no Cursor agent-host API (cursor.onDidChangeAgentHostSessionCatalogTitle); the Cursor trigger stays off",
+        );
+        return;
+      }
       const checked = new Set<string>();
       eventSubscription = subscribeCatalogTitleChanges(resolveChatRenameDeps(context), (change) => {
         const decisionLog = log.child("title-event");
@@ -417,7 +594,16 @@ export const startChatRenameTrigger = (
     try {
       await setUpTrigger();
     } finally {
-      configureExisting(settings.renameExistingDays, firstApply ? "startup" : "setting changed");
+      if (claudeOn) {
+        await startClaude(settings);
+      } else {
+        stopClaude();
+        log.info('provider "Claude Code Extension" is off: no Claude Code session is followed');
+      }
+      configureExisting(settings.renameExistingDays, firstApply ? "startup" : "setting changed", {
+        cursor: cursorOn && (hasAgentHostTitleEvent() || hasAgentHostCatalog()),
+        claude: claudeOn,
+      });
       firstApply = false;
       await awake?.publish();
     }
@@ -441,6 +627,7 @@ export const startChatRenameTrigger = (
     }),
     { dispose: () => eventSubscription?.dispose() },
     { dispose: stopExisting },
+    { dispose: stopClaude },
   );
   return schedule();
 };

@@ -37,6 +37,14 @@ describe("chatRenamerConfigFor", () => {
       });
     }));
 
+  it("hands the providers of the chatRenamer section on", () =>
+    inWorkspace("chatRenamer:\n  providers:\n    enabled:\n      Claude Code Extension: false\n", (directory) => {
+      expect(chatRenamerConfigFor(directory)).toEqual({
+        worktreePrefixes: ["_v-"],
+        providers: { enabled: { "Claude Code Extension": false } },
+      });
+    }));
+
   it("lets chatRenamer.worktreePrefixes replace the variant prefix", () =>
     inWorkspace("variant:\n  prefix: _work-\nchatRenamer:\n  worktreePrefixes: [_wt-]\n", (directory) => {
       expect(chatRenamerConfigFor(directory)).toEqual({ worktreePrefixes: ["_wt-"] });

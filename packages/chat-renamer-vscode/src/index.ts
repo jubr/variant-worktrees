@@ -2,11 +2,20 @@ export type { ChatRenamerNames, ChatRenamerNamesInput, Logger } from "chat-renam
 export {
   type CatalogTitleChange,
   type ChatPrompts,
+  locateClaudeTranscript,
+  readClaudePrompts,
+  readClaudeTitle,
+  readFirstClaudePrompt,
   readFirstPrompt,
   readUserPrompts,
+  resolveClaudeConfigHome,
+  withLeadingEmoji,
   withoutLeadingEmoji,
+  writeClaudeTitle,
 } from "chat-renamer-api";
+export type { ClaudeTitleChange } from "./claude-code/follow";
 export { cursorStateDbPath } from "./cursor/state-db";
 export type { ExistingChatsWindow, OnExistingChats } from "./existing-chats";
 export { createExtensionLog, DEFAULT_LOG_CHANNEL_NAME } from "./log";
 export { type RegisterChatRenamerOptions, registerChatRenamer } from "./register";
+export { type ProviderSwitches, readProviders } from "./settings";

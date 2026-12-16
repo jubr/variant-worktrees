@@ -11,7 +11,8 @@ export const CHAT_DESCRIPTION = "Report the spec phase of the chat: variant chat
 export const CHAT_FLAGS = {
   chatId: {
     type: String,
-    description: "Cursor chat id; omitted, CURSOR_CONVERSATION_ID, else the last chat of the variant",
+    description:
+      "Chat id; omitted, CURSOR_CONVERSATION_ID, else CLAUDE_CODE_SESSION_ID, else the last chat of the variant",
   },
   title: { type: String, description: "Title of the chat to record" },
 } as const;
@@ -30,29 +31,43 @@ export interface ChatPhaseReport {
 
 /**
  * The report of `variant chat phase <phase>` and of the global `--chat-phase` option: finds the chat (`chatId`, else
- * `CURSOR_CONVERSATION_ID`, else the last chat of the variant), records the phase, asks the editor for the emoji and
- * logs what is missing. Returns the result so the caller decides whether to print it.
+ * `CURSOR_CONVERSATION_ID`, else `CLAUDE_CODE_SESSION_ID`, else the last chat of the variant), records the phase, asks
+ * the editor for the emoji and logs what is missing. The id of `CLAUDE_CODE_SESSION_ID` is a Claude Code session; for
+ * any other id `chatPhase` detects the editor. Returns the result so the caller decides whether to print it.
  */
 export const reportChatPhase = async (client: VariantClient, options: ChatPhaseReport): Promise<ChatPhaseResult> => {
   const fromFlag = given(options.chatId);
-  const chatId = fromFlag ?? given(process.env.CURSOR_CONVERSATION_ID);
+  const fromCursor = given(process.env.CURSOR_CONVERSATION_ID);
+  const fromClaude = given(process.env.CLAUDE_CODE_SESSION_ID);
+  const source =
+    fromFlag !== undefined
+      ? "--chat-id"
+      : fromCursor !== undefined
+        ? "CURSOR_CONVERSATION_ID"
+        : fromClaude !== undefined
+          ? "CLAUDE_CODE_SESSION_ID"
+          : undefined;
+  const chatId = fromFlag ?? fromCursor ?? fromClaude;
+  // AIDEV-NOTE: an id of CLAUDE_CODE_SESSION_ID is a session for certain; any other id is detected by `chatPhase`.
   if (chatId !== undefined) {
-    logD(`chatId=${chatId} from ${fromFlag === undefined ? "CURSOR_CONVERSATION_ID" : "--chat-id"}`, {
-      step: "chat",
-    });
+    logD(`chatId=${chatId} from ${source}`, { step: "chat" });
   }
   const title = given(options.title);
   const result = await client.chatPhase(options.slug, {
     phase: options.phase,
+    ...(source === "CLAUDE_CODE_SESSION_ID" ? { editor: "claudeCode" as const } : {}),
     ...(chatId === undefined ? {} : { chatId }),
     ...(title === undefined ? {} : { title }),
     setEmoji: requestChatEmoji(process.cwd()),
   });
   if (result.chat === undefined) {
-    logW("no chat found: set --chat-id or CURSOR_CONVERSATION_ID; the phase is recorded for the variant only", {
-      step: "chat",
-      slug: result.slug,
-    });
+    logW(
+      "no chat found: set --chat-id, CURSOR_CONVERSATION_ID or CLAUDE_CODE_SESSION_ID; the phase is recorded for the variant only",
+      {
+        step: "chat",
+        slug: result.slug,
+      },
+    );
   }
   if (result.emoji.status === "failed") {
     logI(`chat emoji not set: ${result.emoji.reason}`, { step: "chat", slug: result.slug });
@@ -65,6 +80,9 @@ export const reportChatPhase = async (client: VariantClient, options: ChatPhaseR
  * the reported phase is that chat's phase and title emoji updates are allowed, asks the editor on the project socket to
  * put that emoji on the chat title. The editor is best
  * effort: without one the command still succeeds.
+ *
+ * The chat is a Cursor chat or a Claude Code session; `chatPhase` detects which from the id, and the id of
+ * `CLAUDE_CODE_SESSION_ID` is a session.
  *
  * Specification: openspec/specs/variant-cli/chat-phase/spec.md
  */

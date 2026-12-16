@@ -52,7 +52,7 @@ export interface RuntimeStatus {
   /** The highest phase of the spec skills that ran on the variant. */
   phase?: SpecPhase;
   /** The chats that reported a phase, most recently reported first. */
-  chats?: { cursor?: RuntimeChat[] };
+  chats?: { cursor?: RuntimeChat[]; claudeCode?: RuntimeChat[] };
 }
 
 export interface VariantRecord extends VariantState {
@@ -255,7 +255,18 @@ export interface ChatPhaseOptions {
    * highest phase even when `runtime.phase` did not change. Nothing recorded is removed.
    */
   backfill?: boolean;
+  /**
+   * The editor that reports: `cursor` records into `runtime.chats.cursor`, `claudeCode` into
+   * `runtime.chats.claudeCode`. `runtime.phase` is shared by both. Omitted, it is detected from the chat id: the list
+   * that holds it, a Claude Code transcript with that id, else `cursor`.
+   */
+  editor?: ChatEditor;
+  /** Where the Claude Code transcripts are looked up for the detection. Defaults to `CLAUDE_CONFIG_DIR`, else `~/.claude`. */
+  claudeConfigHome?: string;
 }
+
+/** The editors whose chats a variant records. */
+export type ChatEditor = "cursor" | "claudeCode";
 
 /** What happened to the emoji of the chat: asked and done, not asked, or asked and failed. */
 export type ChatEmojiOutcome = { status: "set" } | { status: "skipped" } | { status: "failed"; reason: string };

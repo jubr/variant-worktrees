@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, spyOn } from "bun:test";
 import * as vscode from "vscode";
 
-import { readSettings } from "./settings";
+import { readProviders, readSettings } from "./settings";
 
 type Inspect = { globalValue?: unknown; workspaceValue?: unknown; workspaceFolderValue?: unknown };
 
@@ -124,5 +124,71 @@ describe("readSettings", () => {
     readSettings("variant");
 
     expect(spy.mock.calls.at(-1)?.[0]).toBe("variant");
+  });
+});
+
+describe("readProviders", () => {
+  afterEach(() => {
+    configure({});
+  });
+
+  const both = { "Claude Code Extension": true, "Cursor/Grok Build IDE": true };
+
+  it("enables both providers by default", () => {
+    configure({});
+    expect(readProviders("section")).toEqual(both);
+  });
+
+  it("enables a provider that is missing from a saved value", () => {
+    configure({ "providers.enabled": { globalValue: { "Cursor/Grok Build IDE": false } } });
+    expect(readProviders("section")).toEqual({ "Claude Code Extension": true, "Cursor/Grok Build IDE": false });
+  });
+
+  it("reads a value that is not an object as the default", () => {
+    configure({ "providers.enabled": { globalValue: "off" } }, { "providers.enabled": ["x"] });
+    expect(readProviders("section")).toEqual(both);
+  });
+
+  it("ignores an unknown name with a warning that names it", () => {
+    const warnings: string[] = [];
+    configure({ "providers.enabled": { globalValue: { "Claude Code Extension": true, Vim: false } } });
+
+    expect(readProviders("section", {}, (message) => warnings.push(message))).toEqual(both);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain("Vim");
+  });
+
+  it("reads a value that is not a boolean as enabled with a warning that names the property", () => {
+    const warnings: string[] = [];
+    configure({ "providers.enabled": { globalValue: { "Claude Code Extension": "off" } } });
+
+    expect(readProviders("section", {}, (message) => warnings.push(message))).toEqual(both);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain("Claude Code Extension");
+  });
+
+  it("allows every provider to be off", () => {
+    configure({
+      "providers.enabled": { globalValue: { "Claude Code Extension": false, "Cursor/Grok Build IDE": false } },
+    });
+    expect(readProviders("section")).toEqual({ "Claude Code Extension": false, "Cursor/Grok Build IDE": false });
+  });
+
+  it("takes the host value over the default and the editor value over the host value, per name", () => {
+    configure({ "providers.enabled": { workspaceValue: { "Claude Code Extension": true } } });
+    const host = { providers: { enabled: { "Claude Code Extension": false, "Cursor/Grok Build IDE": false } } };
+
+    expect(readProviders("section", host)).toEqual({ "Claude Code Extension": true, "Cursor/Grok Build IDE": false });
+  });
+
+  it("takes the editor's effective value when the user saved nothing and the host supplies nothing", () => {
+    configure({}, { "providers.enabled": { "Claude Code Extension": false, "Cursor/Grok Build IDE": true } });
+    expect(readProviders("section")).toEqual({ "Claude Code Extension": false, "Cursor/Grok Build IDE": true });
+  });
+
+  it("lets a host value win over the editor's default object", () => {
+    configure({}, { "providers.enabled": both });
+    const host = { providers: { enabled: { "Cursor/Grok Build IDE": false } } };
+    expect(readProviders("section", host)).toEqual({ "Claude Code Extension": true, "Cursor/Grok Build IDE": false });
   });
 });

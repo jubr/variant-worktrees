@@ -1,0 +1,17 @@
+{
+  "pid": 4242,
+  "sessionId": "11111111-2222-4333-8444-555555555555",
+  "cwd": "/work/app",
+  "startedAt": 1797242000809,
+  "version": "2.1.346",
+  "peerProtocol": 1,
+  "peerFeatures": ["notify_idle"],
+  "kind": "interactive",
+  "entrypoint": "claude-vscode",
+  "name": "app",
+  "nameSource": "derived",
+  "nameSince": 1797242000809,
+  "status": "busy",
+  "updatedAt": 1797242001000,
+  "statusUpdatedAt": 1797242001000
+}

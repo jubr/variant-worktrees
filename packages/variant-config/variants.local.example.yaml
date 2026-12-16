@@ -37,3 +37,7 @@ runtime:
       - id: 9546c231-99ab-4aa1-a9ac-bb3044a1053b
         title: 🔨 demo-embody-assume-user # optional; the title the editor reported
         phase: iterate # the highest phase this chat reported
+    claudeCode: # Claude Code sessions, most recently reported first
+      - id: 4b0d3a7e-5c1f-4d8e-9a2b-7f6e5d4c3b2a
+        title: 🔨 demo-embody-assume-user
+        phase: start # the highest phase this session reported

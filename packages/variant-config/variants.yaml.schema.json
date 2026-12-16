@@ -439,6 +439,25 @@
           "maximum": 9007199254740991,
           "description": "Lines of a chat's first prompt that the title event tests for a rename request. At least 1."
         },
+        "providers": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "object",
+              "properties": {
+                "Claude Code Extension": {
+                  "type": "boolean"
+                },
+                "Cursor/Grok Build IDE": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false,
+              "description": "Which chat event sources run. A provider that is not listed is enabled; false turns one off."
+            }
+          },
+          "additionalProperties": false
+        },
         "awake": {
           "type": "object",
           "properties": {

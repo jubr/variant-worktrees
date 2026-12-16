@@ -1,0 +1,51 @@
+## MODIFIED Requirements
+
+### Requirement: variant_chat_phase tells the caller to pass the chat id
+
+The server SHALL list a tool named `variant_chat_phase`. The tool description SHALL be exactly:
+
+> Record the spec phase of the Cursor chat or Claude Code session calling this tool and put that phase emoji on its title. The tool call does not include the chat id. In Cursor pass chatId as the output of `printenv CURSOR_CONVERSATION_ID` from this chat's shell, unchanged. In Claude Code pass the output of `printenv CLAUDE_CODE_SESSION_ID`, unchanged.
+
+The input SHALL be a strict object whose properties are `slug`, `phase`, `chatId` and `title`. `phase` and `chatId` SHALL be required. `slug` and `title` SHALL be optional. `phase` SHALL accept only `start`, `start-done`, `iterate`, `iterate-done`, `pipeline`, `pipeline-done`, `wrapup`, and `wrapup-done`. The `slug` description SHALL be exactly `Variant slug; defaults to the current git worktree`. The `phase` description SHALL be exactly `Spec phase just reached: start, start-done, iterate, iterate-done, pipeline, pipeline-done, wrapup, or wrapup-done.` The `chatId` description SHALL be exactly:
+
+> Id of the Cursor chat or Claude Code session calling this tool. Required. The tool call does not include it, and this server does not read it from the environment. In a Cursor chat's shell run `printenv CURSOR_CONVERSATION_ID` and pass that output unchanged; in Claude Code run `printenv CLAUDE_CODE_SESSION_ID`. Do not invent an id and do not reuse an id from another chat.
+
+The `title` description SHALL be exactly `Title of this chat to record. Omit when unknown.` An argument other than those four SHALL fail the call and SHALL record nothing.
+
+#### Scenario: Tools list names the chat id source
+
+- **WHEN** an MCP client lists tools
+- **THEN** `variant_chat_phase` is listed with that tool description and those four parameter descriptions
+- **AND** `phase` and `chatId` are required
+- **AND** `slug` and `title` are not required
+
+#### Scenario: Unknown argument
+
+- **WHEN** a client calls `variant_chat_phase` with an argument other than `slug`, `phase`, `chatId` and `title`
+- **THEN** the call fails and the variant state is unchanged
+
+## ADDED Requirements
+
+### Requirement: The id selects the list of chats
+
+The tool SHALL have no parameter that names the editor. The call SHALL record a `chatId` that is a Claude Code session in `runtime.chats.claudeCode` and SHALL leave `runtime.chats.cursor` unchanged, and SHALL record any other `chatId` in `runtime.chats.cursor`, as `chatPhase` detects the list (`variant-api/chat-phase`). The server SHALL NOT read `CLAUDE_CODE_SESSION_ID` from its environment.
+
+#### Scenario: Claude Code session
+
+- **WHEN** a client calls `variant_chat_phase` with `phase` `start` and `chatId` `s1`, and a transcript of session `s1` exists in the Claude Code config home
+- **THEN** `runtime.chats.claudeCode` lists `s1` at `start` and `runtime.chats.cursor` is absent
+
+#### Scenario: Cursor chat
+
+- **WHEN** a client calls it with an id that is no session
+- **THEN** the chat is recorded in `runtime.chats.cursor`
+
+#### Scenario: Editor argument
+
+- **WHEN** a client calls it with `editor` `claudeCode`
+- **THEN** the call fails as for any unknown argument and the variant state is unchanged
+
+#### Scenario: Environment is not read
+
+- **WHEN** the server process has `CLAUDE_CODE_SESSION_ID` set to `s1` and the client calls it with `phase` `start` and no `chatId`
+- **THEN** the call fails and the variant state is unchanged

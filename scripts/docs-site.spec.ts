@@ -806,6 +806,7 @@ describe("mcp tools have a heading each", () => {
     ]);
     const chatId = table.rows.find((row) => row.text[0] === "chatId");
     expect(chatId?.text[2]).toContain("printenv CURSOR_CONVERSATION_ID");
+    expect(chatId?.text[2]).toContain("printenv CLAUDE_CODE_SESSION_ID");
     expect(chatId?.text[2]).toContain("unchanged");
     expect(chatId?.text[2]).toContain("does not include");
   });
