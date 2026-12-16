@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## Unreleased
+## [0.2.0] - 2026-12-16
 
 ### Fixed
 
@@ -17,6 +17,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Claude Code sessions are renamed from their first prompt, get their phase and the emoji of that phase on their title, and are listed in `runtime.chats.claudeCode` of the variant.
 - A Claude Code session reports its phase with `variant chat phase` (`CLAUDE_CODE_SESSION_ID` or `--chat-id`) or the `variant_chat_phase` tool, and gets the emoji on its title through the socket.
 - `variant.providers.enabled` switches `Claude Code Extension` and `Cursor/Grok Build IDE` on or off.
+
+### Release notes
+
+- fix: bind the editor socket on a short path list by @jubr in https://github.com/jubr/variant-worktrees/pull/119
+- fix(variant-vscode): share one anchor for tree emoji by @jubr in https://github.com/jubr/variant-worktrees/pull/120
+- feat(variant-cli): report a chat phase with --chat-phase by @jubr in https://github.com/jubr/variant-worktrees/pull/121
+- feat(vscode): support Claude Code sessions in the editor extensions by @jubr in https://github.com/jubr/variant-worktrees/pull/122
+
+**Full Changelog**: https://github.com/jubr/variant-worktrees/compare/v0.1.2...v0.2.0
 
 ## [0.1.2] - 2026-12-11
 
