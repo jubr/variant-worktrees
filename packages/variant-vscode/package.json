@@ -1,6 +1,6 @@
 {
   "name": "variant-worktrees",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Isolated work+db for agents+yourself :: watches, seed, implode :: cli, mcp & vscode",
   "displayName": "Variant Worktrees",
   "publisher": "jubr",
