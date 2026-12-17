@@ -4,7 +4,7 @@ The extension writes everything it does to the **Variant Worktrees** log channel
 
 ## What Changes
 
-- A command, **Variant: Show Logs** (`variant.showLogs`), opens the Output panel on the **Variant Worktrees** log channel. It is in the command palette and any later button or link can run it.
+- A command, **Variant: Show Logs** (`variant.showLogs`), opens the Output panel with the **Variant Worktrees** log channel selected. It is in the command palette and any later button or link can run it.
 - While Alt (Option on macOS) is held, the gear in the title of both Variant Worktrees trees changes to the output icon and its tooltip names the command; activating it then opens the logs instead of Settings. Without Alt the gear is unchanged.
 - The commands table in the extension docs, the READMEs, and the changelogs name the command and the Alt gear.
 

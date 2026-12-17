@@ -2,12 +2,17 @@
 
 ### Requirement: Show logs command
 
-The extension SHALL contribute a command titled `Variant: Show Logs` with id `variant.showLogs` and the output icon. It SHALL be listed in the command palette whenever the extension is active, with or without a workspace folder. Running it SHALL show the Output panel on the **Variant Worktrees** log channel, the channel the extension writes its own and the library's log events to. It SHALL NOT create a second channel, SHALL NOT clear the channel, and SHALL NOT take focus from the editor. It SHALL NOT open a file, a browser, or the Settings. Running it again while that channel is shown SHALL leave it shown and SHALL NOT fail. Where the extension runs outside an editor host, running it SHALL do nothing and SHALL NOT fail.
+The extension SHALL contribute a command titled `Variant: Show Logs` with id `variant.showLogs` and the output icon. It SHALL be listed in the command palette whenever the extension is active, with or without a workspace folder. Running it SHALL show the Output panel with the **Variant Worktrees** log channel selected, the channel the extension writes its own and the library's log events to, also when the panel is hidden or shows another channel. It SHALL NOT create a second channel and SHALL NOT clear the channel. It SHALL NOT open a file, a browser, or the Settings. Running it again while that channel is shown SHALL leave it shown and SHALL NOT fail. Where the extension runs outside an editor host, running it SHALL do nothing and SHALL NOT fail.
 
 #### Scenario: Palette
 
 - **WHEN** a person opens the command palette and types `Variant: Show Logs`
 - **THEN** the command is listed and running it shows the Output panel on the `Variant Worktrees` channel
+
+#### Scenario: Another channel was shown
+
+- **WHEN** the Output panel shows another channel and the command runs
+- **THEN** the Output panel shows the `Variant Worktrees` channel
 
 #### Scenario: No second channel
 
