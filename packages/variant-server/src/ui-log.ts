@@ -1,10 +1,10 @@
-import { connect, socketPath } from "variant-ipc";
+import { connect, socketPaths } from "variant-ipc";
 import { LogLevel, LogOrigin } from "variant-log";
 
 /** One editor-socket log line. A missing socket or a failed write does not throw. */
 export const sendUiLog = async (directory: string, message: string, slug: string): Promise<void> => {
   try {
-    const client = await connect(socketPath(directory));
+    const client = await connect(socketPaths(directory));
     try {
       await client.request({
         name: "log",

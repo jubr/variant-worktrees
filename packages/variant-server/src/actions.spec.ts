@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { createListener, socketPath } from "variant-ipc";
+import { createListener, socketPaths } from "variant-ipc";
 import { record, withServer } from "./test-support.js";
 
 const JSON_HEADERS = { "content-type": "application/json" };
@@ -10,7 +10,7 @@ describe("action routes", () => {
     withServer(
       async ({ call, client, directory }) => {
         const requests: unknown[] = [];
-        const listener = createListener(socketPath(directory), (request) => {
+        const listener = createListener(socketPaths(directory)[0] as string, (request) => {
           requests.push(request);
           return {};
         });
