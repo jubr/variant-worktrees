@@ -13,9 +13,10 @@ export const LOG_LEVELS = [LogLevel.trace, LogLevel.debug, LogLevel.info, LogLev
 export enum LogOrigin {
   cli = "cli",
   mcp = "mcp",
+  ui = "ui",
 }
 
-export const LOG_ORIGINS = [LogOrigin.cli, LogOrigin.mcp] as const;
+export const LOG_ORIGINS = [LogOrigin.cli, LogOrigin.mcp, LogOrigin.ui] as const;
 
 export interface LogEvent {
   level: LogLevel;

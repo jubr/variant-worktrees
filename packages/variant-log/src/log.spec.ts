@@ -44,10 +44,9 @@ describe("level enum", () => {
 });
 
 describe("origin enum", () => {
-  it("exposes one enum of cli and mcp", () => {
-    expect([LogOrigin.cli, LogOrigin.mcp]).toEqual(["cli", "mcp"]);
-    expect(Object.values(LogOrigin)).toEqual(["cli", "mcp"]);
-    expect(LOG_ORIGINS).toEqual([LogOrigin.cli, LogOrigin.mcp]);
+  it("exposes one enum of cli, mcp, and ui in that order", () => {
+    expect(Object.values(LogOrigin)).toEqual(["cli", "mcp", "ui"]);
+    expect(LOG_ORIGINS).toEqual(["cli", "mcp", "ui"]);
   });
 
   it("carries the origin on the same event as the level and the message", () => {
@@ -61,6 +60,19 @@ describe("origin enum", () => {
       setLogSink(undefined);
     }
     expect(events).toEqual([{ level: LogLevel.info, message: "ready", origin: LogOrigin.cli }]);
+  });
+
+  it("carries origin ui on the same event as the level and the message", () => {
+    const events: LogEvent[] = [];
+    setLogSink((event) => {
+      events.push(event);
+    });
+    try {
+      log(LogLevel.info, "watch", { origin: LogOrigin.ui });
+    } finally {
+      setLogSink(undefined);
+    }
+    expect(events).toEqual([{ level: LogLevel.info, message: "watch", origin: LogOrigin.ui }]);
   });
 });
 

@@ -17,6 +17,7 @@ describeTransportContract("memory", async (initial) => {
     },
     received: () => transport.host.received,
     failNext: transport.host.failNext,
+    appendLog: transport.host.appendLog,
     dispose: () => {},
   };
 });

@@ -16,12 +16,17 @@ export interface ActionRequest {
 }
 
 /** Webview to extension. */
-export type WebviewMessage = { type: "ready" } | ({ type: "action"; id: number } & ActionRequest);
+export type WebviewMessage =
+  | { type: "ready" }
+  | ({ type: "action"; id: number } & ActionRequest)
+  | { type: "follow"; slug: string }
+  | { type: "unfollow" };
 
 /** Extension to webview. */
 export type HostMessage =
   | { type: "snapshot"; records: Variant[]; connection: ConnectionState; sort?: VariantSort }
-  | { type: "result"; id: number; error?: string };
+  | { type: "result"; id: number; error?: string }
+  | { type: "log"; text: string };
 
 /** One end of the message channel. `listen` returns the way to stop listening. */
 export interface MessagePort<Out, In> {
@@ -37,6 +42,7 @@ export const createWebviewTransport = (port: MessagePort<WebviewMessage, HostMes
   let nextId = 1;
   const listeners = new Set<() => void>();
   const pending = new Map<number, { resolve: () => void; reject: (error: Error) => void }>();
+  let onLog: ((text: string) => void) | undefined;
   const notify = (): void => {
     for (const listener of [...listeners]) {
       listener();
@@ -49,6 +55,10 @@ export const createWebviewTransport = (port: MessagePort<WebviewMessage, HostMes
       sort = variantSort(message.sort);
       state = message.connection;
       notify();
+      return;
+    }
+    if (message.type === "log") {
+      onLog?.(message.text);
       return;
     }
     const waiting = pending.get(message.id);
@@ -83,6 +93,14 @@ export const createWebviewTransport = (port: MessagePort<WebviewMessage, HostMes
     down: (slug) => request({ action: "down", slug }),
     implode: (slug, confirm) => request({ action: "implode", slug, confirm }),
     showOutput: (slug) => request({ action: "showOutput", slug }),
+    followLog: (slug, onText) => {
+      onLog = onText;
+      port.post({ type: "follow", slug });
+    },
+    unfollowLog: () => {
+      onLog = undefined;
+      port.post({ type: "unfollow" });
+    },
   };
 };
 
@@ -100,6 +118,14 @@ export interface WebviewHostOptions {
   sort?: () => VariantSort;
   /** Tells the host that the sort changed, so it can send the records again. */
   onSortChange?: (listener: () => void) => () => void;
+  /** The webview started following this slug, or stopped when `slug` is omitted. */
+  onFollow?: (slug: string | undefined) => void;
+}
+
+export interface WebviewHost {
+  dispose(): void;
+  /** The text of the log the webview is following. Ignored when nothing is followed. */
+  sendLog(text: string): void;
 }
 
 export const attachWebviewHost = (
@@ -107,7 +133,7 @@ export const attachWebviewHost = (
   source: RecordSource,
   run: (request: ActionRequest) => Promise<void>,
   options: WebviewHostOptions = {},
-): { dispose(): void } => {
+): WebviewHost => {
   let unsubscribe: (() => void) | undefined;
   let stopSort: (() => void) | undefined;
   let latest: { records: Variant[]; error?: string } | undefined;
@@ -135,6 +161,14 @@ export const attachWebviewHost = (
       subscribe();
       return;
     }
+    if (message.type === "follow") {
+      options.onFollow?.(message.slug);
+      return;
+    }
+    if (message.type === "unfollow") {
+      options.onFollow?.(undefined);
+      return;
+    }
     const { id, type: _type, ...request } = message;
     run(request).then(
       () => port.post({ type: "result", id }),
@@ -149,5 +183,6 @@ export const attachWebviewHost = (
       stopSort?.();
       unsubscribe = undefined;
     },
+    sendLog: (text) => port.post({ type: "log", text }),
   };
 };

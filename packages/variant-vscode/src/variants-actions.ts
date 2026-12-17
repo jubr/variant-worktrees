@@ -1,8 +1,11 @@
 import type { VariantRecord } from "variant-api";
-import { UI_WATCH_KEY } from "variant-ui/state";
+import { shownUrl, UI_WATCH_KEY } from "variant-ui/state";
 import * as vscode from "vscode";
 import { outputModeForExtensions } from "./output-mode.ts";
 import type { LoadClient } from "./variants-client.ts";
+
+/** A lifecycle line recorded from the variants UI. The channel text ends with this, never ` [ui]`. */
+export const withUiOrigin = (message: string): string => `${message} @ui`;
 
 /** The extension log an action writes to. */
 export interface ActivityLog {
@@ -49,7 +52,7 @@ export interface VariantActions {
 }
 
 export const createActions = (deps: ActionDeps): VariantActions => {
-  const report = { log: (line: string) => deps.log?.info(line) };
+  const report = { log: (line: string) => deps.log?.info(withUiOrigin(line)) };
   const find = (slug: string): VariantRecord | undefined => deps.records().find((entry) => entry.slug === slug);
   /** The item directory: its worktree, which for `main` is the main checkout. Absent in a fixture that never set one. */
   const directoryOf = (slug: string): string | undefined => {
@@ -67,7 +70,8 @@ export const createActions = (deps: ActionDeps): VariantActions => {
     (deps.kill ?? process.kill)(pid, "SIGTERM");
   };
   const requireUrl = (slug: string): string => {
-    const url = find(slug)?.url;
+    const record = find(slug);
+    const url = record === undefined ? undefined : shownUrl(record);
     if (url === undefined) {
       throw new Error(`${slug} has no URL`);
     }

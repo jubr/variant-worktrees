@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { formatUptime, stateOf } from "./state.js";
+import { formatUptime, shownUrl, stateOf } from "./state.js";
 
 describe("formatUptime", () => {
   it.each([
@@ -46,5 +46,27 @@ describe("stateOf", () => {
       state: "down",
       stale: false,
     });
+  });
+});
+
+describe("shownUrl", () => {
+  it("returns the first alive watch url and skips variant-ui and dead watches", () => {
+    expect(
+      shownUrl({
+        slug: "demo",
+        watches: {
+          "variant-ui": { alive: true, url: "http://ui.vw.localhost:62100" },
+          be: { alive: false, url: "http://demo.vw.localhost:62061" },
+          fe: { alive: true, url: "http://demo.vw.localhost:62060" },
+        },
+      }),
+    ).toBe("http://demo.vw.localhost:62060");
+  });
+
+  it("returns nothing when no own watch is alive", () => {
+    expect(shownUrl({ slug: "demo", watches: { fe: { alive: false, url: "http://demo.vw.localhost:62060" } } })).toBe(
+      undefined,
+    );
+    expect(shownUrl({ slug: "demo" })).toBe(undefined);
   });
 });

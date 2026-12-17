@@ -74,6 +74,19 @@ describe("styles", () => {
     expect(declarations(css, ".implode-dirty")["margin-left"]).toBe("auto");
   });
 
+  it("stretches each gripper and covers the page during a drag", () => {
+    expect(declarations(css, ".gripper")["align-self"]).toBe("stretch");
+    expect(declarations(css, ".gripper")["touch-action"]).toBe("none");
+    expect(declarations(css, '.gripper[aria-orientation="vertical"]').height).toBe("auto");
+    expect(declarations(css, ".drag-cover").position).toBe("fixed");
+  });
+
+  it("paints the collapsed mini icon with the foreground colour", () => {
+    expect(declarations(css, ".mini-icon").color).toBe("var(--vv-fg)");
+    expect(declarations(css, ".mini-icon").width).toBe("16px");
+    expect(declarations(css, ".product-icon").width).toBe("32px");
+  });
+
   it("never hides the state label, so colour is not the only state signal", () => {
     for (const selector of [".state", ".state-watching", ".state-up", ".state-down"]) {
       const rule = declarations(css, selector);

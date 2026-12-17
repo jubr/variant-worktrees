@@ -103,7 +103,7 @@ const bind = async (
   for (let attempt = 0; ; attempt += 1) {
     const port = await chooseUiPort(client.config(), env, options.isFree);
     try {
-      return await startUiServer({ client, port, abbr, staticDir });
+      return await startUiServer({ client, port, abbr, staticDir, directory: options.cwd });
     } catch (error) {
       if (attempt > 0 || (error as NodeJS.ErrnoException).code !== "EADDRINUSE") {
         throw error;

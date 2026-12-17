@@ -24,4 +24,10 @@ export interface Transport {
   down(slug: string): Promise<void>;
   implode(slug: string, confirm: boolean): Promise<void>;
   showOutput(slug: string): Promise<void>;
+  /**
+   * The current text of that variant's log, then each later addition, ANSI intact. A variant with no log delivers
+   * nothing and does not fail. A later follow, or `unfollowLog`, stops the previous one. Only one follow is active.
+   */
+  followLog(slug: string, onText: (text: string) => void): void;
+  unfollowLog(): void;
 }

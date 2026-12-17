@@ -49,17 +49,23 @@ The shared levels SHALL be one enum whose members are `trace`, `debug`, `info`, 
 
 ### Requirement: Origin is one enum
 
-A log event MAY carry an origin. The origin SHALL be one enum whose members are `cli` and `mcp`, in that order. Each member's value SHALL be that same word. The origin SHALL sit on the same event as the level and the message.
+A log event MAY carry an origin. The origin SHALL be one enum whose members are `cli`, `mcp`, and `ui`, in that order. Each member's value SHALL be that same word. The origin SHALL sit on the same event as the level and the message.
 
 #### Scenario: Two members in order
 
 - **WHEN** a host reads the origin enum
-- **THEN** the values are `cli` and `mcp`, in that order, and there is no other member
+- **THEN** the values are `cli`, `mcp`, and `ui`, in that order, and there is no other member
 
 #### Scenario: Origin rides on the event
 
 - **WHEN** a host is receiving events and an info event is emitted with origin `cli`
 - **THEN** the host receives one event whose origin is the enum member whose value is `cli`
+
+#### Scenario: UI origin rides on the event
+
+- **WHEN** a host is receiving events and an info event is emitted with origin `ui`
+- **THEN** the host receives one event whose origin is the enum member whose value is `ui`
+
 ### Requirement: High-volume categories are opt-in
 
 `variant-log` SHALL let a caller register a high-volume category id and SHALL list the registered ids in registration order, without duplicates. The awake module SHALL register `awake.agentHostEvents`. The editor SHALL offer those ids as a checkbox list. The Variant key SHALL be `variant.log.highVolumeCategories`. The standalone key SHALL be `chat-renamer.log.highVolumeCategories`. Both SHALL default to an empty selection. An id that is not selected SHALL NOT emit at any log level. A selected id SHALL be allowed to emit. Changing the selection SHALL apply without a reload.

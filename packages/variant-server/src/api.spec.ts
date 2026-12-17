@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { appendFileSync } from "node:fs";
 import { openEvents, record, withServer } from "./test-support.js";
 
 describe("snapshot", () => {
@@ -184,6 +185,49 @@ describe("log tail", () => {
       },
       {
         records: (directory) => [record("demo"), record("gone", { log: `${directory}/work/missing.log` })],
+      },
+    ));
+});
+
+describe("log follow", () => {
+  it("streams the tail and a later line with ANSI intact, and 404s without a log", () =>
+    withServer(
+      async ({ port, token, directory, call }) => {
+        expect((await call("GET", "/api/variants/none/log/follow")).status).toBe(404);
+        const stream = await openEvents(port, token, "/api/variants/demo/log/follow");
+        try {
+          const first = await stream.until((event) => event.event === "log");
+          expect(first.data).toBe("before\n");
+
+          appendFileSync(`${directory}/work/demo.log`, "\u001b[32mafter\u001b[0m\n");
+          const next = await stream.until((event) => event.event === "log" && event.data.includes("after"));
+
+          expect(next.data).toContain("\u001b[32mafter\u001b[0m");
+        } finally {
+          stream.close();
+        }
+      },
+      {
+        files: { "work/demo.log": "before\n" },
+        records: (directory) => [record("demo", { log: `${directory}/work/demo.log` })],
+        keepAliveMs: 50,
+      },
+    ));
+
+  it("sends a comment while the follow stays open", () =>
+    withServer(
+      async ({ port, token }) => {
+        const stream = await openEvents(port, token, "/api/variants/demo/log/follow");
+        try {
+          await stream.until((event) => event.event === ":");
+        } finally {
+          stream.close();
+        }
+      },
+      {
+        files: { "work/demo.log": "before\n" },
+        records: (directory) => [record("demo", { log: `${directory}/work/demo.log` })],
+        keepAliveMs: 50,
       },
     ));
 });
