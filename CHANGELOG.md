@@ -4,7 +4,7 @@
 
 ### Changed
 
-- The shell prefix agents run is `cd <dir> && eval "$(mise hook-env -s bash)"` without `set -x`; agents run commands in a subshell `( set -x; cmd1; cmd2 )` so only those commands trace, and a single command as `mise x -- cmd`. `AGENTS.md`, `CONTRIBUTING.md` and the spec skills say so.
+- The shell prefix agents run is `cd <dir> && eval "$(mise hook-env -s bash)"` without `set -x`; agents define the shell function `ai-exec` (in `AGENTS.md`, after the prefix) and run each command as `ai-exec cmd args`, which writes the command and its exit status to stderr, and a command in another directory as `mise -C <dir> x -- cmd`. `AGENTS.md` and the spec skills say so, and `AGENTS.md`, `CONTRIBUTING.md` and the skills are worded tersely.
 
 ## [0.2.0] - 2026-12-16
 
