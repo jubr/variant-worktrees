@@ -66,10 +66,11 @@ Database connection settings autodetect from `mise.local.toml`, then environment
      Echoes command and exit status to stderr, so no `set -x`, no `echo '---what---'`.
      Quote a chain, pipe or redirect as one string, eg.
      `ai-exec git status -sb; ai-exec 'git branch -av | head -5'`
-  2. Not defined → run once separately, then retry step 1:
+  2. If `ai-exec` not defined → run cmd below once separately, then retry step 1:
      ```bash
      cd path/to/folder && eval "$(mise hook-env -s bash)"; ai-exec() { echo -e "\n〉${@}" >&2; eval "${@}"; echo "⮑ $?" >&2; }
      ```
+     Do NOT run this before each command!
 
 ## Variant commands
 
