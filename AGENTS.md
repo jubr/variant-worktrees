@@ -1,105 +1,109 @@
 ## Workspace structure
 
-The workspace is most likely set up like this:
+Workspace likely set up like this:
 
 ```
 <root>/
-  _v-feature-one/
-  _v-feature-42/
+  _v-feature-one/    # variant-managed worktree
+  _v-feature-42/     # variant-managed worktree
   variant-worktrees/ # main git checkout
   .agents -> variant-worktrees/.agents/
   AGENTS.md -> variant-worktrees/AGENTS.md
   CONTRIBUTING.md -> variant-worktrees/CONTRIBUTING.md
 ```
 
-Do not read AGENTS.md + CONTRIBUTING.md twice.
+Read AGENTS.md + CONTRIBUTING.md once.
 
 ## Contributor source-of-truth map
 
-Read the narrowest authoritative source for the question at hand:
+Read narrowest authoritative source for question:
 
 - `openspec/specs/` — current observable product requirements.
-- `openspec/changes/` — proposed behavior, design decisions, and active tasks.
-- `docs/` — VitePress user docs (library + MCP); not a behavior spec.
-- `CONTRIBUTING.md` — TDD, test commands, coding workflow, and human review.
+- `openspec/changes/` — proposed behavior, design decisions, active tasks.
+- `docs/` — VitePress user docs (library + MCP); not behavior spec.
+- `CONTRIBUTING.md` — TDD, test commands, coding workflow, human review.
 
 ## Project overview
 
 Bun workspace monorepo in `packages/`:
 
-- `chat-renamer-api` — Cursor chat rename requests: pattern match, title numbering, hook text, and the agent-host call.
+- `chat-renamer-api` — Cursor chat rename requests: pattern match, title numbering, hook text, agent-host call.
 - `chat-renamer-config` — defaults and field schemas for chat renamer options, shared with `variant-config`.
-- `chat-renamer-vscode` — Cursor extension (npm name `chat-renamer`) that renames a chat from its first prompt.
+- `chat-renamer-vscode` — Cursor extension (npm name `chat-renamer`) renaming chat from first prompt.
 - `variant-api` — TypeScript database variant lifecycle library for Node.js and Bun.
-- `variant-cli` — the `variant` command: argument parsing, help, and text/JSON/YAML output.
-- `variant-config` — shared `variants.yaml` parser and mise/env autodetection.
-- `variant-ipc` — Unix socket the VS Code extension hosts for editor requests.
+- `variant-cli` — `variant` command: argument parsing, help, text/JSON/YAML output.
+- `variant-config` — shared `variants.yaml` parser, mise/env autodetection.
+- `variant-ipc` — Unix socket VS Code extension hosts for editor requests.
   Lifecycle commands stay in `variant-api`.
-- `variant-log` — shared log events and the process sink used by the library, CLI, MCP, and the editor socket.
+- `variant-log` — shared log events, process sink used by library, CLI, MCP, editor socket.
 - `variant-mcp` — MCP server exposing variant lifecycle tools.
-  A library, not a binary: `variant mcp` starts it, and the extension's bundled script runs the same code.
+  Library, not binary: `variant mcp` starts it, extension's bundled script runs same code.
 - `variant-server` — loopback HTTP server (token, SSE, static app) behind `variant ui`.
-  A library, not a binary: `variant-cli` bundles it, with the built app, into its package and executables.
-- `variant-ui` — the variants React app (one UI for the editor webview and the browser) and its transport seam.
-- `variant-vscode` — VS Code extension in the same workspace, included in the root build.
-  Embeds chat-renamer.
+  Library, not binary: `variant-cli` bundles it, with built app, into its package and executables.
+- `variant-ui` — variants React app (one UI for editor webview and browser), transport seam.
+- `variant-vscode` — VS Code extension in same workspace, in root build. Embeds chat-renamer.
 
-Most variant commands run in `variant-api`.
-The CLI and the MCP server call that core logic in-process.
-Only requests that need the editor go over the Unix socket the VS Code extension hosts, and that socket refuses every lifecycle command.
-The extension's own views (the Variants view and the panel) call `variant-api` in-process for `list`, `watch`, `down` and `implode`; those calls are not reachable from the socket.
-Do not route the rest through the extension.
+Most variant commands run in `variant-api`. CLI and MCP server call that core logic in-process.
+Only requests needing editor go over Unix socket VS Code extension hosts; socket refuses every lifecycle command.
+Extension's own views (Variants view, panel) call `variant-api` in-process for `list`, `watch`, `down`, `implode`; socket cannot reach those calls.
+Do not route rest through extension.
 
 Tech: Bun, TypeScript strict ESM, Zod v4, Drizzle ORM, Biome, VitePress.
 Database connection settings autodetect from `mise.local.toml`, then environment variables.
 
 ## Command execution
 
-**All commands** and project tools (`openspec`, `task`, `bun`, `hk`, `commitlint`, etc) should use mise-managed versions.
-**AI agents** run `cd path/to/folder && eval "$(mise hook-env -s bash)"; set -x;` at start of each shell series.
-This will set all relevant env vars, including $PATH.
-Then `-x` echos, so no need for `echo '---what---'`.
-The `mise x --` prefix is a shorthand for this.
-**Humans** with `eval "$(mise activate bash)"` in shell rc: run directly.
-Tasks: `task <name>` at repo root.
-Root `package.json` is the Bun workspace; do not treat `bun run` as the agent CLI.
-Without mise on `PATH`, use `/opt/homebrew/bin/mise`.
-Override env vars with `mise x -- env FOO=bar bash -c 'echo $FOO'`.
+- **Use mise for all commands** and project tools (`openspec`, `task`, `bun`, `hk`, `commitlint`, etc).
+- Mise sets env vars, including $PATH. Without mise on `PATH`, try `/opt/homebrew/bin/mise`.
+- Root `package.json` is Bun workspace; do not treat `bun run` as agent CLI.
+- Tasks: `task <name>` at repo root.
+- Run single commands in other dir context: `mise -C path/to/folder x -- cmd`.
+- Override mise env vars with `mise x -- env FOO=bar bash -c 'echo $FOO'`.
+- **Humans** with `eval "$(mise activate bash)"` in shell rc: run directly.
+- **AI agents**
+  1. Run each command as `ai-exec cmd args`. If defined → last-set dir + env ok.
 
-## Variants
+     Echoes command and exit status to stderr, so no `set -x`, no `echo '---what---'`.
+     Quote a chain, pipe or redirect as one string, eg.
+     `ai-exec git status -sb; ai-exec 'git branch -av | head -5'`
+  2. If `ai-exec` not defined → run cmd below once separately, then retry step 1:
+     ```bash
+     cd path/to/folder && eval "$(mise hook-env -s bash)"; ai-exec() { echo -e "\n〉${@}" >&2; eval "${@}"; echo "⮑ $?" >&2; }
+     ```
+     Do NOT run this before each command!
+
+## Variant commands
 
 Configured at [variants.yaml](variants.yaml).
 
-- `variant create -s $slug [--from {branch}] [--pull-ff] [--mise-install=bg|sync|no]` creates the feature worktree and its state.
+- `variant create -s $slug [--from {branch}] [--pull-ff] [--mise-install=bg|sync|no]` creates feature worktree and its state.
   Omit `--from` to start at `variant.baseBranch`.
-  `--pull-ff` fast-forwards that start branch before a new variant branch is created.
-  `--mise-install` defaults to `bg`: when the worktree has a Mise config, `create` runs `mise trust --all` and `mise install` in the background.
+  `--pull-ff` fast-forwards start branch before new variant branch is created.
+  `--mise-install` defaults to `bg`: when worktree has Mise config, `create` runs `mise trust --all` and `mise install` in background.
   Schema creation is `provision`.
-- `variant provision` creates the schema and runs install, env, up, and seed.
-  Creates the worktree when it is missing.
-- `variant watch [--detach] [--reprovision] [--mise-install=bg|sync|no]` runs the watches on the host when UI or tests need them.
-  Creates and provisions when those are missing.
-  `--reprovision` drops the schemas before provisioning again.
-  Omit `--mise-install` and the install waits; `create` is the command that still installs in the background.
-- `variant down` stops the watches and containers and leaves schemas, data, and the worktree.
-- `variant deprovision` stops the watches and drops that slug's schemas. The worktree stays.
-- `variant implode [--force] [--branch-rm=yes|no]` deprovisions, drops storage, and removes the worktree when the branch is merged, then removes the local branch.
-  `--branch-rm=no` keeps it. The default is `yes`. `--force` only when the user explicitly allows it.
+- `variant provision` creates schema, runs install, env, up, seed. Creates worktree when missing.
+- `variant watch [--detach] [--reprovision] [--mise-install=bg|sync|no]` runs watches on host when UI or tests need them.
+  Creates and provisions when missing. `--reprovision` drops schemas before provisioning again.
+  Omit `--mise-install`: install waits; only `create` installs in background.
+- `variant down` stops watches and containers; leaves schemas, data, worktree.
+- `variant deprovision` stops watches, drops that slug's schemas. Worktree stays.
+- `variant implode [--force] [--branch-rm=yes|no]` deprovisions, drops storage, removes worktree when branch is merged, then removes local branch.
+  `--branch-rm=no` keeps it. Default `yes`. `--force` only when user explicitly allows.
 
-Ports, pids, URLs are in `{worktree}/.cache/variant/state.yaml`.
+Ports, pids, URLs in `{worktree}/.cache/variant/state.yaml`.
 Logs in `{worktree}/.cache/variant/watch.log`.
 
 ## Using hk from a coding agent
 
 Inspect and plan before running.
-Scope checks to changed files with `--files0-from` and use `--cd` to select the project root.
-Prefer `--safe`, inspect command effects, and require approval for unknown or destructive commands.
-Consume JSON or JSONL diagnostics while retaining raw output, and always review the diff produced by a fix.
-MCP clients should use `inspect_project`, `plan`, safe run tools, paged output, and `get_diff` rather than invoking arbitrary shell commands.
+Scope checks to changed files with `--files0-from`, use `--cd` to select project root.
+Prefer `--safe`, inspect command effects, require approval for unknown or destructive commands.
+Consume JSON or JSONL diagnostics, keep raw output, always review diff a fix produces.
+MCP clients use `inspect_project`, `plan`, safe run tools, paged output, `get_diff` instead of arbitrary shell commands.
 
-hk is nested: `hk.pkl` at the root lists `packages/*` as `subprojects`, and every `packages/<name>/hk.pkl` amends the shared `hk.package.pkl` (steps `<name>:biome` and `<name>:test`).
+hk nested: root `hk.pkl` lists `packages/*` as `subprojects`; every `packages/<name>/hk.pkl` amends shared `hk.package.pkl` (steps `<name>:biome`, `<name>:test`).
 Inspect with `hk check --all --plan [--profile ci]`.
-`task check:changed` is Biome on changed files, `task check:all` adds the `ci` profile (package tests, build, script tests, commitlint, workflow lint), `task check:full` installs first and adds the `full` profile (docs build).
+`task check:changed` is Biome on changed files, `task check:all` adds `ci` profile (package tests, build, script tests, commitlint, workflow lint), `task check:full` installs first and adds `full` profile (docs build).
 
 ```bash
 mise x -- task check:changed
@@ -108,13 +112,13 @@ mise x -- task check:all
 mise x -- task check:full
 ```
 
-Resolve behavioral conflicts by observable runtime/deployed contracts, then automated tests, application code, and finally historical prose.
+Resolve behavioral conflicts by observable runtime/deployed contracts, then automated tests, application code, finally historical prose.
 
 ## Continuous integration
 
 GitHub Actions in `.github/workflows/`.
 Prefer `task <name>` over raw `bun run` when adding or changing gates.
-Do not merge PRs as an agent; human reviewer owns merge.
+Agent never merges PRs; human reviewer owns merge.
 
 ## File structure
 

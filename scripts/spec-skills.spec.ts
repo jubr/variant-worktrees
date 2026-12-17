@@ -164,11 +164,11 @@ describe("vw-spec-start", () => {
     expect(create).toBeLessThan(indexOf(steps, "openspec-propose"));
   });
 
-  test("runs create from the main tree with the shell prefix that traces, and no discovery first", () => {
+  test("runs create from the main tree through ai-exec, and no discovery first", () => {
     const create = steps[indexOf(steps, "--chat-phase=start")] as string;
 
     expect(create).toContain(
-      'cd {workspace}/{main} && eval "$(mise hook-env -s bash)"; set -x; variant -s $slug create --pull-ff --mise-install=bg --chat-phase=start',
+      'cd $workspace/$main && eval "$(mise hook-env -s bash)"; ai-exec variant -s $slug create --pull-ff --mise-install=bg --chat-phase=start',
     );
     expect(create).toMatch(/no discovery/);
     expect(create).toContain("maintree:");
@@ -180,7 +180,7 @@ describe("vw-spec-start", () => {
 
     expect(done.indexOf("committed")).toBeGreaterThanOrEqual(0);
     expect(done.indexOf("committed")).toBeLessThan(done.indexOf("variant -s $slug chat phase start-done"));
-    expect(indexOf(steps, /\*\*Commit the change\.\*\*/, "Commit the change")).toBeGreaterThanOrEqual(0);
+    expect(indexOf(steps, /Conventional Commit/, "the commit of the change")).toBeGreaterThanOrEqual(0);
   });
 });
 
@@ -188,8 +188,8 @@ describe("vw-spec-iterate", () => {
   const steps = stepsOf("vw-spec-iterate");
 
   test("reports iterate before it commits or implements anything", () => {
-    expect(reportOf(steps, "iterate")).toBeLessThan(indexOf(steps, "Follow `openspec-apply-change`"));
-    expect(reportOf(steps, "iterate")).toBeLessThan(indexOf(steps, "is not commited"));
+    expect(reportOf(steps, "iterate")).toBeLessThan(indexOf(steps, "openspec-apply-change"));
+    expect(reportOf(steps, "iterate")).toBeLessThan(indexOf(steps, /commit/i, "a commit"));
   });
 
   test("reports iterate-done after check:full has succeeded", () => {
@@ -210,8 +210,8 @@ describe("vw-spec-pipeline", () => {
   test("reports pipeline-done only when the checks of the pull request succeeded", () => {
     const done = doneWhenOf("vw-spec-pipeline");
 
-    expect(done).toContain("**success**");
-    expect(done.indexOf("**success**")).toBeLessThan(done.indexOf("variant -s $slug chat phase pipeline-done"));
+    expect(done).toContain("success");
+    expect(done.indexOf("success")).toBeLessThan(done.indexOf("variant -s $slug chat phase pipeline-done"));
   });
 });
 
@@ -219,12 +219,12 @@ describe("vw-spec-wrapup", () => {
   const steps = stepsOf("vw-spec-wrapup");
 
   test("reports wrapup before it stops the watch", () => {
-    expect(reportOf(steps, "wrapup")).toBeLessThan(indexOf(steps, "**Stop watch.**"));
+    expect(reportOf(steps, "wrapup")).toBeLessThan(indexOf(steps, "variant -s $slug down"));
   });
 
   test("reports wrapup-done before variant implode, which removes the state", () => {
-    expect(reportOf(steps, "wrapup-done")).toBeLessThan(indexOf(steps, "**Implode the worktree**"));
-    expect(reportOf(steps, "wrapup-done")).toBeGreaterThan(indexOf(steps, "**Fast-forward the main checkout**"));
+    expect(reportOf(steps, "wrapup-done")).toBeLessThan(indexOf(steps, "variant -s $slug implode"));
+    expect(reportOf(steps, "wrapup-done")).toBeGreaterThan(indexOf(steps, "--ff-only"));
   });
 });
 
@@ -242,10 +242,27 @@ describe("the shell prefix agents run", () => {
     }
   });
 
-  test("gives set -x outside the command substitution in AGENTS.md and CONTRIBUTING.md", () => {
-    for (const file of ["AGENTS.md", "CONTRIBUTING.md"]) {
-      expect(readFileSync(join(root, file), "utf8"), file).toContain('eval "$(mise hook-env -s bash)"; set -x;');
-    }
+  test("gives the prefix and the definition of ai-exec in AGENTS.md, writing the command and its exit status to stderr", () => {
+    const text = readFileSync(join(root, "AGENTS.md"), "utf8");
+    const start = text.indexOf('cd path/to/folder && eval "$(mise hook-env -s bash)"; ai-exec() {');
+    const definition = start === -1 ? "" : text.slice(start, text.indexOf("```", start));
+
+    expect(start, "the prefix is followed by the definition of ai-exec").toBeGreaterThanOrEqual(0);
+    expect(definition).not.toContain("set -x");
+    expect(definition).toContain('echo -e "\\n〉${@}" >&2');
+    expect(definition).toContain('eval "${@}"');
+    expect(definition).toMatch(/echo "[^"]*\$\?[^"]*" >&2/);
+  });
+
+  test("tells agents in AGENTS.md to run commands as ai-exec, and in another directory with mise -C", () => {
+    const text = readFileSync(join(root, "AGENTS.md"), "utf8");
+
+    expect(text).toContain("`ai-exec cmd args`");
+    expect(text).toContain("`mise -C path/to/folder x -- cmd`");
+  });
+
+  test.each(["start", "iterate", "pipeline", "wrapup"])("vw-spec-%s runs commands through ai-exec", (skill) => {
+    expect(skillText(`vw-spec-${skill}`)).toContain("`ai-exec cmd args`");
   });
 
   test.each(documents)("%s never traces inside the substitution or the eval string", (file) => {
@@ -254,7 +271,8 @@ describe("the shell prefix agents run", () => {
     expect(text).not.toContain("hook-env -s bash; set -x)");
     expect(text).not.toContain('hook-env -s bash); set -x"');
     for (const match of text.matchAll(/hook-env -s bash/g)) {
-      expect(text.slice(match.index + match[0].length, match.index + match[0].length + 12), file).toStartWith(
+      expect(text.slice(match.index + match[0].length, match.index + match[0].length + 2), file).toBe(')"');
+      expect(text.slice(match.index + match[0].length, match.index + match[0].length + 12), file).not.toStartWith(
         ')"; set -x',
       );
     }
