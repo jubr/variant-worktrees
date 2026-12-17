@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- The shell prefix agents run is `cd <dir> && eval "$(mise hook-env -s bash)"` without `set -x`; agents run commands in a subshell `( set -x; cmd1; cmd2 )` so only those commands trace, and a single command as `mise x -- cmd`. `AGENTS.md`, `CONTRIBUTING.md` and the spec skills say so.
+
 ## [0.2.0] - 2026-12-16
 
 ### Fixed

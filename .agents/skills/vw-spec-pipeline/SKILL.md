@@ -20,6 +20,7 @@ Ship `$slug` through GitHub Actions. Assume local `task check:full` already pass
 
 - If not in `mise hook-env`: Always `mise x -- …` for `openspec`, `task`, `bun`, and other project tools.
   This applies to all command invocations in this file. Also note `mise` manages env vars for child processes.
+- Run commands in subshell `( set -x; cmd1; cmd2 )`, no need for `echo '---what---'`.
 - `variant -s $slug watch` may be required for a live stack. `variant -s $slug down` stops the watches and leaves schemas. `variant -s $slug deprovision` also drops that slug's schemas. Do not deprovision or implode in this skill.
 - Git: commit only when the user asked or when fixing CI requires a new commit; never `--no-verify` unless explicitly requested. Stop and ask when non-trivial uncommitted work is present. Product-code pushes must not use `[skip ci]`.
 
@@ -50,3 +51,7 @@ Stop caffeinate when the pipeline is SUCCESS (or the user aborts). If wrapup fol
 - Default workflows run on push to a branch other than `main`. A pull request shows that push run. Treat the CI workflow as the gate.
 - Keep the pull request description updated if scope shifted during CI fixes.
 - Sync-archive `[skip ci]`, `gh pr merge`, and `variant implode` belong to `vw-spec-wrapup`, not this skill.
+
+## Hand-off
+
+Next: skill `vw-spec-wrapup`, optionally add `merge`.

@@ -3,7 +3,7 @@ name: vw-spec-wrapup
 description: >
   After a green feature PR: stop the watch, sync-archive the OpenSpec change
   on the same feature branch, commit and push, merge on an explicit request,
-  fast-forward main, implode the worktree. Use for /vw-spec-wrapup
+  fast-forward main, implode clean worktree. Use for /vw-spec-wrapup
   or /vw-spec-archive.
 ---
 
@@ -22,6 +22,7 @@ Close out `$slug` after implementation CI is green.
 
 - If not in `mise hook-env`: Always `mise x -- …` for `openspec`, `task`, `bun`, and other project tools.
   This applies to all command invocations in this file. Also note `mise` manages env vars for child processes.
+- Run commands in subshell `( set -x; cmd1; cmd2 )`, no need for `echo '---what---'`.
 - GitHub CLI should already be authenticated from `vw-spec-start`; if not, follow that skill's `gh` step.
 - `variant -s $slug down` stops the watches and leaves schemas and the worktree. `variant -s $slug deprovision` also drops that slug's schemas. `variant -s $slug implode` deprovisions and then removes the worktree. Stop the watch before sync-archive so the tree is quiet.
 - After `main` in the primary checkout contains the merge, implode from that checkout. `--branch-rm=no` is optional and keeps the local branch. Omitted, implode removes that branch. `--force` only when the user explicitly allows it. Do not `git worktree remove` by hand, and do not add a Taskfile task for implode.

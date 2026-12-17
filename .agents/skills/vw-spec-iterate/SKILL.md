@@ -50,11 +50,16 @@ On warn: still do the full Reads (gate is not waived), but tell the user and sug
 
 - If not in `mise hook-env`: Always `mise x -- …` for `openspec`, `task`, `bun`, and other project tools.
 This applies to all command invocations in this file. Also note `mise` manages env vars for child processes.
+- Run commands in subshell `( set -x; cmd1; cmd2 )`, no need for `echo '---what---'`.
 - `variant -s $slug watch` may be required for UI or tests. `variant -s $slug down` stops the watches and leaves schemas and the worktree. `variant -s $slug deprovision` also drops that slug's schemas.
 
-## Loop
+## Phases
+- **Orient** (AGENTS.md / change artifacts) →
+- **Implement** (skills `tdd` / `openspec-apply-change`) →
+- **Verify** (`task check:changed` or focused `task test` / `task lint`) →
+- **Finish** (`task check:full`, tasks.md checkboxes)
 
-Phases: **Orient** (AGENTS.md / change artifacts) → **Implement** (skills `tdd` / `openspec-apply-change`) → **Verify** (`task check:changed` or focused `task test` / `task lint`) → **Finish** (`task check:full`, tasks.md checkboxes)
+## Loop
 
 1. Announce `Using change: $slug` (infer from branch/`openspec/changes/` if omitted).
 2. Report `variant -s $slug chat phase iterate` fire-n-forget, no chat output.
