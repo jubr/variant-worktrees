@@ -11,6 +11,7 @@ import {
   type ResolvedRuntime,
   RUNTIME_FILE,
   type Runtime,
+  type RuntimeChats,
   type RuntimeWatch,
   RuntimeWatchSchema,
   STATE_FILE,
@@ -93,6 +94,12 @@ const dbFromState = (state: StateFile): ResolvedRuntime["db"] => {
   };
 };
 
+/** The chats with every empty list left out, or `undefined` when no list has an entry. */
+const withoutEmptyLists = (chats: RuntimeChats | undefined): RuntimeChats | undefined => {
+  const lists = Object.entries(chats ?? {}).filter(([, list]) => list !== undefined && list.length > 0);
+  return lists.length === 0 ? undefined : (Object.fromEntries(lists) as RuntimeChats);
+};
+
 const runtimeFromState = (state: StateFile): ResolvedRuntime => {
   const db = dbFromState(state);
   return {
@@ -104,7 +111,7 @@ const runtimeFromState = (state: StateFile): ResolvedRuntime => {
     ...(db ? { db } : {}),
     ...(state.watches ? { watches: state.watches } : {}),
     ...(state.phase ? { phase: state.phase } : {}),
-    ...(state.chats ? { chats: state.chats } : {}),
+    ...(withoutEmptyLists(state.chats) ? { chats: withoutEmptyLists(state.chats) } : {}),
   };
 };
 
@@ -298,7 +305,7 @@ const stateFromRuntime = (runtime: Runtime): StateFile => {
     ...(runtime.log ? { log: runtime.log } : {}),
     ...(runtime.watches ? { watches: watchFacts(runtime.watches) } : {}),
     ...(runtime.phase ? { phase: runtime.phase } : {}),
-    ...(runtime.chats ? { chats: runtime.chats } : {}),
+    ...(withoutEmptyLists(runtime.chats) ? { chats: withoutEmptyLists(runtime.chats) } : {}),
   });
 };
 

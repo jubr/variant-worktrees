@@ -8,6 +8,7 @@ import {
   ChatRenamerConfigSchema,
   hookScopeSchema,
   promptLineLimitSchema,
+  providersEnabledSchema,
   renameExistingDaysSchema,
   triggerSchema,
   worktreePrefixesSchema,
@@ -122,5 +123,24 @@ describe("ChatRenamerConfigSchema", () => {
     expect(ChatRenamerConfigSchema.safeParse({ awake: { what: "screen" } }).success).toBe(false);
     expect(ChatRenamerConfigSchema.safeParse({ awake: { cmd: "" } }).success).toBe(false);
     expect(ChatRenamerConfigSchema.safeParse({ awake: { graceDelaySecs: -1 } }).success).toBe(false);
+  });
+});
+
+describe("providersEnabledSchema", () => {
+  it("accepts a boolean per provider name", () => {
+    expect(providersEnabledSchema.safeParse({ "Claude Code Extension": false }).success).toBe(true);
+    expect(providersEnabledSchema.safeParse({}).success).toBe(true);
+  });
+
+  it("rejects an unknown provider and a value that is not a boolean", () => {
+    expect(providersEnabledSchema.safeParse({ Vim: true }).success).toBe(false);
+    expect(providersEnabledSchema.safeParse({ "Claude Code Extension": "off" }).success).toBe(false);
+  });
+
+  it("is part of the chat renamer section as providers.enabled", () => {
+    expect(
+      ChatRenamerConfigSchema.safeParse({ providers: { enabled: { "Cursor/Grok Build IDE": false } } }).success,
+    ).toBe(true);
+    expect(ChatRenamerConfigSchema.safeParse({ providers: { other: true } }).success).toBe(false);
   });
 });

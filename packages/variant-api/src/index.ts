@@ -29,11 +29,12 @@ export {
 export { type AugmentMiseOptions, type AugmentMiseResult, augmentMiseConfig, MISE_TOOL } from "./mise-augment.js";
 export {
   derivedMainName,
+  linkedWorktreePaths,
   MIGRATE_ALREADY_MAIN,
   MIGRATE_NOT_CHECKOUT,
-  MIGRATE_OTHER_WORKTREES,
   migrateRefusal,
   presentSymlinks,
+  worktreeLayoutLines,
 } from "./operations/init.js";
 export { readyProbeLine } from "./ready.js";
 export { redacted } from "./redact.js";
@@ -42,6 +43,7 @@ export type {
   BootstrapOptions,
   BootstrapProgress,
   BootstrapResult,
+  ChatEditor,
   ChatEmojiOutcome,
   ChatPhaseOptions,
   ChatPhaseResult,
@@ -53,6 +55,7 @@ export type {
   InitResult,
   ListOptions,
   MiseFailure,
+  OnWorktree,
   RuntimeStatus,
   UpResult,
   VariantClient,
@@ -63,6 +66,7 @@ export type {
   WatchFacts,
   WatchReport,
   WatchResult,
+  WorktreeInfo,
 } from "./types.js";
 export { createVariantClient } from "./variant-client.js";
 export {

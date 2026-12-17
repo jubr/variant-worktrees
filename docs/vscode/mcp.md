@@ -62,7 +62,7 @@ It acts in-process, not through the editor.
 ### `variant_init`
 
 [`variant init`](/guide/commands#variant-init) runs in the server's working directory and returns what each step did, including the Bun check.
-With `bootstrap` `yes` it also returns `layout`: the folder that stayed, the checkout, each symlink, the Mise file and the trust step.
+With `bootstrap` `yes` it also returns `layout`: the folder that stayed, the checkout, each symlink, the Mise file, the trust step, and the linked worktrees.
 It acts in-process, not through the editor.
 
 | Parameter | Type | Description |
@@ -195,3 +195,17 @@ There is no `variant_destroy`; `variant_implode` replaces it.
 | `force` | boolean | Implode work that is not merged and a worktree with local changes |
 | `branchRm` | `yes` or `no` | `yes` or `no`. Omitted, it is `yes`, and `no` keeps the local branch |
 | `verbose` | boolean | Full output of quiet steps |
+
+## Chat
+
+### `variant_chat_phase`
+
+[`variant chat`](/guide/cli#variant-chat) records a spec phase.
+The caller passes the chat id: the tool call does not include it, and the tool does not read `CURSOR_CONVERSATION_ID` or `CLAUDE_CODE_SESSION_ID`.
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `slug` | string | Variant slug; defaults to the current git worktree |
+| `phase` | string <span class="mandatory">*</span> | `start`, `start-done`, `iterate`, `iterate-done`, `pipeline`, `pipeline-done`, `wrapup`, or `wrapup-done` |
+| `chatId` | string <span class="mandatory">*</span> | Pass the unchanged output of `printenv CURSOR_CONVERSATION_ID` (`printenv CLAUDE_CODE_SESSION_ID` in Claude Code). The tool call does not include the chat id |
+| `title` | string | Title of this chat to record. Omit when unknown |

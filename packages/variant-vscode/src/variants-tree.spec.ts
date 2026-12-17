@@ -23,7 +23,7 @@ const started = async (records = [record("demo")], hasConfig = true, icons: Tree
 };
 
 const iconSvg = (iconPath: vscode.TreeItem["iconPath"]): string => {
-  if (iconPath === undefined || !("fsPath" in iconPath)) {
+  if (iconPath === undefined || typeof iconPath === "string" || !("fsPath" in iconPath)) {
     return "";
   }
   return readFileSync(iconPath.fsPath, "utf8");

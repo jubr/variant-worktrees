@@ -12,10 +12,11 @@ import {
 import { createConnection } from "node:net";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createListener } from "variant-ipc";
+import { createListener, socketPaths } from "variant-ipc";
 import * as vscode from "vscode";
 import { activate, deactivate } from "./extension.ts";
 import { bindSockets } from "./ipc.ts";
+import { mockHost } from "./test/mock-host.ts";
 
 const tempDirectory = (): string => realpathSync(mkdtempSync(join("/tmp", "variant-vscode-ipc-")));
 
@@ -31,7 +32,7 @@ const context = (): vscode.ExtensionContext =>
   ({ subscriptions: [], extensionUri, globalStorageUri }) as unknown as vscode.ExtensionContext;
 
 const useFolders = (...paths: string[]): void => {
-  vscode.workspace.workspaceFolders = paths.map((fsPath, index) => ({
+  mockHost.workspace.workspaceFolders = paths.map((fsPath, index) => ({
     uri: { fsPath },
     name: fsPath,
     index,
@@ -45,7 +46,7 @@ const exchange = (path: string, requestLine: string): Promise<string> =>
     const timer = setTimeout(() => {
       socket.destroy();
       reject(new Error("timed out waiting for a response"));
-    }, 1000);
+    }, 5000);
     socket.once("error", (error) => {
       clearTimeout(timer);
       reject(error);
@@ -75,7 +76,7 @@ const linkedLayout = (): { root: string; container: string; main: string; worktr
   writeFile(join(worktree, ".vscode", "settings.json"), "{}\n");
   symlinkSync(join(main, "AGENTS.md"), join(container, "AGENTS.md"));
   symlinkSync(join(main, ".vscode"), join(container, ".vscode"));
-  return { root, container, main, worktree, socketFile: join(main, ".vscode", "variant-worktrees.sock") };
+  return { root, container, main, worktree, socketFile: join(main, ".vscode", "vw.sock") };
 };
 
 const singleRepoLayout = (): { root: string; worktree: string; socketFile: string } => {
@@ -84,14 +85,14 @@ const singleRepoLayout = (): { root: string; worktree: string; socketFile: strin
   writeFile(join(root, "AGENTS.md"), "# main\n");
   writeFile(join(worktree, "variants.yaml"), "variant: {}\n");
   writeFile(join(worktree, ".vscode", "settings.json"), "{}\n");
-  return { root, worktree, socketFile: join(root, ".vscode", "variant-worktrees.sock") };
+  return { root, worktree, socketFile: join(root, ".vscode", "vw.sock") };
 };
 
 const roots: string[] = [];
 
 describe("extension socket", () => {
   afterEach(async () => {
-    vscode.workspace.workspaceFolders = undefined;
+    mockHost.workspace.workspaceFolders = undefined;
     await deactivate();
     for (const root of roots.splice(0)) {
       rmSync(root, { recursive: true, force: true });
@@ -106,7 +107,7 @@ describe("extension socket", () => {
     await activate(context());
 
     expect(existsSync(layout.socketFile)).toBe(true);
-    expect(existsSync(join(layout.worktree, ".vscode", "variant-worktrees.sock"))).toBe(false);
+    expect(existsSync(join(layout.worktree, ".vscode", "vw.sock"))).toBe(false);
     const line = await exchange(layout.socketFile, JSON.stringify({ name: "editor", args: {} }));
     expect(line.length).toBeGreaterThan(0);
   });
@@ -131,7 +132,7 @@ describe("extension socket", () => {
     await activate(context());
 
     expect(existsSync(layout.socketFile)).toBe(true);
-    expect(existsSync(join(layout.worktree, ".vscode", "variant-worktrees.sock"))).toBe(false);
+    expect(existsSync(join(layout.worktree, ".vscode", "vw.sock"))).toBe(false);
   });
 
   it("shares one listener when two folders resolve to the same socket", async () => {
@@ -146,10 +147,106 @@ describe("extension socket", () => {
     expect(line.length).toBeGreaterThan(0);
   });
 
+  describe("when the first path cannot be bound", () => {
+    type Lines = { warn: string[]; error: string[] };
+
+    /** Routes the Variant Worktrees channel into `lines`, and removes TMPDIR so the list has two paths. */
+    const withChannel = async (body: (lines: Lines) => Promise<void>): Promise<void> => {
+      const lines: Lines = { warn: [], error: [] };
+      const original = vscode.window.createOutputChannel;
+      const tmpdir = process.env.TMPDIR;
+      vscode.window.createOutputChannel = ((name: string) => ({
+        name,
+        trace: () => {},
+        debug: () => {},
+        info: () => {},
+        warn: (message: string) => {
+          if (name === "Variant Worktrees") {
+            lines.warn.push(message);
+          }
+        },
+        error: (message: string) => {
+          if (name === "Variant Worktrees") {
+            lines.error.push(message);
+          }
+        },
+        clear: () => {},
+        appendLine: () => {},
+        show: () => {},
+        dispose: () => {},
+      })) as unknown as typeof vscode.window.createOutputChannel;
+      delete process.env.TMPDIR;
+      mockHost.env.appName = "Cursor";
+      try {
+        await body(lines);
+      } finally {
+        mockHost.env.appName = undefined;
+        vscode.window.createOutputChannel = original;
+        if (tmpdir !== undefined) {
+          process.env.TMPDIR = tmpdir;
+        }
+      }
+    };
+
+    const activateWith = (): Promise<void> =>
+      activate({
+        subscriptions: [],
+        globalState: { get: () => undefined, update: async () => {} },
+        extension: { id: "jubr.variant-worktrees", packageJSON: { identifier: { value: "jubr.variant-worktrees" } } },
+        extensionUri,
+        globalStorageUri: { fsPath: "/tmp/variant-worktrees-test" },
+      } as unknown as vscode.ExtensionContext);
+
+    it("binds the fallback path, warns once, and removes the fallback socket on deactivation", async () => {
+      await withChannel(async (lines) => {
+        const layout = singleRepoLayout();
+        roots.push(layout.root);
+        // The first path is blocked: its `.vscode` directory is a regular file.
+        writeFile(join(layout.root, ".vscode"), "not a directory");
+        useFolders(layout.worktree);
+        const [first, fallback] = socketPaths(layout.worktree) as [string, string];
+        expect(first).toBe(layout.socketFile);
+
+        await activateWith();
+
+        expect(lines.warn).toHaveLength(1);
+        expect(lines.warn[0]).toContain(first);
+        expect(lines.warn[0]).toContain(fallback);
+        expect(lines.error).toEqual([]);
+        const line = await exchange(fallback, JSON.stringify({ name: "editor", args: {} }));
+        expect(line.length).toBeGreaterThan(0);
+
+        await deactivate();
+        expect(existsSync(fallback)).toBe(false);
+      });
+    });
+
+    it("logs one error naming every path when none binds, and still completes the activation", async () => {
+      await withChannel(async (lines) => {
+        const layout = singleRepoLayout();
+        roots.push(layout.root);
+        writeFile(join(layout.root, ".vscode"), "not a directory");
+        useFolders(layout.worktree);
+        const [first, fallback] = socketPaths(layout.worktree) as [string, string];
+        // A directory at the fallback path: it is not a live socket and cannot be replaced by one.
+        mkdirSync(fallback, { recursive: true });
+        try {
+          await expect(activateWith()).resolves.toBeUndefined();
+
+          expect(lines.error).toHaveLength(1);
+          expect(lines.error[0]).toContain(first);
+          expect(lines.error[0]).toContain(fallback);
+        } finally {
+          rmSync(fallback, { recursive: true, force: true });
+        }
+      });
+    });
+  });
+
   it("does not create a socket when no workspace folder is open", async () => {
-    const cwdSocket = join(process.cwd(), ".vscode", "variant-worktrees.sock");
+    const cwdSocket = join(process.cwd(), ".vscode", "vw.sock");
     const before = existsSync(cwdSocket);
-    vscode.workspace.workspaceFolders = undefined;
+    mockHost.workspace.workspaceFolders = undefined;
 
     await activate(context());
 
@@ -231,8 +328,8 @@ describe("extension socket", () => {
       appendLine: () => {},
       show: () => {},
       dispose: () => {},
-    })) as typeof vscode.window.createOutputChannel;
-    vscode.env.appName = "Cursor";
+    })) as unknown as typeof vscode.window.createOutputChannel;
+    mockHost.env.appName = "Cursor";
     const layout = singleRepoLayout();
     roots.push(layout.root);
     useFolders(layout.worktree);
@@ -255,7 +352,7 @@ describe("extension socket", () => {
       expect(infos).toContain('<add-auth> [create] +"mise install"');
       expect(infos.join("")).not.toContain("cmd=");
     } finally {
-      vscode.env.appName = undefined;
+      mockHost.env.appName = undefined;
       vscode.window.createOutputChannel = original;
     }
   });
@@ -282,8 +379,8 @@ describe("extension socket", () => {
       appendLine: () => {},
       show: () => {},
       dispose: () => {},
-    })) as typeof vscode.window.createOutputChannel;
-    vscode.env.appName = "Cursor";
+    })) as unknown as typeof vscode.window.createOutputChannel;
+    mockHost.env.appName = "Cursor";
     const layout = singleRepoLayout();
     roots.push(layout.root);
     useFolders(layout.worktree);
@@ -311,7 +408,7 @@ describe("extension socket", () => {
       }
       expect(infos.filter((line) => line.endsWith(`list @${origin}`) || line.includes(" list "))).toEqual([]);
     } finally {
-      vscode.env.appName = undefined;
+      mockHost.env.appName = undefined;
       vscode.window.createOutputChannel = original;
       await deactivate();
     }

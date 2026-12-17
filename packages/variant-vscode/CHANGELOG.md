@@ -11,6 +11,40 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The variants list header shows the product icon and the app version.
 - The Variants panel has a variants list, a content frame and a watch log. A URL is shown only while that watch is running. The extension keeps an output channel `Variant Worktrees - <slug>` for the watch log, including a watch started from the CLI, and removes that channel when the variant is imploded. A UI action's channel line ends with `@ui`.
 
+## [0.2.0] - 2026-12-16
+
+### Fixed
+
+- The tree's phase emoji uses one anchor, x 8 and y 8.5.
+- The editor socket is `.vscode/vw.sock` and has fallback paths in a temporary directory, so a workspace in a deep directory gets a socket instead of silently none. A path that cannot be bound is a warning in the Variant Worktrees log channel, and a socket that cannot be bound anywhere is an error.
+
+### Added
+
+- The extension warns when the `variant` command that Mise provides is older than the extension needs, with a `mise upgrade` button.
+- Claude Code sessions are renamed from their first prompt, get their phase and the emoji of that phase on their title, and are listed in `runtime.chats.claudeCode` of the variant.
+- A Claude Code session reports its phase with `variant chat phase` (`CLAUDE_CODE_SESSION_ID` or `--chat-id`) or the `variant_chat_phase` tool, and gets the emoji on its title through the socket.
+- `variant.providers.enabled` switches `Claude Code Extension` and `Cursor/Grok Build IDE` on or off.
+
+### Release notes
+
+- fix: bind the editor socket on a short path list by @jubr in https://github.com/jubr/variant-worktrees/pull/119
+- fix(variant-vscode): share one anchor for tree emoji by @jubr in https://github.com/jubr/variant-worktrees/pull/120
+- feat(variant-cli): report a chat phase with --chat-phase by @jubr in https://github.com/jubr/variant-worktrees/pull/121
+- feat(vscode): support Claude Code sessions in the editor extensions by @jubr in https://github.com/jubr/variant-worktrees/pull/122
+
+**Full Changelog**: https://github.com/jubr/variant-worktrees/compare/v0.1.2...v0.2.0
+
+## [0.1.2] - 2026-12-11
+
+### Release notes
+
+- feat: migrate github mise tool to packslip by @jubr in https://github.com/jubr/variant-worktrees/pull/114
+- docs: show current bun-slim and variant sizes by @jubr in https://github.com/jubr/variant-worktrees/pull/116
+- feat(mcp): record a chat phase from the caller id by @jubr in https://github.com/jubr/variant-worktrees/pull/115
+- feat: move linked worktrees when onboarding a checkout by @jubr in https://github.com/jubr/variant-worktrees/pull/117
+
+**Full Changelog**: https://github.com/jubr/variant-worktrees/compare/v0.1.1...v0.1.2
+
 ## [0.1.1] - 2026-12-09
 
 ### Changed

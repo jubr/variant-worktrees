@@ -547,7 +547,10 @@ export type RuntimeChat = z.infer<typeof RuntimeChatSchema>;
 export const RuntimeChatsSchema = z.strictObject({
   /** Cursor chats, most recently reported first. */
   cursor: z.array(RuntimeChatSchema).optional(),
+  /** Claude Code sessions, most recently reported first. */
+  claudeCode: z.array(RuntimeChatSchema).optional(),
 });
+export type RuntimeChats = z.infer<typeof RuntimeChatsSchema>;
 
 /** Ephemeral state of one variant, written into the variant's own worktree. */
 export const RuntimeSchema = z.strictObject({

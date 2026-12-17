@@ -33,6 +33,7 @@ export const prepareVariant = async (
   let worktree: string;
   if (slug === "main") {
     worktree = earlier ?? repositoryDirectory(context);
+    await options.onWorktree?.({ slug, worktree });
   } else {
     worktree =
       (
@@ -43,6 +44,7 @@ export const prepareVariant = async (
           detach: options.detach,
           reprovision: options.reprovision,
           miseInstall: options.miseInstall,
+          onWorktree: options.onWorktree,
         })
       ).worktree ?? checkoutRoot(repositoryDirectory(context));
   }

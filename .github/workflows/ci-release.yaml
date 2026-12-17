@@ -110,6 +110,11 @@ jobs:
           name: variant-${{ matrix.target }}
           path: out/variant-*
           if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: runtime-${{ matrix.target }}
+          path: out/runtime-*.json
+          if-no-files-found: error
 
   build:
     name: Build release assets
@@ -134,9 +139,49 @@ jobs:
           path: out/*
           if-no-files-found: error
 
+  # Specification: openspec/specs/meta/release-artifacts/spec.md (Release commits the slim and variant size tables)
+  # AIDEV-NOTE: the tag is created on this commit, so the docs build of the tag publishes these tables.
+  sizes:
+    name: Commit slim and variant size tables
+    needs: [version, executables]
+    if: >-
+      github.ref == 'refs/heads/main'
+      && needs.version.outputs.exists == 'false'
+      && !(github.event_name == 'workflow_dispatch' && inputs.dry-run)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.tables.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: jdx/mise-action@v5
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: runtime-bun-*
+          path: out
+          merge-multiple: true
+      - id: tables
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$(bun scripts/slim-variant-sizes.ts)"
+          git add -- docs/development/bun-standalone-slim.md README.md
+          if git diff --cached --quiet; then
+            echo "sha=${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+          else
+            git switch -c size-tables
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "docs: size tables of ${tag} [skip ci]"
+            git pull --rebase origin main
+            git push origin HEAD:main
+            echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          fi
+
   release:
     name: Publish GitHub Release
-    needs: [version, build]
+    needs: [version, build, sizes]
     if: >-
       github.ref == 'refs/heads/main'
       && needs.version.outputs.exists == 'false'
@@ -153,7 +198,9 @@ jobs:
         with:
           name: release-assets
           path: out
-      - run: gh release create "v${VERSION}" --target "$GITHUB_SHA" --title "v${VERSION}" --generate-notes out/*
+      - run: gh release create "v${VERSION}" --target "$TARGET_SHA" --title "v${VERSION}" --generate-notes out/*
+        env:
+          TARGET_SHA: ${{ needs.sizes.outputs.sha }}
 
   packslip:
     needs: [version, release]

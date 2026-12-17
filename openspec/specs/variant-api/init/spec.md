@@ -439,21 +439,39 @@ basename of the directory. No fetch SHALL be performed. A `{main}` that is empty
 separator SHALL be refused before anything is created.
 
 The directory is a simple root checkout only when all of these hold: git reports it as the toplevel of a repository,
-`.git` in it is a directory, that repository has no other worktree, and the parent directory has no symbolic link named
+`.git` in it is a directory, and the parent directory has no symbolic link named
 `.agents`, `.vscode`, `AGENTS.md`, `CONTRIBUTING.md`, or `CLAUDE.md` whose target resolves inside this directory.
 Otherwise `init` SHALL refuse before creating or moving anything. The refusal SHALL be the first sentence that applies,
 in this order: `Migrate to workspace layout needs a git checkout at this folder.` when it is not a toplevel or `.git` is
-not a directory; `Migrate to workspace layout needs a checkout with no other worktrees.` when another worktree is
-registered; `This folder is already the main checkout of a workspace.` when a parent link points into it. When `{main}`
+not a directory; `This folder is already the main checkout of a workspace.` when a parent link points into it. When `{main}`
 already exists, `init` SHALL refuse before moving anything with `Cannot migrate: <path> already exists.` naming that
 path. An unsafe `symlinks` entry SHALL be refused before anything is created, by the rule of
 [specs/variant-api/bootstrap | Symlinks into the checkout](../bootstrap/spec.md#requirement-symlinks-into-the-checkout).
+Another registered worktree SHALL NOT by itself be a reason to refuse.
 
-On success `init` SHALL create `{root}/{main}` and move every other directory entry into it, except the entries that
+A linked worktree is a path `git worktree list` reports for this repository, other than this directory, whose directory
+exists. A listed path whose directory does not exist SHALL be ignored: it SHALL NOT be created, SHALL NOT appear in
+`layout.worktrees`, and SHALL NOT block the command. The destination of a linked worktree is `{root}/<name>`, where
+`<name>` is the last path segment of its path. When the worktree is already at that path, the destination is that same
+directory. Before creating or moving anything, `init` SHALL walk the linked worktrees in `git worktree list` order and
+refuse at the first problem, lock before landing: a locked worktree whose path is not already its destination fails with
+`Cannot migrate: worktree <path> is locked.` naming that path; a destination that is `{root}/{main}`, that exists and is
+not that worktree, or that is also the destination of an earlier linked worktree, fails with
+`Cannot migrate: worktree <path> would land on <dest>.` naming that path and the destination. A locked worktree that is
+already at its destination SHALL NOT be a reason to refuse.
+
+On success `init` SHALL move each linked worktree that is not already at its destination onto that destination before it
+moves the checkout entries, keeping that worktree's files, including uncommitted ones, and the branch it has checked out.
+It SHALL then create `{root}/{main}` and move every other directory entry into it, except the entries that
 stay. Every name that starts with `.` SHALL move with the rest, including `.git` and `.gitignore`. A move that skips
 `.git` SHALL NOT satisfy this requirement. These entries SHALL stay at `{root}` unchanged: an existing
-`mise.local.toml`, `.specstory`, `_ref`, `_reference`, and every name that starts with `_v-`. A name that only starts
-with `_ref`, or that is `_v` without the hyphen, SHALL move. It SHALL then create
+`mise.local.toml`, `.specstory`, `_ref`, `_reference`, every name that starts with `_v-`, and every linked worktree whose
+destination is that directory. A direct child that is a linked worktree SHALL stay even when its name would otherwise
+move. A name that only starts
+with `_ref`, or that is `_v` without the hyphen, SHALL move, unless that name is a linked worktree that stays. A directory
+`git worktree list` does not name SHALL move when the stay list does not name it. After `.git` is inside `{main}`,
+`git status` SHALL succeed in `{main}` and in every linked worktree's destination, `git worktree list` run in `{main}`
+SHALL name `{main}` and each of those destinations, and SHALL NOT name a path a worktree moved away from. It SHALL then create
 the symlinks of `symlinks` (default `.agents,.vscode,AGENTS.md,CONTRIBUTING.md,CLAUDE.md`) and write
 `{root}/mise.local.toml` as
 [specs/variant-api/bootstrap | Symlinks into the checkout](../bootstrap/spec.md#requirement-symlinks-into-the-checkout)
@@ -467,19 +485,26 @@ specifies, running `mise trust --all` in `{main}` only when `miseTrust` is `yes`
 the file, gitignore, mise, and bun-check steps in `{main}` with `prefix`, `file`, `gitignore`, `mise`, and `force`.
 When `{main}` already contains `variants.yaml` or `variants.yml` and `force` is not set, the file step SHALL be skipped
 instead of refusing. The result's `directory` SHALL be `{main}`. The result SHALL include `layout` with `root`, `main`,
-each symlink, `miseLocal`, and `miseTrust`. A failure after the first moved entry SHALL stop, name that entry, and
-SHALL NOT move the entries back and SHALL NOT remove `{root}`. The text output SHALL contain the line
+each symlink, `miseLocal`, `miseTrust`, and `worktrees`. `worktrees` SHALL list each linked worktree in `git worktree list`
+order as `from` (the path before the command) and `to` (the destination), and SHALL be empty when there is none. A failure
+while moving a linked worktree SHALL stop with `Cannot migrate: failed to move worktree <path>.` naming that path and the
+reason, SHALL NOT move that worktree back, SHALL NOT move the checkout entries, and SHALL leave a linked worktree already
+at its destination there. A failure after the first moved checkout entry SHALL stop, name that entry, and
+SHALL NOT move the entries back, SHALL NOT move a relocated worktree back, and SHALL NOT remove `{root}`. The text output SHALL contain the line
 `Keeping <root> and moving the checkout into <main>`, with `<root>` the full path and `<main>` the directory name, then
+one line per linked worktree in `git worktree list` order (`Moving worktree <from> to <to>` when the paths differ,
+`Keeping worktree <path>` when they are the same, both with full paths), then
 the same symlink, Mise-file, and trust lines as `variant bootstrap`, then the init step lines. `--json` and `--yaml`
-SHALL render `layout`.
+SHALL render `layout`, including `worktrees`.
 
 #### Scenario: The open folder stays
 
-- **WHEN** `/work/var-work` is a simple root checkout whose `origin` is `git@github.com:acme/shop-api.git` and it holds `.git` and `README.md`, and a person runs `variant -C /work/var-work init --bootstrap=yes`
+- **WHEN** `/work/var-work` is a simple root checkout whose `origin` is `git@github.com:acme/shop-api.git`, `git worktree list` names only that directory, and it holds `.git` and `README.md`, and a person runs `variant -C /work/var-work init --bootstrap=yes`
 - **THEN** `/work/var-work` is the same directory as before the command and was not renamed or removed
 - **AND** `/work/var-work/shop-api` holds `.git` and `README.md`
 - **AND** `/work/var-work` itself holds neither `.git` nor `README.md`
 - **AND** the process's starting directory is unchanged
+- **AND** `layout.worktrees` is empty
 
 #### Scenario: Name from origin
 
@@ -559,8 +584,71 @@ SHALL render `layout`.
 
 #### Scenario: Other worktrees
 
-- **WHEN** `git worktree list` names this directory and another
-- **THEN** the command fails with `Migrate to workspace layout needs a checkout with no other worktrees.` and moves nothing
+- **WHEN** `/work/var-work` is a simple root checkout whose `origin` ends in `shop-api.git`, it holds `README.md`, `git worktree list` also names `/work/other` on branch `feature` with an uncommitted `notes.txt`, and a person runs `variant -C /work/var-work init --bootstrap=yes`
+- **THEN** `/work/other` does not exist and `/work/var-work/other` holds `notes.txt`
+- **AND** the branch checked out in `/work/var-work/other` is `feature`
+- **AND** `git status` succeeds in `/work/var-work/other` and in `/work/var-work/shop-api`
+- **AND** `git worktree list` in `/work/var-work/shop-api` names `/work/var-work/shop-api` and `/work/var-work/other`, and does not name `/work/other`
+- **AND** `/work/var-work/shop-api` holds `README.md` and `.git`
+- **AND** `layout.worktrees` is `from` `/work/other` and `to` `/work/var-work/other`
+- **AND** the text output contains `Moving worktree /work/other to /work/var-work/other` after `Keeping /work/var-work and moving the checkout into shop-api` and before any symlink line
+
+#### Scenario: Linked worktree already at the root
+
+- **WHEN** the linked worktree is `/work/var-work/_v-feature` and holds `keep.txt`, and the checkout holds `README.md`
+- **THEN** `/work/var-work/_v-feature` still holds `keep.txt` and is not inside `shop-api`
+- **AND** `git status` succeeds in `/work/var-work/_v-feature`
+- **AND** `git worktree list` in `/work/var-work/shop-api` names `/work/var-work/_v-feature`
+- **AND** `README.md` is in `/work/var-work/shop-api`
+- **AND** the text contains `Keeping worktree /work/var-work/_v-feature`
+- **AND** `layout.worktrees` has `from` and `to` both `/work/var-work/_v-feature`
+
+#### Scenario: Direct child worktree keeps its name
+
+- **WHEN** the linked worktree is `/work/var-work/feature` and the checkout also holds a directory `notes` that `git worktree list` does not name, plus `README.md`
+- **THEN** `/work/var-work/feature` stays at `{root}` and is not inside `{main}`
+- **AND** `notes` and `README.md` are in `{main}`
+- **AND** `git status` succeeds in `/work/var-work/feature`
+
+#### Scenario: Nested linked worktree
+
+- **WHEN** the linked worktree is `/work/var-work/trees/feature` and `/work/var-work/trees` also holds `leftover.txt`
+- **THEN** the worktree directory is `/work/var-work/feature` and `git status` succeeds there
+- **AND** `leftover.txt` is at `/work/var-work/shop-api/trees/leftover.txt`
+- **AND** `/work/var-work/trees` is not at `{root}`
+- **AND** `git worktree list` in `{main}` names `/work/var-work/feature` and does not name `/work/var-work/trees/feature`
+
+#### Scenario: Missing worktree directory
+
+- **WHEN** `git worktree list` names a path whose directory does not exist, and the checkout otherwise can migrate
+- **THEN** the command succeeds
+- **AND** that path is not in `layout.worktrees` and the directory is not created
+
+#### Scenario: Locked worktree that must move
+
+- **WHEN** a linked worktree at `/work/other` is locked
+- **THEN** the command fails with `Cannot migrate: worktree /work/other is locked.` and moves nothing
+- **AND** `/work/other` stays, and `/work/var-work` still holds `.git`
+
+#### Scenario: Locked worktree that already sits at the root
+
+- **WHEN** the linked worktree `/work/var-work/feature` is locked
+- **THEN** the command succeeds, `/work/var-work/feature` stays, and `git status` succeeds there
+
+#### Scenario: Worktree would land on the checkout directory
+
+- **WHEN** `{main}` is `shop-api`, `/work/var-work/shop-api` does not exist, and a linked worktree is `/work/shop-api`
+- **THEN** the command fails with `Cannot migrate: worktree /work/shop-api would land on /work/var-work/shop-api.` and moves nothing
+
+#### Scenario: Two worktrees share a directory name
+
+- **WHEN** `git worktree list` names `/work/a/feature` and then `/work/b/feature`
+- **THEN** the command fails with `Cannot migrate: worktree /work/b/feature would land on /work/var-work/feature.` and moves nothing
+
+#### Scenario: Worktree destination exists
+
+- **WHEN** `/work/var-work/other` exists and a linked worktree is `/work/elsewhere/other`
+- **THEN** the command fails with `Cannot migrate: worktree /work/elsewhere/other would land on /work/var-work/other.` and moves nothing
 
 #### Scenario: Already the main checkout
 
@@ -614,15 +702,25 @@ SHALL render `layout`.
 
 #### Scenario: Text and structured output
 
-- **WHEN** `variant init --bootstrap=yes` succeeds for `/work/var-work` with `{main}` `shop-api` and the default trust
+- **WHEN** `variant init --bootstrap=yes` succeeds for `/work/var-work` with `{main}` `shop-api`, the default trust, and no other worktree
 - **THEN** the text output contains `Keeping /work/var-work and moving the checkout into shop-api`
 - **AND** it contains `Not trusting the Mise configuration of shop-api (--mise-trust=no)`
-- **AND** `--json` includes `layout.root`, `layout.main`, `layout.symlinks`, `layout.miseLocal`, and `layout.miseTrust`
+- **AND** it does not contain `Moving worktree` or `Keeping worktree`
+- **AND** `--json` includes `layout.root`, `layout.main`, `layout.symlinks`, `layout.miseLocal`, `layout.miseTrust`, and `layout.worktrees`
+- **AND** `layout.worktrees` is empty
 - **AND** `directory` is `/work/var-work/shop-api`
 
 #### Scenario: A move that fails keeps what it moved
 
-- **WHEN** one entry cannot be moved
+- **WHEN** one checkout entry cannot be moved
 - **THEN** the command fails naming that entry
 - **AND** entries already moved stay in `{main}`
+- **AND** a linked worktree already moved stays at its destination
 - **AND** `{root}` is not removed
+
+#### Scenario: A worktree move that fails keeps the earlier worktree
+
+- **WHEN** moving a later linked worktree fails after an earlier one was moved
+- **THEN** the command fails with `Cannot migrate: failed to move worktree <path>.` naming the worktree that failed
+- **AND** the earlier worktree stays at its destination
+- **AND** the checkout entries, including `.git`, are still at `{root}`

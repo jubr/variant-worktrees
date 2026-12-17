@@ -1,13 +1,22 @@
 import type { CatalogTitleChange, Logger } from "chat-renamer";
 import { withoutLeadingEmoji } from "chat-renamer";
-import type { VariantClient } from "variant-api";
+import type { ChatEditor, VariantClient } from "variant-api";
 import { highestPhase, type SpecPhase, specPhaseEmoji, specPhaseOfEmoji } from "variant-config";
 
 /** The part of the library the harvest uses. */
 export type HarvestClient = Pick<VariantClient, "list" | "chatPhase" | "config">;
 
+/** The queue that writes the variant state. Trackers of two editors share one, so two writes never overlap. */
+export type WriteQueue = { tail: Promise<void> };
+
+export const createWriteQueue = (): WriteQueue => ({ tail: Promise.resolve() });
+
 /** What the harvest needs of its surroundings; the extension supplies the real ones. */
 export type HarvestHost = {
+  /** The editor whose chats are harvested. Default `cursor`. Lines about another editor carry it as `editor`. */
+  editor?: ChatEditor;
+  /** The queue the state is written through. Default: one of this tracker. */
+  queue?: WriteQueue;
   client: () => Promise<HarvestClient>;
   /** What the user said in a chat, oldest first. */
   readPrompts: (sessionId: string) => Promise<string[]>;
@@ -26,7 +35,8 @@ export const PHASE_LOG_CATEGORY = "phase";
 export const HARVEST_LOG_CATEGORY = "harvest";
 
 /** The phase a spec skill starts: `/<name>-spec-start` and its siblings. `archive` is the last step, so `wrapup`. */
-const SPEC_COMMAND = /^(?:<user_query>)?\s*\/([\w.-]*-spec-(start|iterate|pipeline|wrapup|archive))(?![\w-])/;
+const SPEC_COMMAND =
+  /^(?:<user_query>|<command-name>)?\s*\/([\w.-]*-spec-(start|iterate|pipeline|wrapup|archive))(?![\w-])/;
 
 /** The spec skill a prompt starts: its command name without the slash, and the phase it starts. */
 export const skillOfPrompt = (prompt: string): { command: string; phase: SpecPhase } | undefined => {
@@ -117,7 +127,10 @@ export const createChatPhaseTracker = (host: HarvestHost): ChatPhaseTracker => {
   const log = host.log.child(HARVEST_LOG_CATEGORY);
   const phaseLog = host.log.child(PHASE_LOG_CATEGORY);
   const seen = new Set<string>();
-  let queue: Promise<void> = Promise.resolve();
+  const editor = host.editor ?? "cursor";
+  // AIDEV-NOTE: lines about Cursor chats stay as they were; only another editor adds the field `editor`.
+  const tag: { editor?: ChatEditor } = editor === "cursor" ? {} : { editor };
+  const queue = host.queue ?? createWriteQueue();
 
   type Outcome = "emoji" | "ignore" | "unmatched" | "later" | "noskill" | "recorded";
 
@@ -126,7 +139,7 @@ export const createChatPhaseTracker = (host: HarvestHost): ChatPhaseTracker => {
     fields: Record<string, unknown>,
     sink: typeof log,
   ): Promise<T | undefined> => {
-    const run = queue.then(async () => {
+    const run = queue.tail.then(async () => {
       try {
         return await work();
       } catch (error: unknown) {
@@ -134,7 +147,7 @@ export const createChatPhaseTracker = (host: HarvestHost): ChatPhaseTracker => {
         return undefined;
       }
     });
-    queue = run.then(() => undefined);
+    queue.tail = run.then(() => undefined);
     return run;
   };
 
@@ -150,6 +163,7 @@ export const createChatPhaseTracker = (host: HarvestHost): ChatPhaseTracker => {
     sink.trace("chatBackfill", {
       title: chat.title,
       chatId: chat.chatId,
+      ...tag,
       phase: chat.phase,
       titlePhase: titlePhase ?? "none",
       action: update ? "updateTitle" : "none",
@@ -160,6 +174,7 @@ export const createChatPhaseTracker = (host: HarvestHost): ChatPhaseTracker => {
       chatId: chat.chatId,
       title: chat.title,
       backfill: true,
+      ...(editor === "cursor" ? {} : { editor }),
       ...(update ? { setEmoji: host.setEmoji } : {}),
     });
     sink.trace(`${chat.slug} chat ${chat.chatId} recorded at ${chat.phase}`);
@@ -171,12 +186,12 @@ export const createChatPhaseTracker = (host: HarvestHost): ChatPhaseTracker => {
    */
   const examine = async (change: CatalogTitleChange, window?: HarvestWindow, records?: Listed): Promise<Outcome> => {
     const { sessionId, title } = change;
-    if (untitled(title)) {
+    if (title === undefined || untitled(title)) {
       return "emoji";
     }
     const client = await host.client();
     if (client.config().variant.phase.titleEmoji === "ignore") {
-      log.trace("skip: variant.phase.titleEmoji is ignore", { chatId: sessionId });
+      log.trace("skip: variant.phase.titleEmoji is ignore", { chatId: sessionId, ...tag });
       return "ignore";
     }
     const slug = activeVariantOf(records ?? (await client.list()), title);
@@ -188,6 +203,7 @@ export const createChatPhaseTracker = (host: HarvestHost): ChatPhaseTracker => {
       if (firstAt === undefined || firstAt < window.notBeforeMs) {
         log.trace("skip: the first prompt is unreadable or before the window", {
           chatId: sessionId,
+          ...tag,
           title,
           firstPrompt: firstAt === undefined ? "none" : new Date(firstAt).toISOString(),
         });
@@ -198,6 +214,7 @@ export const createChatPhaseTracker = (host: HarvestHost): ChatPhaseTracker => {
     log.trace("harvested", {
       title,
       chatId: sessionId,
+      ...tag,
       skillRefs: refs,
       highestSkill: highest?.command ?? "none",
       phase: highest?.phase ?? "none",
@@ -213,7 +230,7 @@ export const createChatPhaseTracker = (host: HarvestHost): ChatPhaseTracker => {
     const client = await host.client();
     const phase = specPhaseOfEmoji(chat.emoji, client.config().variant.phase.emoji);
     if (phase === undefined) {
-      phaseLog.trace("skip: the emoji is no phase emoji", { chatId: chat.chatId, emoji: chat.emoji });
+      phaseLog.trace("skip: the emoji is no phase emoji", { chatId: chat.chatId, ...tag, emoji: chat.emoji });
       return;
     }
     const slug = activeVariantOf(await client.list(), withoutLeadingEmoji(chat.title));
@@ -247,7 +264,7 @@ export const createChatPhaseTracker = (host: HarvestHost): ChatPhaseTracker => {
           }
         }
       },
-      { chatId: change.sessionId },
+      { chatId: change.sessionId, ...tag },
       log,
     );
   };
@@ -264,6 +281,7 @@ export const createChatPhaseTracker = (host: HarvestHost): ChatPhaseTracker => {
       const started = Date.now();
       log.trace("window", {
         trigger: window.trigger,
+        ...tag,
         days: window.days,
         notBefore: new Date(window.notBeforeMs).toISOString(),
         chats: chats.length,
@@ -285,7 +303,7 @@ export const createChatPhaseTracker = (host: HarvestHost): ChatPhaseTracker => {
         try {
           const client = await host.client();
           if (client.config().variant.phase.titleEmoji === "ignore") {
-            log.trace("skip: variant.phase.titleEmoji is ignore");
+            log.trace("skip: variant.phase.titleEmoji is ignore", tag);
             for (const chat of open) {
               seen.add(chat.sessionId);
             }
@@ -315,18 +333,19 @@ export const createChatPhaseTracker = (host: HarvestHost): ChatPhaseTracker => {
             }
           }
         } catch (error) {
-          log.error("failed", error, { trigger: window.trigger });
+          log.error("failed", error, { trigger: window.trigger, ...tag });
           stats.failed += 1;
         }
       }
       log.debug("done", {
         trigger: window.trigger,
+        ...tag,
         days: window.days,
         chats: chats.length,
         ...stats,
         ms: Date.now() - started,
       });
     },
-    record: (chat) => enqueue(() => record(chat), { chatId: chat.chatId }, phaseLog).then(() => undefined),
+    record: (chat) => enqueue(() => record(chat), { chatId: chat.chatId, ...tag }, phaseLog).then(() => undefined),
   };
 };

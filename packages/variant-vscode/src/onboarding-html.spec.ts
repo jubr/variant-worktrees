@@ -266,6 +266,43 @@ describe("buildOnboardingHtml", () => {
     expect(html).not.toMatch(/id="mise-trust-yes"[^>]*checked/);
   });
 
+  it("keeps a one-sentence note when no linked worktree exists", () => {
+    const html = buildOnboardingHtml({
+      nonce: "N0NCE",
+      cspSource: "vscode-webview-resource:",
+      iconUri: "vscode-resource:/media/icon-128.png",
+      hasConfig: false,
+      migrate: { symlinks: "", mainDir: "shop-api" },
+    });
+
+    expect(html).toContain("Moves this checkout into shop-api and leaves this folder in place.");
+    expect(html).toMatch(
+      /id="migrate-note"[^>]*>Moves this checkout into shop-api and leaves this folder in place\.<\/p>/,
+    );
+    expect(html).not.toMatch(/id="migrate-note"[^>]*>[^<]*Existing git worktrees/);
+  });
+
+  it("names linked worktrees in the note and rewrites both sentences from main-dir", () => {
+    const html = buildOnboardingHtml({
+      nonce: "N0NCE",
+      cspSource: "vscode-webview-resource:",
+      iconUri: "vscode-resource:/media/icon-128.png",
+      hasConfig: false,
+      migrate: { symlinks: "", mainDir: "shop-api", linked: true },
+    });
+    const body = /<script nonce="N0NCE">([\s\S]*)<\/script>/.exec(html)?.[1] ?? "";
+    const rule = /const noteOf = \(value, linked\) => \{[\s\S]*?\n {2}\};/.exec(body)?.[0] ?? "";
+    const noteOf = new Function(`${rule}\nreturn noteOf;`)() as (value: string, linked: boolean) => string;
+
+    expect(html).toContain(
+      "Moves this checkout into shop-api and leaves this folder in place. Existing git worktrees move next to shop-api and keep their names.",
+    );
+    expect(noteOf("api", true)).toBe(
+      "Moves this checkout into api and leaves this folder in place. Existing git worktrees move next to api and keep their names.",
+    );
+    expect(noteOf("shop-api", false)).toBe("Moves this checkout into shop-api and leaves this folder in place.");
+  });
+
   it("disables migrate and shows why the folder cannot move", () => {
     const html = buildOnboardingHtml({
       nonce: "N0NCE",

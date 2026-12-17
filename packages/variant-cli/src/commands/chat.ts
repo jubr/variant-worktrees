@@ -1,8 +1,8 @@
 import { command } from "cleye";
-import { createVariantClient, logD, logI, logW } from "variant-api";
-import { SPEC_PHASES } from "variant-config";
+import { type ChatPhaseResult, createVariantClient, logD, logI, logW, type VariantClient } from "variant-api";
+import { SPEC_PHASES, type SpecPhase } from "variant-config";
+import { requestChatEmoji } from "variant-ipc";
 import { renderHelp } from "../help.js";
-import { requestChatEmoji } from "../ipc-vscode.js";
 import { type OutputFormat, renderOutput, stdoutColor } from "../output.js";
 import { printWarnings } from "../warnings.js";
 
@@ -11,7 +11,8 @@ export const CHAT_DESCRIPTION = "Report the spec phase of the chat: variant chat
 export const CHAT_FLAGS = {
   chatId: {
     type: String,
-    description: "Cursor chat id; omitted, CURSOR_CONVERSATION_ID, else the last chat of the variant",
+    description:
+      "Chat id; omitted, CURSOR_CONVERSATION_ID, else CLAUDE_CODE_SESSION_ID, else the last chat of the variant",
   },
   title: { type: String, description: "Title of the chat to record" },
 } as const;
@@ -20,11 +21,68 @@ export const CHAT_FLAGS = {
 const given = (value: string | undefined): string | undefined =>
   value === undefined || value === "" ? undefined : value;
 
+/** What {@link reportChatPhase} needs besides the client: the variant, the phase and, optionally, the chat. */
+export interface ChatPhaseReport {
+  slug?: string;
+  phase: SpecPhase;
+  chatId?: string;
+  title?: string;
+}
+
+/**
+ * The report of `variant chat phase <phase>` and of the global `--chat-phase` option: finds the chat (`chatId`, else
+ * `CURSOR_CONVERSATION_ID`, else `CLAUDE_CODE_SESSION_ID`, else the last chat of the variant), records the phase, asks
+ * the editor for the emoji and logs what is missing. The id of `CLAUDE_CODE_SESSION_ID` is a Claude Code session; for
+ * any other id `chatPhase` detects the editor. Returns the result so the caller decides whether to print it.
+ */
+export const reportChatPhase = async (client: VariantClient, options: ChatPhaseReport): Promise<ChatPhaseResult> => {
+  const fromFlag = given(options.chatId);
+  const fromCursor = given(process.env.CURSOR_CONVERSATION_ID);
+  const fromClaude = given(process.env.CLAUDE_CODE_SESSION_ID);
+  const source =
+    fromFlag !== undefined
+      ? "--chat-id"
+      : fromCursor !== undefined
+        ? "CURSOR_CONVERSATION_ID"
+        : fromClaude !== undefined
+          ? "CLAUDE_CODE_SESSION_ID"
+          : undefined;
+  const chatId = fromFlag ?? fromCursor ?? fromClaude;
+  // AIDEV-NOTE: an id of CLAUDE_CODE_SESSION_ID is a session for certain; any other id is detected by `chatPhase`.
+  if (chatId !== undefined) {
+    logD(`chatId=${chatId} from ${source}`, { step: "chat" });
+  }
+  const title = given(options.title);
+  const result = await client.chatPhase(options.slug, {
+    phase: options.phase,
+    ...(source === "CLAUDE_CODE_SESSION_ID" ? { editor: "claudeCode" as const } : {}),
+    ...(chatId === undefined ? {} : { chatId }),
+    ...(title === undefined ? {} : { title }),
+    setEmoji: requestChatEmoji(process.cwd()),
+  });
+  if (result.chat === undefined) {
+    logW(
+      "no chat found: set --chat-id, CURSOR_CONVERSATION_ID or CLAUDE_CODE_SESSION_ID; the phase is recorded for the variant only",
+      {
+        step: "chat",
+        slug: result.slug,
+      },
+    );
+  }
+  if (result.emoji.status === "failed") {
+    logI(`chat emoji not set: ${result.emoji.reason}`, { step: "chat", slug: result.slug });
+  }
+  return result;
+};
+
 /**
  * `variant chat phase <phase>`: records the highest spec phase of the variant and the chat that reported it, and, when
  * the reported phase is that chat's phase and title emoji updates are allowed, asks the editor on the project socket to
  * put that emoji on the chat title. The editor is best
  * effort: without one the command still succeeds.
+ *
+ * The chat is a Cursor chat or a Claude Code session; `chatPhase` detects which from the id, and the id of
+ * `CLAUDE_CODE_SESSION_ID` is a session.
  *
  * Specification: openspec/specs/variant-cli/chat-phase/spec.md
  */
@@ -50,29 +108,12 @@ export const chatCommand = (format: OutputFormat, slug?: string) =>
       }
       const client = createVariantClient({ worktree: process.env.VARIANT_WORKTREE !== "0" });
       printWarnings(client.config().warnings);
-      const fromFlag = given(argv.flags.chatId);
-      const chatId = fromFlag ?? given(process.env.CURSOR_CONVERSATION_ID);
-      if (chatId !== undefined) {
-        logD(`chatId=${chatId} from ${fromFlag === undefined ? "CURSOR_CONVERSATION_ID" : "--chat-id"}`, {
-          step: "chat",
-        });
-      }
-      const title = given(argv.flags.title);
-      const result = await client.chatPhase(slug, {
+      const result = await reportChatPhase(client, {
+        ...(slug === undefined ? {} : { slug }),
         phase: known,
-        ...(chatId === undefined ? {} : { chatId }),
-        ...(title === undefined ? {} : { title }),
-        setEmoji: requestChatEmoji(process.cwd()),
+        ...(argv.flags.chatId === undefined ? {} : { chatId: argv.flags.chatId }),
+        ...(argv.flags.title === undefined ? {} : { title: argv.flags.title }),
       });
-      if (result.chat === undefined) {
-        logW("no chat found: set --chat-id or CURSOR_CONVERSATION_ID; the phase is recorded for the variant only", {
-          step: "chat",
-          slug: result.slug,
-        });
-      }
-      if (result.emoji.status === "failed") {
-        logI(`chat emoji not set: ${result.emoji.reason}`, { step: "chat", slug: result.slug });
-      }
       printWarnings(client.config().warnings);
       console.log(
         renderOutput("chat", result, {

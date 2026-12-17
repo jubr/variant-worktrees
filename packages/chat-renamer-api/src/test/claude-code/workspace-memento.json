@@ -1,0 +1,12 @@
+{
+  "lastActivationSessionId": "66666666-7777-4888-8999-aaaaaaaaaaaa1797193302518",
+  "panelTabSessions": [
+    { "sessionId": "11111111-2222-4333-8444-555555555555", "title": "abc", "fullEditor": false },
+    {
+      "sessionId": "66666666-7777-4888-8999-aaaaaaaaaaaa",
+      "title": "A very long title that is c…",
+      "fullEditor": true,
+      "inferred": true
+    }
+  ]
+}

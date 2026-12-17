@@ -110,20 +110,31 @@ const logRename = (log: Logger | undefined, id: string, reason: string, title: s
   log?.info(`rename ${id}: ${reason}; title ${JSON.stringify(title)}`);
 };
 
-const applyRequest = async (
-  deps: ChatRenameDeps,
+/**
+ * Numbers the requested title against the peers, logs the rename and hands the final title to `write`.
+ * Shared by every editor: Cursor writes through its agent host, Claude Code through the transcript.
+ */
+export const applyRenameRequest = async (
   id: string,
   request: Extract<RenameRequest, { kind: "rename" }>,
   options: RenameOptions,
+  write: (title: string) => Promise<void>,
 ): Promise<string> => {
   const title =
     request.viaPattern && options.peerTitles
       ? numberedTitle(request.title, await options.peerTitles(id))
       : request.title;
   logRename(options.log, id, renameReason(request.viaPattern, request.title, title), title);
-  await renameChat(deps, id, title);
+  await write(title);
   return title;
 };
+
+const applyRequest = (
+  deps: ChatRenameDeps,
+  id: string,
+  request: Extract<RenameRequest, { kind: "rename" }>,
+  options: RenameOptions,
+): Promise<string> => applyRenameRequest(id, request, options, (title) => renameChat(deps, id, title));
 
 /**
  * Handles a submitted prompt: `/chat-rename "new title"`, `/chat-rename 'new title'`, `/chat-rename word`, the
@@ -290,10 +301,21 @@ const logDecision = (log: Logger | undefined, session: string, result: TitleDeci
  * Ordinary and malformed requests are ignored, and so is a pattern title for a chat whose title already has its base.
  * Resolves with the decision, which `options.decisionLog` also receives as one entry. A failing rename rejects.
  */
-export const catalogTitleDecision = async (
+export const catalogTitleDecision = (
   deps: ChatRenameDeps,
   change: CatalogTitleChange,
   options: TitleChangeOptions = {},
+): Promise<TitleDecision> =>
+  titleEventDecision(change, options, (request) => applyRequest(deps, change.sessionId, request, options));
+
+/**
+ * The decision of `catalogTitleDecision` for any editor: `apply` carries out a rename request and resolves with the
+ * final title. Cursor passes the agent-host rename, Claude Code the transcript write.
+ */
+export const titleEventDecision = async (
+  change: CatalogTitleChange,
+  options: TitleChangeOptions,
+  apply: (request: Extract<RenameRequest, { kind: "rename" }>) => Promise<string>,
 ): Promise<TitleDecision> => {
   let announced = false;
   /** The arrival line waits until the prompt time is known, so a before-startup chat is not also logged at debug. */
@@ -351,7 +373,7 @@ export const catalogTitleDecision = async (
     });
   }
   announceEvent("rename request");
-  const title = await applyRequest(deps, change.sessionId, request, options);
+  const title = await apply(request);
   return decide({
     outcome: "renamed",
     decision: "rename",

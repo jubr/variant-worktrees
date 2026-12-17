@@ -5,7 +5,7 @@ import { createServer, type Server, type Socket } from "node:net";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LogLevel, log, setLogSink } from "variant-api";
-import { createListener, type IpcRequest, socketPath } from "variant-ipc";
+import { createListener, type IpcRequest, socketPaths } from "variant-ipc";
 import { attachLogLevel, finishCliLog } from "./ipc-vscode.ts";
 import { runCommand, withVariants } from "./test/cli.js";
 
@@ -33,7 +33,7 @@ describe("vscode log stream", () => {
     const directory = realpathSync(mkdtempSync(join("/tmp", "variant-vscode-log-")));
     roots.push(directory);
     const seen: IpcRequest[] = [];
-    const listener = createListener(socketPath(directory), (request) => {
+    const listener = createListener(socketPaths(directory)[0] as string, (request) => {
       seen.push(request);
       return {};
     });
@@ -65,12 +65,37 @@ describe("vscode log stream", () => {
     expect(stdout.join("")).not.toContain("+ mise install");
   });
 
+  it("sends an event to an editor that listens on the fallback path", async () => {
+    const directory = realpathSync(mkdtempSync(join("/tmp", "variant-vscode-log-")));
+    roots.push(directory);
+    const fallback = socketPaths(directory).at(-1) as string;
+    expect(fallback).not.toBe(socketPaths(directory)[0]);
+    const seen: IpcRequest[] = [];
+    const listener = createListener(fallback, (request) => {
+      seen.push(request);
+      return {};
+    });
+    await listener.start();
+    try {
+      attachLogLevel(LogLevel.warn, { directory });
+      log(LogLevel.info, "+ mise install", { step: "create", slug: "add-auth" });
+      await waitFor(() => seen.length > 0);
+      await finishCliLog();
+    } finally {
+      setLogSink(undefined);
+      await listener.stop();
+    }
+
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.args.message).toBe("+ mise install");
+  });
+
   it("sends the autodetected slug when the event has none and keeps an explicit slug", async () => {
     const directory = realpathSync(mkdtempSync(join("/tmp", "variant-vscode-log-")));
     roots.push(directory);
     execFileSync("git", ["init", "-q", "-b", "main", directory]);
     const seen: IpcRequest[] = [];
-    const listener = createListener(socketPath(directory), (request) => {
+    const listener = createListener(socketPaths(directory)[0] as string, (request) => {
       seen.push(request);
       return {};
     });
@@ -111,7 +136,7 @@ describe("vscode log stream", () => {
     roots.push(directory);
     execFileSync("git", ["init", "-q", "-b", "main", directory]);
     const seen: IpcRequest[] = [];
-    const listener = createListener(socketPath(directory), (request) => {
+    const listener = createListener(socketPaths(directory)[0] as string, (request) => {
       seen.push(request);
       return {};
     });
@@ -154,7 +179,7 @@ describe("vscode log stream", () => {
 
     expect(lines.join("")).not.toContain("connect failed");
     expect(lines.join("")).not.toContain("[debug] cli end");
-    expect(existsSync(socketPath(directory))).toBe(false);
+    expect(socketPaths(directory).some((path) => existsSync(path))).toBe(false);
   });
 
   it("logs connect failure once at trace and does not send that line", async () => {
@@ -179,14 +204,14 @@ describe("vscode log stream", () => {
     expect(lines.filter((line) => line.includes("connect failed"))).toEqual([
       "[trace] ipc connect failed: file not found\n",
     ]);
-    expect(existsSync(socketPath(directory))).toBe(false);
+    expect(socketPaths(directory).some((path) => existsSync(path))).toBe(false);
   });
 
   it("logs connect success once at debug", async () => {
     const directory = realpathSync(mkdtempSync(join("/tmp", "variant-vscode-log-")));
     roots.push(directory);
     const seen: IpcRequest[] = [];
-    const listener = createListener(socketPath(directory), (request) => {
+    const listener = createListener(socketPaths(directory)[0] as string, (request) => {
       seen.push(request);
       return {};
     });
@@ -227,7 +252,7 @@ describe("vscode log stream", () => {
       expect(result.stderr).not.toContain("[debug] cli end");
       expect(result.stderr).not.toContain("[debug] ipc connected");
       expect(result.stderr).not.toContain("[debug] ipc write failed");
-      expect(existsSync(socketPath(directory))).toBe(false);
+      expect(socketPaths(directory).some((path) => existsSync(path))).toBe(false);
     }));
 
   it("prints one trace line when list finds no vscode", () =>
@@ -244,7 +269,7 @@ describe("vscode log stream", () => {
   it("prints no socket debug when vscode is listening", () =>
     withVariants(async (environment, directory) => {
       const seen: IpcRequest[] = [];
-      const listener = createListener(socketPath(directory), (request) => {
+      const listener = createListener(socketPaths(directory)[0] as string, (request) => {
         seen.push(request);
         return {};
       });
@@ -292,7 +317,7 @@ describe("vscode log stream", () => {
         }
       });
     });
-    await listen(server, socketPath(directory));
+    await listen(server, socketPaths(directory)[0] as string);
     const write = process.stderr.write.bind(process.stderr);
     process.stderr.write = (() => true) as typeof process.stderr.write;
     try {
@@ -318,7 +343,7 @@ describe("vscode log stream", () => {
     const directory = realpathSync(mkdtempSync(join("/tmp", "variant-vscode-log-")));
     roots.push(directory);
     const seen: IpcRequest[] = [];
-    const listener = createListener(socketPath(directory), (request) => {
+    const listener = createListener(socketPaths(directory)[0] as string, (request) => {
       seen.push(request);
       return {};
     });
@@ -364,7 +389,7 @@ describe("vscode log stream", () => {
         }
       });
     });
-    await listen(server, socketPath(directory));
+    await listen(server, socketPaths(directory)[0] as string);
     const write = process.stderr.write.bind(process.stderr);
     process.stderr.write = (() => true) as typeof process.stderr.write;
     try {
@@ -392,7 +417,7 @@ describe("vscode log stream", () => {
     const server = createServer((socket) => {
       sockets.push(socket);
     });
-    await listen(server, socketPath(directory));
+    await listen(server, socketPaths(directory)[0] as string);
     const lines: string[] = [];
     const write = process.stderr.write.bind(process.stderr);
     process.stderr.write = ((chunk: string | Uint8Array) => {
@@ -435,7 +460,7 @@ describe("vscode log stream", () => {
     const server = createServer((socket) => {
       sockets.push(socket);
     });
-    await listen(server, socketPath(directory));
+    await listen(server, socketPaths(directory)[0] as string);
     try {
       const proc = Bun.spawn(["bun", "run", join(import.meta.dir, "cli.ts"), "down", "--log-level=debug"], {
         cwd: directory,
@@ -476,7 +501,7 @@ describe("vscode log stream", () => {
     log(LogLevel.info, "one", { step: "create" });
     log(LogLevel.info, "two", { step: "create" });
     await Bun.sleep(40);
-    const listener = createListener(socketPath(directory), (request) => {
+    const listener = createListener(socketPaths(directory)[0] as string, (request) => {
       seen.push(request);
       return {};
     });

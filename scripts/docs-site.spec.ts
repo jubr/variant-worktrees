@@ -3,7 +3,7 @@
  */
 import { beforeAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { linksOf as readmeLinks, READMES, SITE } from "./readme-links.ts";
 import { DEFAULT_ACTIVATION_PATTERNS } from "../packages/chat-renamer-config/src/defaults.ts";
@@ -162,8 +162,8 @@ describe("getting started and building", () => {
   test("shows both workflows, the mise install, and optional databases", () => {
     const html = readFileSync(join(dist, "index.html"), "utf8");
     const text = html.replace(/<[^>]+>/g, "");
-    expect(text.indexOf("How it works")).toBeLessThan(text.indexOf("mise use github:jubr/variant-worktrees"));
-    expect(text).toContain("mise use github:jubr/variant-worktrees");
+    expect(text.indexOf("How it works")).toBeLessThan(text.indexOf("mise use packslip:jubr/variant-worktrees"));
+    expect(text).toContain("mise use packslip:jubr/variant-worktrees");
     expect(html).toContain("https://mise.jdx.dev");
     expect(html).toContain("/guide/configuration");
     expect(text).toContain("variant watch -s feature-forty-two");
@@ -179,6 +179,35 @@ describe("getting started and building", () => {
     expect(html).toContain("Bun");
     expect(html).toContain("task bootstrap");
     expect(html).toContain("task build");
+  });
+
+  test("tracked docs omit github-backend install commands and describe the migration", () => {
+    const forms = [
+      "mise use github:jubr/variant-worktrees",
+      "mise x github:jubr/variant-worktrees",
+      "mise link github:jubr/variant-worktrees",
+      "mise install github:jubr/variant-worktrees",
+    ];
+    const listed = spawnSync("git", ["ls-files", "docs"], { cwd: root, encoding: "utf8" });
+    const files = listed.stdout.split("\n").filter(Boolean);
+    const hits = files.filter((file) => {
+      const path = join(root, file);
+      if (!existsSync(path)) return false;
+      const text = readFileSync(path, "utf8");
+      return forms.some((form) => text.includes(form));
+    });
+    expect(hits).toEqual([]);
+    const commands = readFileSync(join(root, "docs/guide/commands.md"), "utf8");
+    expect(commands).toContain(
+      "A Mise file that lists `github:jubr/variant-worktrees` is rewritten to `packslip:jubr/variant-worktrees`",
+    );
+    expect(commands).toContain("github:jubr/variant-worktrees is now packslip:jubr/variant-worktrees");
+    expect(commands).toContain(
+      "github:jubr/variant-worktrees was ignored because packslip:jubr/variant-worktrees is present",
+    );
+    expect(readFileSync(join(root, "docs/guide/installation.md"), "utf8")).toContain(
+      "mise x packslip:jubr/variant-worktrees@ -- variant init",
+    );
   });
 
   test("tracked docs omit the API key and the CLI library name", () => {
@@ -755,6 +784,32 @@ describe("mcp tools have a heading each", () => {
       expect(firstCells(section)).toEqual(offered);
     });
   }
+
+  test("Chat follows Lifecycle commands and variant_chat_phase links to the CLI page", () => {
+    const pageHtml = html();
+    const h2 = headingsOf(pageHtml).filter((heading) => heading.level === 2).map((heading) => heading.text);
+    expect(h2.indexOf("Chat")).toBeGreaterThan(h2.indexOf("Lifecycle commands"));
+    expect(h3Under(pageHtml, "Chat")).toEqual(["variant_chat_phase"]);
+    const heading = h3ObjectsUnder(pageHtml, "Chat")[0];
+    const section = sectionOf(pageHtml, heading?.id ?? "");
+    const anchor = [...section.matchAll(/<a\b[^>]*href="([^"]*#variant-chat)"[^>]*>([\s\S]*?)<\/a>/g)][0];
+    expect(cellText(anchor?.[2] ?? "")).toBe("variant chat");
+    expect(linksOf(section, "vscode/mcp.html")).toContainEqual({ path: "/guide/cli", hash: "variant-chat" });
+    expect(section).toContain("does not include");
+    expect(section).toContain("CURSOR_CONVERSATION_ID");
+    const table = tableNamed(section, "Parameter", "missing variant_chat_phase table");
+    expectRows(table, ["Parameter", "Type", "Description"], [
+      { name: "slug", typeText: "string", required: false },
+      { name: "phase", typeText: "string", required: true },
+      { name: "chatId", typeText: "string", required: true },
+      { name: "title", typeText: "string", required: false },
+    ]);
+    const chatId = table.rows.find((row) => row.text[0] === "chatId");
+    expect(chatId?.text[2]).toContain("printenv CURSOR_CONVERSATION_ID");
+    expect(chatId?.text[2]).toContain("printenv CLAUDE_CODE_SESSION_ID");
+    expect(chatId?.text[2]).toContain("unchanged");
+    expect(chatId?.text[2]).toContain("does not include");
+  });
 });
 
 const cellText = (html: string): string => decodeEntities(html.replace(/<[^>]+>/g, "")).replace(/\s+/g, " ").trim();
@@ -1359,6 +1414,10 @@ describe("follow-up edits of the pages", () => {
     expect(plain).toMatch(/_ref\b/);
     expect(plain).toContain("_reference");
     expect(plain).toMatch(/starts with _v-/);
+    expect(plain).toContain("linked git worktrees move next to");
+    expect(plain).toContain("keep their names");
+    expect(plain).toContain("locked");
+    expect(plain).toContain("before anything moves");
     expect(linksOf(section, "guide/commands.html").map((link) => link.path)).toContain("/guide/workspace");
   });
 
@@ -1367,7 +1426,20 @@ describe("follow-up edits of the pages", () => {
     const plain = decodeEntities(section.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ");
     expect(plain).toContain("variant init --bootstrap=yes");
     expect(plain).toContain("open folder is not renamed");
+    expect(plain).toContain("linked git worktrees move next to");
     expect(linksOf(section, "guide/workspace.html")).toContainEqual({ path: "/guide/commands", hash: "variant-init" });
+  });
+
+  test("the variant_init section says layout includes linked worktrees", () => {
+    const html = page("vscode/mcp.html");
+    const heading = headingsOf(html).find((item) => item.text === "variant_init");
+    const section = sectionOf(html, heading?.id ?? "");
+    const paragraphs = [...section.matchAll(/<p>([\s\S]*?)<\/p>/g)].map((match) =>
+      decodeEntities(match[1].replace(/<[^>]+>/g, " ")).replace(/\s+/g, " "),
+    );
+    const layout = paragraphs.find((paragraph) => paragraph.includes("layout"));
+
+    expect(layout).toContain("linked worktrees");
   });
 
   test("the CLI page ends with the command lists, CLI-only commands and Global flags, and has no Slug section", () => {
@@ -1402,6 +1474,45 @@ describe("follow-up edits of the pages", () => {
     expect(verbosity).toContain("-vvv");
     expect(flag("-v")).toMatch(/info.*debug.*trace/);
     expect(flag("--log-level")).not.toContain("warning");
+  });
+
+  test("the Global flags table has a --chat-phase row right after -s that names the phases and the failure rule", () => {
+    const html = sectionOf(page("guide/cli.html"), "global-flags");
+    const rows = [...html.matchAll(/<tr>\s*<td[^>]*>([\s\S]*?)<\/td>\s*<td[^>]*>([\s\S]*?)<\/td>/g)].map((match) => ({
+      name: decodeEntities(match[1].replace(/<[^>]+>/g, "")).trim(),
+      text: decodeEntities(match[2].replace(/<[^>]+>/g, "")).trim(),
+    }));
+    const slug = rows.findIndex((row) => row.name.startsWith("-s"));
+    const row = rows[slug + 1];
+    expect(row?.name).toContain("--chat-phase");
+    for (const phase of ["start", "start-done", "iterate", "iterate-done", "pipeline", "pipeline-done", "wrapup", "wrapup-done"]) {
+      expect(row?.text, phase).toContain(phase);
+    }
+    expect(row?.text).toContain("worktree");
+    expect(row?.text).toMatch(/fail/i);
+    expect(row?.text).toContain("--json");
+  });
+
+  test("the options tables of the Commands page have no --chat-phase row", () => {
+    const html = page("guide/commands.html");
+    const first = [...html.matchAll(/<tr>\s*<td[^>]*>([\s\S]*?)<\/td>/g)].map((match) =>
+      decodeEntities(match[1].replace(/<[^>]+>/g, "")).trim(),
+    );
+    expect(first.length).toBeGreaterThan(0);
+    expect(first.filter((name) => name.includes("--chat-phase"))).toEqual([]);
+  });
+
+  test("every example of the text of variant create shows maintree: under worktree:", () => {
+    const examples = [...trackedDocs(), "README.md"]
+      .filter((file) => file.endsWith(".md"))
+      .flatMap((file) =>
+        [...readFileSync(join(root, file), "utf8").matchAll(/^Created \S+\n(worktree: .*)\n(.*)$/gm)].map((match) => ({
+          file,
+          next: match[2],
+        })),
+      );
+    expect(examples.length).toBeGreaterThanOrEqual(4);
+    expect(examples.filter(({ next }) => !next.startsWith("maintree:"))).toEqual([]);
   });
 
   test("no documentation shows a slug as a positional argument", () => {
@@ -1538,5 +1649,37 @@ describe("the variants page layout", () => {
     expect(text).toContain("content frame");
     expect(text).toContain("watch log");
     expect(text).toContain("list header shows the product icon and the app version");
+  });
+});
+
+// Specification: openspec/specs/docs/site/spec.md (Bun standalone slim size tables)
+describe("bun standalone slim size tables", () => {
+  const targets = ["linux-x64", "linux-arm64", "darwin-x64", "darwin-arm64"];
+
+  beforeAll(() => {
+    const html = join(dist, "development/bun-standalone-slim.html");
+    const source = join(root, "docs/development/bun-standalone-slim.md");
+    if (existsSync(html) && statSync(html).mtimeMs >= statSync(source).mtimeMs) return;
+    const built = spawnSync("task", ["docs:build"], { cwd: root, encoding: "utf8" });
+    if (built.status !== 0) throw new Error(built.stderr || built.stdout);
+  }, 180_000);
+
+  test("shows two tables in one shape and drops the single-platform kilobyte table", () => {
+    const html = page("development/bun-standalone-slim.html");
+    const tables = [...html.matchAll(/<table[\s\S]*?<\/table>/g)]
+      .map((match) => match[0])
+      .filter((table) => table.includes("Upstream Bun") && table.includes("bun-slim"));
+
+    expect(tables).toHaveLength(2);
+    for (const table of tables) {
+      const indexes = targets.map((target) => table.indexOf(`>${target}<`));
+      expect(indexes.every((index) => index >= 0)).toBe(true);
+      expect([...indexes].sort((left, right) => left - right)).toEqual(indexes);
+    }
+    expect(html).not.toContain("Saved vs. default Bun");
+    expect(html).toContain("https://github.com/jubr/bun-slim");
+    expect(html).toContain("docs/slim/compiler.md");
+    expect(html).toContain("docs/slim/bun-standalone.md");
+    expect(html).toContain("docs/slim/bun-slim.md");
   });
 });

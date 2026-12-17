@@ -1,6 +1,6 @@
 import { existsSync, type FSWatcher, watch } from "node:fs";
-import { type ResolvedConfig, readyProbeLine, type VariantRecord, worktreeReport } from "variant-api";
-import { findConfigFile, getVariantsAdoption } from "variant-config";
+import { readyProbeLine, type VariantRecord, worktreeReport } from "variant-api";
+import { findConfigFile, getVariantsAdoption, type ResolvedConfig } from "variant-config";
 import { DEFAULT_MAX_DIFF_LINES } from "variant-config/schema";
 import { type VariantSort, variantSort } from "variant-ui/state";
 import * as vscode from "vscode";
@@ -145,7 +145,7 @@ const watchActiveVariant = (
       if (!tree.visible || tree.selection[0] === node) {
         continue;
       }
-      void tree.reveal(node, { select: true, focus: false }).catch(() => {
+      void Promise.resolve(tree.reveal(node, { select: true, focus: false })).catch(() => {
         // The row can disappear between the lookup and the reveal.
       });
     }
@@ -555,9 +555,9 @@ export const registerVariantsView = (context: vscode.ExtensionContext, deps: Vie
     register("variant.openInBrowser", () => attempt("open in browser", () => openBrowser())),
     register("variant.openVariantsExternal", () => attempt("open in browser", () => openBrowser())),
     register("variant.openSettings", () =>
-      attempt("open settings", () =>
-        vscode.commands.executeCommand("workbench.action.openSettings", "@ext:jubr.variant-worktrees"),
-      ),
+      attempt("open settings", async () => {
+        await vscode.commands.executeCommand("workbench.action.openSettings", "@ext:jubr.variant-worktrees");
+      }),
     ),
     ...Object.entries(SORT_COMMANDS).map(([id, value]) =>
       register(id, async () => {
@@ -578,7 +578,8 @@ export const registerVariantsView = (context: vscode.ExtensionContext, deps: Vie
   const adoption = deps.environment ? getVariantsAdoption(deps.root, deps.environment) : getVariantsAdoption(deps.root);
   void expandVariantsView(
     adoption.status !== "none" && autoExpandEnabled(vscode.workspace.getConfiguration("variant").get("autoExpand")),
-    explorer,
+    // `reveal(undefined)` opens the section root; the typings of `TreeView` only take a node.
+    { reveal: (_root, options) => explorer.reveal(undefined as unknown as VariantNode, options) },
   );
   try {
     (deps.migrate ?? createConfigMigration({ root: deps.root }).run)();

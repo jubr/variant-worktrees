@@ -1,5 +1,5 @@
 import { LOG_LEVELS } from "variant-log";
-import type { BootstrapProgress, VariantClient, WatchResult } from "./types.js";
+import type { BootstrapProgress, OnWorktree, VariantClient, WatchResult } from "./types.js";
 
 /** Command names the extension socket refuses. The views call these in-process. */
 export const LIFECYCLE_COMMANDS = new Set(["config", "create", "list", "provision", "up", "down", "watch", "implode"]);
@@ -73,6 +73,10 @@ const fromOf = (args: Record<string, unknown>): { from?: string } =>
   typeof args.from === "string" ? { from: args.from } : {};
 const pullFfOf = (args: Record<string, unknown>): { pullFf?: boolean } =>
   args.pullFf === true ? { pullFf: true } : {};
+
+/** The `onWorktree` hook travels in `args` like `onStarted`; it is not a declared argument, so MCP and webview never set it. */
+const onWorktreeOf = (args: Record<string, unknown>): { onWorktree?: OnWorktree } =>
+  typeof args.onWorktree === "function" ? { onWorktree: args.onWorktree as OnWorktree } : {};
 
 const miseInstallArg: ArgDefinition = {
   name: "miseInstall",
@@ -262,7 +266,12 @@ export const commands: CommandDefinition[] = [
     description: "Create or refresh a database variant",
     args: [slugArg, fromArg, pullFfArg, miseInstallArg, verboseArg],
     execute: (client, args) =>
-      client.create(slugString(args), { ...fromOf(args), ...pullFfOf(args), ...miseInstallOf("create", args) }),
+      client.create(slugString(args), {
+        ...fromOf(args),
+        ...pullFfOf(args),
+        ...miseInstallOf("create", args),
+        ...onWorktreeOf(args),
+      }),
   },
   {
     name: "list",
@@ -289,6 +298,7 @@ export const commands: CommandDefinition[] = [
         ...fromOf(args),
         ...pullFfOf(args),
         ...miseInstallOf("provision", args),
+        ...onWorktreeOf(args),
       }),
   },
   {
@@ -296,7 +306,8 @@ export const commands: CommandDefinition[] = [
     section: "lifecycle",
     description: "Run the watches of a variant as containers",
     args: [slugArg, fromArg, pullFfArg, verboseArg],
-    execute: (client, args) => client.up(slugString(args), { ...verbose(args), ...fromOf(args), ...pullFfOf(args) }),
+    execute: (client, args) =>
+      client.up(slugString(args), { ...verbose(args), ...fromOf(args), ...pullFfOf(args), ...onWorktreeOf(args) }),
   },
   {
     name: "watch",
@@ -330,6 +341,7 @@ export const commands: CommandDefinition[] = [
         ...(args.detach === undefined ? {} : { detach: args.detach === true }),
         ...(args.reprovision === undefined ? {} : { reprovision: args.reprovision === true }),
         ...(typeof args.onStarted === "function" ? { onStarted: args.onStarted as (result: WatchResult) => void } : {}),
+        ...onWorktreeOf(args),
       }),
     mcpFixed: { detach: true },
   },

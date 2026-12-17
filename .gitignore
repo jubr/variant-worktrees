@@ -126,5 +126,6 @@ example/**/*.sqlite
 out/
 # Extension IPC socket
 .vscode/variant-worktrees.sock
+.vscode/vw.sock
 # Local editor workspace settings
 .vscode/settings.json

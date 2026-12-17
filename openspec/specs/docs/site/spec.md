@@ -67,12 +67,13 @@ The sidebar SHALL list Getting Started, then a Variant Worktrees group, then a V
 
 ### Requirement: Getting started
 
-The getting started page SHALL open with a short introduction, then explain how a variant runs, then how to install the CLI in another project. It SHALL describe Variant Worktrees as a CLI, an MCP server, a VS Code extension, and a library. It SHALL show an agent workflow and a human workflow that run `variant watch` and `variant implode` for the slug `feature-forty-two`. It SHALL document `mise use github:jubr/variant-worktrees` and link to `https://mise.jdx.dev`. It SHALL point at the configuration guide. Its requirements SHALL name the `variant` CLI and SHALL name PostgreSQL, MySQL, and SQLite as optional. Tracked files under `docs/` SHALL NOT contain `VARIANT_API_KEY` or `cleye`.
+The getting started page SHALL open with a short introduction, then explain how a variant runs, then how to install the CLI in another project. It SHALL describe Variant Worktrees as a CLI, an MCP server, a VS Code extension, and a library. It SHALL show an agent workflow and a human workflow that run `variant watch` and `variant implode` for the slug `feature-forty-two`. It SHALL document `mise use packslip:jubr/variant-worktrees` and link to `https://mise.jdx.dev`. Beside that first mention of mise it SHALL say, in prose, that the packslip backend needs a Mise `min_version` and that this repository sets `2026.11.12`. It SHALL point at the configuration guide. Its requirements SHALL name the `variant` CLI and SHALL name PostgreSQL, MySQL, and SQLite as optional. Tracked files under `docs/` SHALL NOT contain `VARIANT_API_KEY` or `cleye`.
 
 #### Scenario: Getting started shows both workflows
 
 - **WHEN** the built getting started page is read
-- **THEN** it contains `mise use github:jubr/variant-worktrees` and a link to `https://mise.jdx.dev`
+- **THEN** it contains `mise use packslip:jubr/variant-worktrees` and a link to `https://mise.jdx.dev`
+- **AND** near that install command it names `min_version` and `2026.11.12`
 - **AND** how a variant runs precedes that install command
 - **AND** it contains `variant watch -s feature-forty-two` and `cd _v-feature-forty-two`
 - **AND** it names PostgreSQL, MySQL, and SQLite as optional
@@ -82,6 +83,17 @@ The getting started page SHALL open with a short introduction, then explain how 
 
 - **WHEN** tracked files under `docs/` are searched
 - **THEN** none contain `VARIANT_API_KEY` or `cleye`
+
+### Requirement: Docs omit the github backend install command
+
+Tracked files under `docs/` SHALL NOT contain a Mise command that installs or runs the CLI from the `github:jubr/variant-worktrees` backend. The forbidden forms are `mise use github:jubr/variant-worktrees`, `mise x github:jubr/variant-worktrees`, `mise link github:jubr/variant-worktrees`, and `mise install github:jubr/variant-worktrees`, each with or without a version suffix. The Commands page SHALL say that a Mise file that lists `github:jubr/variant-worktrees` is rewritten to `packslip:jubr/variant-worktrees`, that the version stays, and that the result says `github:jubr/variant-worktrees is now packslip:jubr/variant-worktrees`. It SHALL say that when `packslip:jubr/variant-worktrees` is already listed the github line is removed and the result says it was ignored because `packslip:jubr/variant-worktrees` is present. The Installation page SHALL still show `mise x packslip:jubr/variant-worktrees@ -- variant init`.
+
+#### Scenario: No github-backend install command in the docs
+
+- **WHEN** tracked files under `docs/` are searched
+- **THEN** none contain `mise use github:jubr/variant-worktrees`, `mise x github:jubr/variant-worktrees`, `mise link github:jubr/variant-worktrees`, or `mise install github:jubr/variant-worktrees`
+- **AND** `docs/guide/commands.md` says a Mise file that lists `github:jubr/variant-worktrees` is rewritten to `packslip:jubr/variant-worktrees` and that the result says `github:jubr/variant-worktrees is now packslip:jubr/variant-worktrees`
+- **AND** `docs/guide/installation.md` contains `mise x packslip:jubr/variant-worktrees@ -- variant init`
 
 ### Requirement: Building from source
 
@@ -352,15 +364,17 @@ Each builtin step of the Overview that is also a command (`create`, `provision`,
 
 ### Requirement: MCP tools have a heading each
 
-The MCP server page SHALL group its tools under the second-level sections *Basic commands* and *Lifecycle commands*, in that order, and SHALL NOT use a second-level heading *Available tools*. *Basic commands* SHALL hold `variant_bootstrap`, `variant_init`, `variant_config`, `variant_list` and `variant_status` as third-level headings, in that order. *Lifecycle commands* SHALL hold `variant_create`, `variant_provision`, `variant_up`, `variant_watch`, `variant_down`, `variant_deprovision` and `variant_implode` as third-level headings, in that order. That membership and order SHALL match the Commands page: the same commands, with `variant ` written as `variant_`. Each tool section SHALL link to the section of the same command in Commands (`variant_init` to `/guide/commands#variant-init`), with the link text ``variant <command>``, SHALL state only what differs from that command, and SHALL show a table of the parameters the tool takes. Arguments a tool fixes itself SHALL NOT be in the table. The page SHALL NOT have a Testing section.
+The MCP server page SHALL group its tools under the second-level sections *Basic commands*, *Lifecycle commands*, and *Chat*, in that order, and SHALL NOT use a second-level heading *Available tools*. *Basic commands* SHALL hold `variant_bootstrap`, `variant_init`, `variant_config`, `variant_list` and `variant_status` as third-level headings, in that order. *Lifecycle commands* SHALL hold `variant_create`, `variant_provision`, `variant_up`, `variant_watch`, `variant_down`, `variant_deprovision` and `variant_implode` as third-level headings, in that order. That membership and order of *Basic commands* and *Lifecycle commands* SHALL match the Commands page: the same commands, with `variant ` written as `variant_`. *Chat* SHALL hold `variant_chat_phase` as its only third-level heading. Each tool section under *Basic commands* and *Lifecycle commands* SHALL link to the section of the same command in Commands (`variant_init` to `/guide/commands#variant-init`), with the link text ``variant <command>``, SHALL state only what differs from that command, and SHALL show a table of the parameters the tool takes. The `variant_chat_phase` section SHALL link to ``variant chat`` on the CLI page (`/guide/cli#variant-chat`), SHALL state that the caller passes the chat id, that the tool call does not include it, that the tool does not read `CURSOR_CONVERSATION_ID` or `CLAUDE_CODE_SESSION_ID`, and SHALL show a table of the parameters the tool takes. Arguments a tool fixes itself SHALL NOT be in the table. The page SHALL NOT have a Testing section.
 
 #### Scenario: One heading per registered tool
 
 - **WHEN** the second-level headings of the built MCP page are listed
 - **THEN** *Basic commands* precedes *Lifecycle commands*
+- **AND** *Chat* follows *Lifecycle commands*
 - **AND** none is named Available tools
 - **AND** the third-level headings below Basic commands are `variant_bootstrap`, `variant_init`, `variant_config`, `variant_list`, `variant_status`
 - **AND** the third-level headings below Lifecycle commands are `variant_create`, `variant_provision`, `variant_up`, `variant_watch`, `variant_down`, `variant_deprovision`, `variant_implode`
+- **AND** the third-level headings below Chat are `variant_chat_phase`
 
 #### Scenario: No Testing section
 
@@ -369,10 +383,19 @@ The MCP server page SHALL group its tools under the second-level sections *Basic
 
 #### Scenario: Each tool links to Core and lists its parameters
 
-- **WHEN** the section of a tool in the built MCP page is read
+- **WHEN** the section of a tool under Basic commands or Lifecycle commands in the built MCP page is read
 - **THEN** it links to the Commands heading of the command of that name, and the link text is `variant <name>`
 - **AND** its table has one row per argument the tool takes
 - **AND** the table has no row for an argument the tool fixes
+
+#### Scenario: Chat phase links to the CLI page and names the chat id source
+
+- **WHEN** the `variant_chat_phase` section of the built MCP page is read
+- **THEN** it links to `/guide/cli#variant-chat` and the link text is `variant chat`
+- **AND** the parameter rows are `slug`, `phase`, `chatId`, `title`
+- **AND** `phase` and `chatId` carry the mandatory mark
+- **AND** `slug` and `title` do not
+- **AND** the `chatId` description tells the caller to pass the unchanged output of `printenv CURSOR_CONVERSATION_ID` and says the tool call does not include the chat id
 
 ### Requirement: Chat Renamer configuration page structure
 
@@ -787,15 +810,17 @@ A repository test SHALL fail when a command section does not follow that order.
 - **WHEN** a tool section on the MCP server page is read
 - **THEN** the first block is a paragraph of at most 60 words
 - **AND** the next block is the parameter table
+
 ### Requirement: Init documents the workspace migration
 
 The `variant init` section of the Commands page SHALL explain `--bootstrap` (`yes` or `no`, default `no`): with `yes`
 the directory is not renamed or removed, its entries move into `{main}`, `{main}` is the last segment of the `origin`
 URL or else the directory's basename, unless `--main-dir` names it, and `--symlinks`, `mise.local.toml`, and `--mise-trust` then follow
 `variant bootstrap` before the other init steps run in `{main}`. That section SHALL say that `mise.local.toml`,
-`.specstory`, `_ref`, `_reference`, and names that start with `_v-` stay at the folder. That section SHALL link to the Workspace page. The
+`.specstory`, `_ref`, `_reference`, and names that start with `_v-` stay at the folder. That section SHALL say that linked git worktrees move next to `{main}` and keep their directory names, and that a locked worktree that would have to move, or a destination that is taken, refuses before anything moves. That section SHALL link to the Workspace page. The
 Workspace page SHALL say that `variant init --bootstrap=yes` migrates a checkout that is already the open folder, that
-the folder is not renamed, and SHALL link to `/guide/commands#variant-init`.
+the folder is not renamed, that linked git worktrees move next to the checkout and keep their names, and SHALL link to `/guide/commands#variant-init`.
+The `variant_init` section of the MCP server page SHALL say that `layout` includes the linked worktrees.
 
 #### Scenario: Commands page
 
@@ -803,6 +828,8 @@ the folder is not renamed, and SHALL link to `/guide/commands#variant-init`.
 - **THEN** it contains `--bootstrap`, `--symlinks`, `--main-dir`, `--mise-trust`, and `mise.local.toml`
 - **AND** it contains `.specstory`, `_ref`, `_reference`, and `_v-`
 - **AND** it says the folder is not renamed
+- **AND** it contains `linked git worktrees move next to` and `keep their names`
+- **AND** it contains `locked` and `before anything moves`
 - **AND** it links to `/guide/workspace`
 
 #### Scenario: Workspace page
@@ -811,3 +838,57 @@ the folder is not renamed, and SHALL link to `/guide/commands#variant-init`.
 - **THEN** it contains `variant init --bootstrap=yes`
 - **AND** it links to `/guide/commands#variant-init`
 - **AND** it says the open folder is not renamed
+- **AND** it contains `linked git worktrees move next to`
+
+#### Scenario: MCP server page
+
+- **WHEN** the `variant_init` section of the built MCP server page is read
+- **THEN** the paragraph that contains `layout` also contains `linked worktrees`
+
+### Requirement: Bun standalone slim size tables
+
+The Bun standalone slim page (`docs/development/bun-standalone-slim.md`, published as `development/bun-standalone-slim.html`) SHALL show two size tables for one `jubr/bun-slim` release.
+
+The page SHALL name that release as `bun-slim-v<X.Y.Z>-<N>` and SHALL link to `https://github.com/jubr/bun-slim/releases/tag/bun-slim-v<X.Y.Z>-<N>`. `<X.Y.Z>` SHALL be the exact Bun version pinned in `mise.toml`. `<N>` SHALL be the highest build number of that version on `jubr/bun-slim`.
+
+The first table SHALL be the markdown size table in that release's notes, character for character: the same header row, the same alignment row, and the same target rows, with no added column and no reformatted cell.
+
+The second table SHALL use that same header row, that same alignment row, and the same targets in the same order. A size cell SHALL be the compiled `variant` executable for that target with that runtime embedded, in mebibytes with one decimal (`1 MiB` = 1048576 bytes) and a ` MiB` suffix. A percent cell SHALL be the signed change from the upstream `variant` size to that cell, one decimal, with a `%` suffix. The page SHALL NOT contain a size table whose columns are `Runtime inside` or `Saved vs. default Bun`.
+
+The page SHALL still link to `https://github.com/jubr/bun-slim` and to `docs/slim/compiler.md`, `docs/slim/bun-standalone.md`, and `docs/slim/bun-slim.md` on the `slim` branch of that repository.
+
+#### Scenario: Built page shows both tables in one shape
+
+- **WHEN** the built `development/bun-standalone-slim.html` is read
+- **THEN** it contains two tables whose cells include `Upstream Bun`, `bun-alone`, `vs. upstream`, and `bun-slim`
+- **AND** each table lists `linux-x64`, then `linux-arm64`, then `darwin-x64`, then `darwin-arm64`
+
+#### Scenario: The single-platform kilobyte table is gone
+
+- **WHEN** the built `development/bun-standalone-slim.html` is read
+- **THEN** it does not contain `Saved vs. default Bun`
+
+#### Scenario: The page still points at bun-slim
+
+- **WHEN** the built `development/bun-standalone-slim.html` is read
+- **THEN** it links to `https://github.com/jubr/bun-slim`
+- **AND** it links to `compiler.md`, `bun-standalone.md`, and `bun-slim.md` under `docs/slim/` on that repository
+
+### Requirement: The Global flags table lists --chat-phase
+
+The table of *Global flags* on the CLI page SHALL have a row `--chat-phase <phase>`, after the `-s` row, that lists the eight phases, says that the report runs once the worktree exists for `create`, `provision`, `up` and `watch` and before the command for the others, that text output prints the line of `variant chat phase` and `--json` and `--yaml` print nothing extra, and that a failed report does not fail the command. The Commands page options tables SHALL NOT have the row. Every example in the documentation that shows the text output of `variant create` SHALL show the `maintree:` line under `worktree:`.
+
+#### Scenario: Row present
+
+- **WHEN** the built CLI page is read
+- **THEN** the Global flags table has a `--chat-phase` row directly after the `-s` row, and names `start-done` and `wrapup-done`
+
+#### Scenario: Not a command option
+
+- **WHEN** the options tables of the Commands page are read
+- **THEN** none has a `--chat-phase` row
+
+#### Scenario: Create examples
+
+- **WHEN** a documentation example shows the output of `variant create`
+- **THEN** the line after `worktree:` starts with `maintree:`

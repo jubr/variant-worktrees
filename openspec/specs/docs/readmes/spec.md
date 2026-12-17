@@ -62,12 +62,12 @@ The `variant-vscode` package README SHALL NOT contain development information: n
 
 ### Requirement: Repository README content
 
-The repository README SHALL show the product, say how to install the CLI with `mise use github:jubr/variant-worktrees`, describe the human and agent workflow, and keep its `variants.yaml` configuration, CLI, MCP, and chat renamer sections. Its CLI section SHALL show every `variant` command and SHALL list the global flags (`-C`, `--json`, `--yaml`) in a "Global flags" subsection apart from the per-command flags. That subsection SHALL describe `-C <path>` as changing the directory before configuration is read, and SHALL NOT list `--chdir`. Contributor workflow SHALL be limited to a pointer to `CONTRIBUTING.md`.
+The repository README SHALL show the product, say how to install the CLI with `mise use packslip:jubr/variant-worktrees`, describe the human and agent workflow, and keep its `variants.yaml` configuration, CLI, MCP, and chat renamer sections. Its CLI section SHALL show every `variant` command and SHALL list the global flags (`-C`, `--json`, `--yaml`) in a "Global flags" subsection apart from the per-command flags. That subsection SHALL describe `-C <path>` as changing the directory before configuration is read, and SHALL NOT list `--chdir`. Contributor workflow SHALL be limited to a pointer to `CONTRIBUTING.md`.
 
 #### Scenario: Install and contributor pointer
 
 - **WHEN** the repository README is read
-- **THEN** it contains `mise use github:jubr/variant-worktrees`
+- **THEN** it contains `mise use packslip:jubr/variant-worktrees`
 - **AND** it links to `CONTRIBUTING.md`
 - **AND** it contains no `task lint` command
 
@@ -82,6 +82,24 @@ The repository README SHALL show the product, say how to install the CLI with `m
 - **THEN** a "Global flags" subsection lists `-C`, `--json`, and `--yaml`
 - **AND** that subsection does not list `--chdir`
 - **AND** the per-command flags are not listed in that subsection
+
+### Requirement: Extension README install command
+
+The `variant-vscode` package README SHALL show how to install the CLI with `mise use packslip:jubr/variant-worktrees`.
+
+#### Scenario: Packslip install line
+
+- **WHEN** the `variant-vscode` package README is read
+- **THEN** it contains `mise use packslip:jubr/variant-worktrees`
+
+### Requirement: READMEs omit the github backend install command
+
+The repository README and the `variant-vscode` package README SHALL NOT contain a Mise command that installs or runs the CLI from the `github:jubr/variant-worktrees` backend. The forbidden forms are `mise use github:jubr/variant-worktrees`, `mise x github:jubr/variant-worktrees`, `mise link github:jubr/variant-worktrees`, and `mise install github:jubr/variant-worktrees`, each with or without a version suffix.
+
+#### Scenario: Neither README shows the github backend
+
+- **WHEN** the repository README or the `variant-vscode` package README is read
+- **THEN** it contains none of `mise use github:jubr/variant-worktrees`, `mise x github:jubr/variant-worktrees`, `mise link github:jubr/variant-worktrees`, or `mise install github:jubr/variant-worktrees`
 
 ### Requirement: Variant environment variables documented
 
@@ -143,3 +161,31 @@ Every link in `README.md`, the `variant-vscode` README and the `chat-renamer-vsc
 
 - **WHEN** the three READMEs are searched
 - **THEN** none contains `variant.instances`, `reservedPorts`, `variants.local.yaml` or `.cache/variants/`
+
+### Requirement: README Bun slim section
+
+The repository README SHALL have a second-level section headed `Bun slim` immediately after `Packages` and immediately before `Contributing`. Before the size tables, the section SHALL have one short paragraph. That paragraph SHALL say why: the runtime that ships with Bun includes a bundler, a package manager, and a test runner, and `variant` uses none of them. It SHALL say how: a release embeds a smaller runtime from `jubr/bun-slim` instead. The section SHALL link to `https://github.com/jubr/bun-slim` and to `https://jubr.github.io/variant-worktrees/development/bun-standalone-slim.html`. It SHALL contain the same two size tables as the Bun standalone slim page, character for character, including the line that names the slim release. The paragraph SHALL NOT name `task package:cli` or `VARIANT_BUN_RUNTIME`. The `variant-vscode` package README SHALL NOT have a `Bun slim` section.
+
+#### Scenario: The section sits after Packages
+
+- **WHEN** the second-level headings of the repository README are listed in order
+- **THEN** `Bun slim` follows `Packages` and precedes `Contributing`
+
+#### Scenario: Links and both tables
+
+- **WHEN** the `Bun slim` section of the repository README is read
+- **THEN** it links to `https://github.com/jubr/bun-slim`
+- **AND** it links to `https://jubr.github.io/variant-worktrees/development/bun-standalone-slim.html`
+- **AND** its two size tables equal the two size tables of `docs/development/bun-standalone-slim.md`
+
+#### Scenario: Intro says why and how
+
+- **WHEN** the `Bun slim` section of the repository README is read, before the first size table
+- **THEN** it names a bundler, a package manager, and a test runner, and says `variant` uses none of them
+- **AND** it says a release embeds a smaller runtime from bun-slim
+- **AND** it does not contain `task package:cli` or `VARIANT_BUN_RUNTIME`
+
+#### Scenario: The extension README has no Bun slim section
+
+- **WHEN** the `variant-vscode` package README is read
+- **THEN** it has no second-level heading `Bun slim`

@@ -7,6 +7,7 @@ import {
 } from "chat-renamer-api";
 import type * as vscode from "vscode";
 
+import { createClaudeHost } from "./claude-code/host";
 import { registerRenameChatCommands } from "./commands";
 import { createExistingChatsRunner, type OnExistingChats } from "./existing-chats";
 import { createExtensionLog } from "./log";
@@ -41,6 +42,17 @@ export type RegisterChatRenamerOptions = ChatRenamerNamesInput & {
    * renamer decided nothing about. Only the instance that owns renaming calls it. A failure is logged only.
    */
   onTitleEvent?: TriggerHost["onTitleEvent"];
+  /**
+   * Called with every title of a followed Claude Code session, also one the renamer wrote. Only the instance that owns
+   * renaming calls it. A failure is logged only.
+   */
+  onClaudeTitle?: TriggerHost["onClaudeTitle"];
+  /** Called after every Claude Code existing-sessions run that is not off, with the sessions of the window. */
+  onClaudeExistingChats?: TriggerHost["onClaudeExistingChats"];
+  /** Environment that names the Claude Code config home. Default: this process. For tests. */
+  env?: TriggerHost["env"];
+  /** Timers, file watchers and the pid check of the Claude Code sources. For tests. */
+  claudeWatch?: TriggerHost["claudeWatch"];
   /**
    * Called after every existing-chats run that is not off (startup, a change of `renameExistingDays`, the command)
    * with the chats Cursor lists then and the window the run obeyed. A failure is logged only.
@@ -78,6 +90,10 @@ export const registerChatRenamer = (
     parentPid,
     caffeinateAvailable,
     onTitleEvent,
+    onClaudeTitle,
+    onClaudeExistingChats,
+    env,
+    claudeWatch,
     onExistingChats,
     ...nameInput
   }: RegisterChatRenamerOptions = {},
@@ -96,7 +112,23 @@ export const registerChatRenamer = (
     fileConfig,
     onExistingChats,
   });
-  context.subscriptions.push(...registerRenameChatCommands(context, logger, options, names, existing, readFirstPrompt));
+  // The commands and the trigger share one existing-sessions runner, so a run by command waits for one by startup.
+  const claude = createClaudeHost({
+    context,
+    log: logger,
+    options,
+    names,
+    home: homeDir,
+    env,
+    now,
+    startedAtMs: (now ?? Date.now)(),
+    fileConfig,
+    onExistingChats: onClaudeExistingChats,
+    isRunning: claudeWatch?.isRunning,
+  });
+  context.subscriptions.push(
+    ...registerRenameChatCommands(context, logger, options, names, existing, readFirstPrompt, claude),
+  );
   const ready = startChatRenameTrigger(context, logger, options, names, {
     homeDir,
     readFirstPrompt,
@@ -111,6 +143,11 @@ export const registerChatRenamer = (
     parentPid,
     caffeinateAvailable,
     onTitleEvent,
+    onClaudeTitle,
+    onClaudeExistingChats,
+    env,
+    claudeWatch,
+    claudeExisting: claude.existing,
   });
   return { names, ready };
 };

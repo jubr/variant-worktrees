@@ -468,4 +468,195 @@ describe("client.chatPhase", () => {
         phase: "start",
       });
     }));
+
+  describe("without an editor", () => {
+    const withHome = async (run: (home: string, project: Project) => Promise<void>): Promise<void> => {
+      const home = realpathSync(mkdtempSync(join("/tmp", "variant-claude-home-")));
+      try {
+        await withProject((project) => run(home, project));
+      } finally {
+        rmSync(home, { recursive: true, force: true });
+      }
+    };
+    const transcript = (home: string, id: string): void => {
+      mkdirSync(join(home, "projects", "-work"), { recursive: true });
+      writeFileSync(join(home, "projects", "-work", `${id}.jsonl`), "{}\n");
+    };
+
+    it("keeps an id in the list that holds it", () =>
+      withHome(async (home, { client, directory }) => {
+        await client().chatPhase("demo", { phase: "start", chatId: "s1", editor: "claudeCode" });
+
+        await client().chatPhase("demo", { phase: "iterate", chatId: "s1", claudeConfigHome: home });
+
+        expect(readRuntime(directory, {})?.chats).toEqual({ claudeCode: [{ id: "s1", phase: "iterate" }] });
+      }));
+
+    it("records an id with a transcript in the Claude Code list", () =>
+      withHome(async (home, { client, directory }) => {
+        transcript(home, "s1");
+
+        await client().chatPhase("demo", { phase: "start", chatId: "s1", claudeConfigHome: home });
+
+        expect(readRuntime(directory, {})?.chats).toEqual({ claudeCode: [{ id: "s1", phase: "start" }] });
+      }));
+
+    it("records an id that is listed nowhere and has no transcript in the Cursor list", () =>
+      withHome(async (home, { client, directory }) => {
+        transcript(home, "s1");
+
+        await client().chatPhase("demo", { phase: "start", chatId: "c1", claudeConfigHome: home });
+
+        expect(readRuntime(directory, {})?.chats).toEqual({ cursor: [{ id: "c1", phase: "start" }] });
+      }));
+
+    it("takes the config home from CLAUDE_CONFIG_DIR when the option is absent", () =>
+      withHome(async (home, { client, directory }) => {
+        transcript(home, "s1");
+        const before = process.env.CLAUDE_CONFIG_DIR;
+        process.env.CLAUDE_CONFIG_DIR = home;
+        try {
+          await client().chatPhase("demo", { phase: "start", chatId: "s1" });
+        } finally {
+          if (before === undefined) {
+            delete process.env.CLAUDE_CONFIG_DIR;
+          } else {
+            process.env.CLAUDE_CONFIG_DIR = before;
+          }
+        }
+
+        expect(readRuntime(directory, {})?.chats).toEqual({ claudeCode: [{ id: "s1", phase: "start" }] });
+      }));
+
+    it("reads no transcript for an id with a path separator", () =>
+      withHome(async (home, { client, directory }) => {
+        mkdirSync(join(home, "sessions"), { recursive: true });
+        writeFileSync(join(home, "sessions", "x.jsonl"), "{}\n");
+
+        await client().chatPhase("demo", { phase: "start", chatId: "../sessions/x", claudeConfigHome: home });
+
+        expect(readRuntime(directory, {})?.chats?.cursor?.map((chat) => chat.id)).toEqual(["../sessions/x"]);
+        expect(readRuntime(directory, {})?.chats?.claudeCode).toBeUndefined();
+      }));
+
+    it("falls back to the Claude Code list when it is the only one with chats", () =>
+      withHome(async (home, { client, directory }) => {
+        await client().chatPhase("demo", { phase: "start", chatId: "s1", editor: "claudeCode" });
+        await client().chatPhase("demo", { phase: "start", chatId: "s2", editor: "claudeCode" });
+
+        const result = await client().chatPhase("demo", { phase: "iterate", claudeConfigHome: home });
+
+        expect(result.chat?.id).toBe("s2");
+        expect(readRuntime(directory, {})?.chats?.cursor).toBeUndefined();
+      }));
+
+    it("falls back to the Cursor list first when both have chats", () =>
+      withHome(async (home, { client }) => {
+        await client().chatPhase("demo", { phase: "start", chatId: "s1", editor: "claudeCode" });
+        await client().chatPhase("demo", { phase: "start", chatId: "c1" });
+
+        const result = await client().chatPhase("demo", { phase: "iterate", claudeConfigHome: home });
+
+        expect(result.chat?.id).toBe("c1");
+      }));
+
+    it("lets an explicit editor win over the lists", () =>
+      withHome(async (home, { client, directory }) => {
+        await client().chatPhase("demo", { phase: "start", chatId: "c1" });
+
+        await client().chatPhase("demo", {
+          phase: "start",
+          chatId: "c1",
+          editor: "claudeCode",
+          claudeConfigHome: home,
+        });
+
+        expect(readRuntime(directory, {})?.chats?.claudeCode?.map((chat) => chat.id)).toEqual(["c1"]);
+      }));
+  });
+
+  describe("with editor claudeCode", () => {
+    it("records the first session in its own list and leaves the cursor list absent", () =>
+      withProject(async ({ client, directory }) => {
+        await client().chatPhase("demo", { phase: "start", chatId: "s1", editor: "claudeCode" });
+
+        const runtime = readRuntime(directory, {});
+        expect(runtime?.phase).toBe("start");
+        expect(runtime?.chats).toEqual({ claudeCode: [{ id: "s1", phase: "start" }] });
+      }));
+
+    it("keeps the lists apart and shares runtime.phase", () =>
+      withProject(async ({ client, directory }) => {
+        await client().chatPhase("demo", { phase: "start", chatId: "c1" });
+
+        await client().chatPhase("demo", { phase: "iterate", chatId: "s1", editor: "claudeCode" });
+
+        const runtime = readRuntime(directory, {});
+        expect(runtime?.phase).toBe("iterate");
+        expect(runtime?.chats).toEqual({
+          cursor: [{ id: "c1", phase: "start" }],
+          claudeCode: [{ id: "s1", phase: "iterate" }],
+        });
+      }));
+
+    it("falls back to the front session of the editor's own list when no chat id is given", () =>
+      withProject(async ({ client, directory }) => {
+        await client().chatPhase("demo", { phase: "start", chatId: "s1", editor: "claudeCode" });
+        await client().chatPhase("demo", { phase: "start", chatId: "s2", editor: "claudeCode" });
+        await client().chatPhase("demo", { phase: "start", chatId: "c1" });
+
+        const result = await client().chatPhase("demo", { phase: "iterate", editor: "claudeCode" });
+
+        expect(result.chat?.id).toBe("s2");
+        expect(readRuntime(directory, {})?.chats?.claudeCode?.map((chat) => chat.id)).toEqual(["s2", "s1"]);
+      }));
+
+    it("appends a backfilled session after the others", () =>
+      withProject(async ({ client, directory }) => {
+        await client().chatPhase("demo", { phase: "start", chatId: "s1", editor: "claudeCode" });
+        await client().chatPhase("demo", { phase: "start", chatId: "s2", editor: "claudeCode" });
+
+        await client().chatPhase("demo", { phase: "start", chatId: "s3", editor: "claudeCode", backfill: true });
+
+        expect(readRuntime(directory, {})?.chats?.claudeCode?.map((chat) => chat.id)).toEqual(["s2", "s1", "s3"]);
+      }));
+
+    it("asks the hook for the emoji with the session id", () =>
+      withProject(async ({ client }) => {
+        const asked: Array<[string, string]> = [];
+
+        await client().chatPhase("demo", {
+          phase: "start",
+          chatId: "s1",
+          editor: "claudeCode",
+          setEmoji: async (id, emoji) => {
+            asked.push([id, emoji]);
+            return { title: `${emoji} demo` };
+          },
+        });
+
+        expect(asked).toEqual([["s1", "▶️"]]);
+      }));
+
+    it("records into the cursor list when no editor is given", () =>
+      withProject(async ({ client, directory }) => {
+        await client().chatPhase("demo", { phase: "start", chatId: "c1" });
+
+        expect(readRuntime(directory, {})?.chats).toEqual({ cursor: [{ id: "c1", phase: "start" }] });
+      }));
+
+    it("reports both lists in the meta information of list", () =>
+      withProject(async ({ client }) => {
+        await client().chatPhase("demo", { phase: "start", chatId: "c1" });
+        await client().chatPhase("demo", { phase: "start", chatId: "s1", editor: "claudeCode" });
+
+        const records = await client({ worktree: true }).list({ verbose: true });
+
+        const chats = records.flatMap((record) => (record.runtime?.chats ? [record.runtime.chats] : []));
+        expect(chats[0]).toEqual({
+          cursor: [{ id: "c1", phase: "start" }],
+          claudeCode: [{ id: "s1", phase: "start" }],
+        });
+      }));
+  });
 });

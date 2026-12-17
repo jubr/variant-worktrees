@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { createHash } from "node:crypto";
 import {
   chmodSync,
   existsSync,
@@ -16,7 +17,7 @@ import {
 import { createConnection, createServer, type Socket } from "node:net";
 import { join } from "node:path";
 import { type LogEvent, setLogSink } from "variant-log";
-import { connect, createListener, socketPath } from "./index.ts";
+import { connect, createListener, socketPaths } from "./index.ts";
 
 const tempDirectory = (): string => realpathSync(mkdtempSync(join("/tmp", "variant-ipc-")));
 
@@ -92,7 +93,7 @@ const linkedSocket = (): { root: string; socketFile: string; start: string } => 
   writeFile(join(main, ".vscode", "settings.json"), "{}\n");
   writeFile(join(worktree, "variants.yaml"), "variant: {}\n");
   symlinkSync(join(main, "AGENTS.md"), join(container, "AGENTS.md"));
-  return { root, socketFile: join(main, ".vscode", "variant-worktrees.sock"), start: worktree };
+  return { root, socketFile: join(main, ".vscode", "vw.sock"), start: worktree };
 };
 
 const singleRepoSocket = (): { root: string; socketFile: string; start: string } => {
@@ -100,7 +101,7 @@ const singleRepoSocket = (): { root: string; socketFile: string; start: string }
   const worktree = join(root, "_v-lib-ipc");
   writeFile(join(root, "AGENTS.md"), "# main\n");
   writeFile(join(worktree, "variants.yaml"), "variant: {}\n");
-  return { root, socketFile: join(root, ".vscode", "variant-worktrees.sock"), start: worktree };
+  return { root, socketFile: join(root, ".vscode", "vw.sock"), start: worktree };
 };
 
 describe("unix socket", () => {
@@ -117,27 +118,101 @@ describe("unix socket", () => {
     expect(sources.some((source) => source.includes("variant-api"))).toBe(false);
   });
 
-  it("joins a linked checkout .vscode directory with the socket file name", () => {
-    const layout = linkedSocket();
-    try {
-      expect(socketPath(layout.start)).toBe(layout.socketFile);
-    } finally {
-      rmSync(layout.root, { recursive: true, force: true });
-    }
-  });
+  describe("socketPaths", () => {
+    const hashOf = (directory: string): string => createHash("sha256").update(directory).digest("hex").slice(0, 12);
 
-  it("joins a single-repo .vscode directory with the socket file name", () => {
-    const layout = singleRepoSocket();
-    try {
-      expect(socketPath(layout.start)).toBe(layout.socketFile);
-    } finally {
-      rmSync(layout.root, { recursive: true, force: true });
-    }
+    it("starts with vw.sock in a linked checkout .vscode directory", () => {
+      const layout = linkedSocket();
+      try {
+        expect(socketPaths(layout.start, { env: {} })[0]).toBe(layout.socketFile);
+        expect(layout.socketFile.endsWith(join(".vscode", "vw.sock"))).toBe(true);
+      } finally {
+        rmSync(layout.root, { recursive: true, force: true });
+      }
+    });
+
+    it("starts with vw.sock in a single-repo .vscode directory", () => {
+      const layout = singleRepoSocket();
+      try {
+        expect(socketPaths(layout.start, { env: {} })[0]).toBe(layout.socketFile);
+        expect(layout.socketFile.endsWith(join(".vscode", "vw.sock"))).toBe(true);
+      } finally {
+        rmSync(layout.root, { recursive: true, force: true });
+      }
+    });
+
+    it("lists the TMPDIR path second and the platform path third", () => {
+      const layout = singleRepoSocket();
+      try {
+        const hash = hashOf(join(layout.root, ".vscode"));
+        expect(socketPaths(layout.start, { platform: "darwin", env: { TMPDIR: "/var/folders/ab/T" } })).toEqual([
+          layout.socketFile,
+          `/var/folders/ab/T/variant-worktrees/vw-${hash}.sock`,
+          `/tmp/variant-worktrees/vw-${hash}.sock`,
+        ]);
+      } finally {
+        rmSync(layout.root, { recursive: true, force: true });
+      }
+    });
+
+    it("lists no TMPDIR path when TMPDIR is unset", () => {
+      const layout = singleRepoSocket();
+      try {
+        const hash = hashOf(join(layout.root, ".vscode"));
+        expect(socketPaths(layout.start, { platform: "linux", env: {} })).toEqual([
+          layout.socketFile,
+          `/tmp/variant-worktrees/vw-${hash}.sock`,
+        ]);
+      } finally {
+        rmSync(layout.root, { recursive: true, force: true });
+      }
+    });
+
+    it("lists the platform path once when TMPDIR is the platform directory", () => {
+      const layout = singleRepoSocket();
+      try {
+        const hash = hashOf(join(layout.root, ".vscode"));
+        expect(socketPaths(layout.start, { platform: "linux", env: { TMPDIR: "/tmp" } })).toEqual([
+          layout.socketFile,
+          `/tmp/variant-worktrees/vw-${hash}.sock`,
+        ]);
+      } finally {
+        rmSync(layout.root, { recursive: true, force: true });
+      }
+    });
+
+    it("builds the Windows platform path from the home directory and not from TEMP", () => {
+      const layout = singleRepoSocket();
+      try {
+        const hash = hashOf(join(layout.root, ".vscode"));
+        const paths = socketPaths(layout.start, {
+          platform: "win32",
+          home: "C:\\Users\\me",
+          env: { TEMP: "D:\\Scratch", TMP: "D:\\Scratch" },
+        });
+        expect(paths.at(-1)).toBe(`C:\\Users\\me\\AppData\\Local\\Temp\\variant-worktrees\\vw-${hash}.sock`);
+        expect(paths).toHaveLength(2);
+      } finally {
+        rmSync(layout.root, { recursive: true, force: true });
+      }
+    });
+
+    it("gives a main checkout and its worktree the same list", () => {
+      const layout = linkedSocket();
+      try {
+        const main = join(layout.start, "..", "variant-worktrees");
+        const options = { platform: "darwin", env: { TMPDIR: "/var/folders/ab/T" } } as const;
+        expect(socketPaths(main, options)).toEqual(socketPaths(layout.start, options));
+        expect(socketPaths(main, options)).toHaveLength(3);
+      } finally {
+        rmSync(layout.root, { recursive: true, force: true });
+      }
+    });
   });
 
   it("binds an owner-only socket and an owner-only directory", async () => {
     const root = tempDirectory();
-    const path = join(root, ".vscode", "variant-worktrees.sock");
+    const path = join(root, ".vscode", "vw.sock");
     const listener = createListener(path, () => ({ ok: true }));
     try {
       await listener.start();
@@ -150,10 +225,169 @@ describe("unix socket", () => {
     }
   });
 
+  describe("listener on a list of paths", () => {
+    /** A path no listener can bind: its parent is a regular file. */
+    const blockedPath = (root: string, name = "blocker"): string => {
+      writeFile(join(root, name), "not a directory");
+      return join(root, name, "vw.sock");
+    };
+    const fallbackPath = (root: string, name = "fallback"): string =>
+      join(root, name, "variant-worktrees", "vw-abc123abc123.sock");
+
+    it("binds the first path and leaves the fallback unbound without a warning", async () => {
+      const root = tempDirectory();
+      const first = join(root, ".vscode", "vw.sock");
+      const fallback = fallbackPath(root);
+      const events: LogEvent[] = [];
+      const listener = createListener([first, fallback], () => ({ ok: true }));
+      setLogSink((event) => events.push(event));
+      try {
+        expect(await listener.start()).toBe(first);
+        expect(existsSync(fallback)).toBe(false);
+        expect(events).toEqual([]);
+      } finally {
+        setLogSink(undefined);
+        await listener.stop();
+        rmSync(root, { recursive: true, force: true });
+      }
+    });
+
+    it("falls back when the first path cannot be bound and warns once", async () => {
+      const root = tempDirectory();
+      const first = blockedPath(root);
+      const fallback = fallbackPath(root);
+      const events: LogEvent[] = [];
+      const listener = createListener([first, fallback], () => ({ ok: true }));
+      setLogSink((event) => events.push(event));
+      try {
+        expect(await listener.start()).toBe(fallback);
+        const [line] = await exchange(fallback, [JSON.stringify({ name: "list", args: {} })]);
+        expect(line).toBe('{"ok":true}');
+        expect(events).toHaveLength(1);
+        expect(events[0]?.level).toBe("warn");
+        expect(events[0]?.step).toBe("listen");
+        expect(events[0]?.message).toContain(first);
+        expect(events[0]?.message).toContain(fallback);
+        expect(permissionBits(join(root, "fallback", "variant-worktrees")) & 0o077).toBe(0);
+      } finally {
+        setLogSink(undefined);
+        await listener.stop();
+        rmSync(root, { recursive: true, force: true });
+      }
+    });
+
+    it("removes the fallback socket when the listener stops", async () => {
+      const root = tempDirectory();
+      const fallback = fallbackPath(root);
+      const listener = createListener([blockedPath(root), fallback], () => ({ ok: true }));
+      try {
+        await listener.start();
+        expect(existsSync(fallback)).toBe(true);
+        await listener.stop();
+        expect(existsSync(fallback)).toBe(false);
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    });
+
+    it("does not fall back when a live listener owns the first path", async () => {
+      const root = tempDirectory();
+      const first = join(root, ".vscode", "vw.sock");
+      const fallback = fallbackPath(root);
+      const owner = createListener(first, () => ({ ok: true }));
+      const second = createListener([first, fallback], () => ({ ok: false }));
+      try {
+        await owner.start();
+        await expect(second.start()).rejects.toThrow();
+        expect(existsSync(first)).toBe(true);
+        expect(existsSync(fallback)).toBe(false);
+      } finally {
+        await second.stop();
+        await owner.stop();
+        rmSync(root, { recursive: true, force: true });
+      }
+    });
+
+    it("skips a fallback directory that allows group or other access", async () => {
+      const root = tempDirectory();
+      const unsafe = fallbackPath(root, "unsafe");
+      const safe = fallbackPath(root, "safe");
+      mkdirSync(join(unsafe, ".."), { recursive: true });
+      chmodSync(join(unsafe, ".."), 0o755);
+      const events: LogEvent[] = [];
+      const listener = createListener([blockedPath(root), unsafe, safe], () => ({ ok: true }));
+      setLogSink((event) => events.push(event));
+      try {
+        expect(await listener.start()).toBe(safe);
+        expect(existsSync(unsafe)).toBe(false);
+        expect(
+          events.filter((event) => event.level === "warn" && event.message.startsWith(`cannot listen at ${unsafe}`)),
+        ).toHaveLength(1);
+      } finally {
+        setLogSink(undefined);
+        await listener.stop();
+        rmSync(root, { recursive: true, force: true });
+      }
+    });
+
+    it("uses an existing owner-only fallback directory", async () => {
+      const root = tempDirectory();
+      const fallback = fallbackPath(root);
+      mkdirSync(join(fallback, ".."), { recursive: true });
+      chmodSync(join(fallback, ".."), 0o700);
+      const listener = createListener([blockedPath(root), fallback], () => ({ ok: true }));
+      try {
+        expect(await listener.start()).toBe(fallback);
+      } finally {
+        await listener.stop();
+        rmSync(root, { recursive: true, force: true });
+      }
+    });
+
+    it("fails with every path and one error event when nothing binds", async () => {
+      const root = tempDirectory();
+      const first = blockedPath(root);
+      const second = blockedPath(root, "blocker2");
+      const events: LogEvent[] = [];
+      const listener = createListener([first, second], () => ({ ok: true }));
+      setLogSink((event) => events.push(event));
+      try {
+        const failure = await listener.start().then(
+          () => undefined,
+          (error: Error) => error,
+        );
+        expect(failure?.message).toContain(first);
+        expect(failure?.message).toContain(second);
+        expect(events.filter((event) => event.level === "error")).toEqual([
+          { level: "error", step: "listen", message: failure?.message },
+        ]);
+      } finally {
+        setLogSink(undefined);
+        await listener.stop();
+        rmSync(root, { recursive: true, force: true });
+      }
+    });
+
+    it("never binds a path beyond the first three", async () => {
+      const root = tempDirectory();
+      const fourth = join(root, "fourth", "vw.sock");
+      const listener = createListener(
+        [blockedPath(root, "a"), blockedPath(root, "b"), blockedPath(root, "c"), fourth],
+        () => ({ ok: true }),
+      );
+      try {
+        await expect(listener.start()).rejects.toThrow();
+        expect(existsSync(fourth)).toBe(false);
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    });
+  });
+
   it("keeps the mode of an existing directory", async () => {
     const root = tempDirectory();
     const directory = join(root, ".vscode");
-    const path = join(directory, "variant-worktrees.sock");
+    const path = join(directory, "vw.sock");
     mkdirSync(directory, { recursive: true });
     chmodSync(directory, 0o755);
     const listener = createListener(path, () => ({ ok: true }));
@@ -169,7 +403,7 @@ describe("unix socket", () => {
 
   it("replaces a leftover socket file and accepts a connection", async () => {
     const root = tempDirectory();
-    const path = join(root, ".vscode", "variant-worktrees.sock");
+    const path = join(root, ".vscode", "vw.sock");
     writeFile(path, "stale");
     const listener = createListener(path, (request) => ({ slug: request.args.slug }));
     try {
@@ -184,7 +418,7 @@ describe("unix socket", () => {
 
   it("refuses a second listener while the first still accepts connections", async () => {
     const root = tempDirectory();
-    const path = join(root, "variant-worktrees.sock");
+    const path = join(root, "vw.sock");
     const first = createListener(path, () => ({ ok: true }));
     const second = createListener(path, () => ({ ok: false }));
     try {
@@ -201,7 +435,7 @@ describe("unix socket", () => {
 
   it("delivers name and args and returns the handler value", async () => {
     const root = tempDirectory();
-    const path = join(root, "variant-worktrees.sock");
+    const path = join(root, "vw.sock");
     const seen: unknown[] = [];
     const listener = createListener(path, (request) => {
       seen.push(request);
@@ -220,7 +454,7 @@ describe("unix socket", () => {
 
   it("returns a non-empty error message when the handler fails", async () => {
     const root = tempDirectory();
-    const path = join(root, "variant-worktrees.sock");
+    const path = join(root, "vw.sock");
     const listener = createListener(path, () => {
       throw new Error("handler failed");
     });
@@ -237,7 +471,7 @@ describe("unix socket", () => {
 
   it("emits one warn with step request for a line that is not JSON", async () => {
     const root = tempDirectory();
-    const path = join(root, "variant-worktrees.sock");
+    const path = join(root, "vw.sock");
     const events: LogEvent[] = [];
     const listener = createListener(path, () => ({ ok: true }));
     setLogSink((event) => events.push(event));
@@ -256,7 +490,7 @@ describe("unix socket", () => {
 
   it("emits one warn with step request for an invalid request", async () => {
     const root = tempDirectory();
-    const path = join(root, "variant-worktrees.sock");
+    const path = join(root, "vw.sock");
     const events: LogEvent[] = [];
     const listener = createListener(path, () => ({ ok: true }));
     setLogSink((event) => events.push(event));
@@ -274,7 +508,7 @@ describe("unix socket", () => {
 
   it("emits one error with step listen when a second listener finds a live socket", async () => {
     const root = tempDirectory();
-    const path = join(root, ".vscode", "variant-worktrees.sock");
+    const path = join(root, ".vscode", "vw.sock");
     const events: LogEvent[] = [];
     const first = createListener(path, () => ({ ok: true }));
     const second = createListener(path, () => ({ ok: false }));
@@ -293,7 +527,7 @@ describe("unix socket", () => {
 
   it("emits nothing for a successful request", async () => {
     const root = tempDirectory();
-    const path = join(root, "variant-worktrees.sock");
+    const path = join(root, "vw.sock");
     const events: LogEvent[] = [];
     const listener = createListener(path, () => ({ ok: true }));
     setLogSink((event) => events.push(event));
@@ -310,7 +544,7 @@ describe("unix socket", () => {
 
   it("does not add a log event when the handler fails", async () => {
     const root = tempDirectory();
-    const path = join(root, "variant-worktrees.sock");
+    const path = join(root, "vw.sock");
     const events: LogEvent[] = [];
     const listener = createListener(path, () => {
       throw new Error("handler failed");
@@ -329,7 +563,7 @@ describe("unix socket", () => {
 
   it("rejects an invalid line and still accepts a later connection", async () => {
     const root = tempDirectory();
-    const path = join(root, "variant-worktrees.sock");
+    const path = join(root, "vw.sock");
     const listener = createListener(path, () => ({ ok: true }));
     try {
       await listener.start();
@@ -346,7 +580,7 @@ describe("unix socket", () => {
 
   it("answers two requests on one connection in order", async () => {
     const root = tempDirectory();
-    const path = join(root, "variant-worktrees.sock");
+    const path = join(root, "vw.sock");
     const listener = createListener(path, (request) => ({ n: request.args.n }));
     try {
       await listener.start();
@@ -363,7 +597,7 @@ describe("unix socket", () => {
 
   it("fails a connect when no listener is bound and does not create the socket", async () => {
     const root = tempDirectory();
-    const path = join(root, ".vscode", "variant-worktrees.sock");
+    const path = join(root, ".vscode", "vw.sock");
     try {
       expect(existsSync(path)).toBe(false);
       await expect(connect(path)).rejects.toThrow();
@@ -373,9 +607,75 @@ describe("unix socket", () => {
     }
   });
 
+  describe("connect on a list of paths", () => {
+    const answer = async (paths: string[]): Promise<unknown> => {
+      const client = await connect(paths);
+      try {
+        return await client.request({ name: "list", args: {} });
+      } finally {
+        client.destroy();
+      }
+    };
+
+    it("is served by the listener on the first path", async () => {
+      const root = tempDirectory();
+      const paths = [join(root, ".vscode", "vw.sock"), join(root, "fallback", "vw.sock")];
+      const listener = createListener(paths[0] ?? "", () => ({ at: "first" }));
+      try {
+        await listener.start();
+        expect(await answer(paths)).toEqual({ at: "first" });
+      } finally {
+        await listener.stop();
+        rmSync(root, { recursive: true, force: true });
+      }
+    });
+
+    it("is served by the listener on the fallback path alone", async () => {
+      const root = tempDirectory();
+      const paths = [join(root, ".vscode", "vw.sock"), join(root, "fallback", "vw.sock")];
+      const listener = createListener(paths[1] ?? "", () => ({ at: "fallback" }));
+      try {
+        await listener.start();
+        expect(await answer(paths)).toEqual({ at: "fallback" });
+      } finally {
+        await listener.stop();
+        rmSync(root, { recursive: true, force: true });
+      }
+    });
+
+    it("skips a stale file on the first path", async () => {
+      const root = tempDirectory();
+      const paths = [join(root, ".vscode", "vw.sock"), join(root, "fallback", "vw.sock")];
+      writeFile(paths[0] ?? "", "stale");
+      const listener = createListener(paths[1] ?? "", () => ({ at: "fallback" }));
+      const events: LogEvent[] = [];
+      setLogSink((event) => events.push(event));
+      try {
+        await listener.start();
+        expect(await answer(paths)).toEqual({ at: "fallback" });
+        expect(events).toEqual([]);
+      } finally {
+        setLogSink(undefined);
+        await listener.stop();
+        rmSync(root, { recursive: true, force: true });
+      }
+    });
+
+    it("fails and creates no socket file when no listener is bound", async () => {
+      const root = tempDirectory();
+      const paths = [join(root, ".vscode", "vw.sock"), join(root, "fallback", "vw.sock")];
+      try {
+        await expect(connect(paths)).rejects.toThrow();
+        expect(paths.some((path) => existsSync(path))).toBe(false);
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    });
+  });
+
   it("removes the socket file when the listener stops", async () => {
     const root = tempDirectory();
-    const path = join(root, ".vscode", "variant-worktrees.sock");
+    const path = join(root, ".vscode", "vw.sock");
     const listener = createListener(path, () => ({ ok: true }));
     try {
       await listener.start();
@@ -389,7 +689,7 @@ describe("unix socket", () => {
 
   it("removes the socket and closes the client when a client holds a connection open", async () => {
     const root = tempDirectory();
-    const path = join(root, ".vscode", "variant-worktrees.sock");
+    const path = join(root, ".vscode", "vw.sock");
     const listener = createListener(path, () => ({ ok: true }));
     try {
       await listener.start();
@@ -415,7 +715,7 @@ describe("unix socket", () => {
 
   it("drops the connection at once when the client destroys it while the peer never closes", async () => {
     const root = tempDirectory();
-    const path = join(root, ".vscode", "variant-worktrees.sock");
+    const path = join(root, ".vscode", "vw.sock");
     mkdirSync(join(root, ".vscode"), { recursive: true });
     const server = createServer();
     const peers: Socket[] = [];
@@ -445,7 +745,7 @@ describe("unix socket", () => {
 
   it("leaves the live socket in place when a failed listener stops", async () => {
     const root = tempDirectory();
-    const path = join(root, ".vscode", "variant-worktrees.sock");
+    const path = join(root, ".vscode", "vw.sock");
     const first = createListener(path, () => ({ ok: true }));
     const second = createListener(path, () => ({ ok: false }));
     try {
@@ -464,7 +764,7 @@ describe("unix socket", () => {
   describe("process exit", () => {
     it("removes nothing at exit once the listener has stopped", async () => {
       const root = tempDirectory();
-      const path = join(root, ".vscode", "variant-worktrees.sock");
+      const path = join(root, ".vscode", "vw.sock");
       try {
         await runChild(
           path,
@@ -482,7 +782,7 @@ process.exit(0);`,
 
     it("leaves a file after SIGKILL that a new listener replaces", async () => {
       const root = tempDirectory();
-      const path = join(root, ".vscode", "variant-worktrees.sock");
+      const path = join(root, ".vscode", "vw.sock");
       let listener: ReturnType<typeof createListener> | undefined;
       try {
         await runChild(
@@ -505,7 +805,7 @@ setInterval(() => {}, 1000);`,
 
     it("leaves a different file at the path when the process exits", async () => {
       const root = tempDirectory();
-      const path = join(root, ".vscode", "variant-worktrees.sock");
+      const path = join(root, ".vscode", "vw.sock");
       try {
         await runChild(
           path,
@@ -522,7 +822,7 @@ process.exit(0);`,
 
     it("removes the socket file when the process exits without stopping the listener", async () => {
       const root = tempDirectory();
-      const path = join(root, ".vscode", "variant-worktrees.sock");
+      const path = join(root, ".vscode", "vw.sock");
       try {
         await runChild(
           path,

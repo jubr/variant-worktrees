@@ -1,4 +1,4 @@
-import { connect, type IpcClient, socketPath } from "variant-ipc";
+import { connect, type IpcClient, socketPaths } from "variant-ipc";
 import { type LogEvent, LogOrigin } from "variant-log";
 
 const WRITE_MS = 1000;
@@ -28,7 +28,7 @@ const deliver = async (directory: string, event: LogEvent): Promise<void> => {
     return;
   }
   if (connecting === undefined) {
-    connecting = connect(socketPath(directory)).then(
+    connecting = connect(socketPaths(directory)).then(
       (next) => {
         editorClient = next;
       },

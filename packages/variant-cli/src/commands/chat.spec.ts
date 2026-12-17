@@ -4,9 +4,10 @@
  * `variant chat phase` from source in a child process, in a SQLite project in a temporary directory.
  */
 import { describe, expect, it } from "bun:test";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readRuntime } from "variant-config";
-import { createListener, type IpcRequest, socketPath } from "variant-ipc";
+import { createListener, type IpcRequest, socketPaths } from "variant-ipc";
 import { runCommand, withVariants } from "../test/cli.js";
 
 const cli = ["bun", "run", join(import.meta.dir, "../cli.ts")];
@@ -18,7 +19,13 @@ const chat = (
   directory: string,
   args: string[],
   extra: Record<string, string> = {},
-) => runCommand(cli, ["chat", "phase", ...args], { ...environment, CURSOR_CONVERSATION_ID: "", ...extra }, directory);
+) =>
+  runCommand(
+    cli,
+    ["chat", "phase", ...args],
+    { ...environment, CURSOR_CONVERSATION_ID: "", CLAUDE_CODE_SESSION_ID: "", ...extra },
+    directory,
+  );
 
 const recorded = (directory: string) => readRuntime(directory, {});
 
@@ -34,7 +41,7 @@ interface Reported {
 /** A listener for the editor socket of the project that records the `setChatEmoji` requests. */
 const editor = async (directory: string, answer: (request: IpcRequest) => unknown) => {
   const requests: IpcRequest[] = [];
-  const listener = createListener(socketPath(directory), (request) => {
+  const listener = createListener(socketPaths(directory)[0] as string, (request) => {
     if (request.name !== "setChatEmoji") {
       return {};
     }
@@ -59,9 +66,11 @@ describe("variant chat phase", () => {
     const help = await runCommand(cli, ["chat", "--help"]);
 
     expect(top.stdout).toContain("chat");
+    expect(top.stdout).not.toContain("chatPhase");
     expect(help.exitCode).toBe(0);
     expect(help.stdout).toContain("--chat-id");
     expect(help.stdout).toContain("--title");
+    expect(help.stdout).not.toContain("--editor");
   });
 
   it("fails with exit code 1, names the eight phases and records nothing for an unknown phase", () =>
@@ -118,6 +127,62 @@ describe("variant chat phase", () => {
 
         expect(recorded(directory)?.chats?.cursor?.map(({ id }) => id)).toEqual(["c2", "c1"]);
         expect(recorded(directory)?.chats?.cursor?.[0]?.phase).toBe("iterate-done");
+      }));
+
+    it("is the one of CLAUDE_CODE_SESSION_ID, recorded in the Claude Code list", () =>
+      withVariants(async (environment, directory) => {
+        await chat(environment, directory, ["start", "-s", "alpha"], { CLAUDE_CODE_SESSION_ID: "s1" });
+
+        expect(recorded(directory)?.chats?.claudeCode).toEqual([{ id: "s1", phase: "start" }]);
+        expect(recorded(directory)?.chats?.cursor).toBeUndefined();
+      }));
+
+    it("is the one of CURSOR_CONVERSATION_ID when both variables are set", () =>
+      withVariants(async (environment, directory) => {
+        await chat(environment, directory, ["start", "-s", "alpha"], {
+          CURSOR_CONVERSATION_ID: "c1",
+          CLAUDE_CODE_SESSION_ID: "s1",
+        });
+
+        expect(recorded(directory)?.chats?.cursor).toEqual([{ id: "c1", phase: "start" }]);
+        expect(recorded(directory)?.chats?.claudeCode).toBeUndefined();
+      }));
+
+    it("is recorded in the Claude Code list when --chat-id names a session with a transcript", () =>
+      withVariants(async (environment, directory) => {
+        const home = join(directory, ".claude-home");
+        mkdirSync(join(home, "projects", "-work"), { recursive: true });
+        writeFileSync(join(home, "projects", "-work", "s9.jsonl"), "{}\n");
+
+        await chat(environment, directory, ["start", "-s", "alpha", "--chat-id", "s9"], { CLAUDE_CONFIG_DIR: home });
+
+        expect(recorded(directory)?.chats?.claudeCode).toEqual([{ id: "s9", phase: "start" }]);
+        expect(recorded(directory)?.chats?.cursor).toBeUndefined();
+      }));
+
+    it("is recorded in the Cursor list with --chat-id that is no session", () =>
+      withVariants(async (environment, directory) => {
+        await chat(environment, directory, ["start", "-s", "alpha", "--chat-id", "c9"]);
+
+        expect(recorded(directory)?.chats?.cursor).toEqual([{ id: "c9", phase: "start" }]);
+      }));
+
+    it("is the last chat of the Claude Code list when the Cursor list is empty and no id is set", () =>
+      withVariants(async (environment, directory) => {
+        await chat(environment, directory, ["start", "-s", "alpha"], { CLAUDE_CODE_SESSION_ID: "s1" });
+
+        await chat(environment, directory, ["iterate", "-s", "alpha"]);
+
+        expect(recorded(directory)?.chats?.claudeCode).toEqual([{ id: "s1", phase: "iterate" }]);
+        expect(recorded(directory)?.chats?.cursor).toBeUndefined();
+      }));
+
+    it("has no --editor flag", () =>
+      withVariants(async (environment, directory) => {
+        const result = await chat(environment, directory, ["start", "-s", "alpha", "--editor", "claudeCode"]);
+
+        expect(result.exitCode).toBe(1);
+        expect(recorded(directory)).toBeUndefined();
       }));
 
     it("is missing: the phase is recorded, the chats stay as they were, a warning says so, and the exit code is 0", () =>
@@ -236,6 +301,15 @@ describe("variant chat phase", () => {
 
   describe("the debug log", () => {
     const debug = "--log-level=debug";
+
+    it("names CLAUDE_CODE_SESSION_ID", () =>
+      withVariants(async (environment, directory) => {
+        const result = await chat(environment, directory, ["start", "-s", "alpha", debug], {
+          CLAUDE_CODE_SESSION_ID: "s1",
+        });
+
+        expect(result.stderr).toContain("[debug] chat chatId=s1 from CLAUDE_CODE_SESSION_ID\n");
+      }));
 
     it("names the chat of the environment and says where it came from", () =>
       withVariants(async (environment, directory) => {

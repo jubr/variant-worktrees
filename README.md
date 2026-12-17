@@ -49,7 +49,7 @@ After `cd`, the slug comes from the branch, so `watch` and `implode` need no `-s
 [mise](https://mise.jdx.dev) installs the tools a project asks for and puts them on your `PATH` when you enter that directory. Add the CLI to a project:
 
 ```bash
-mise use github:jubr/variant-worktrees
+mise use packslip:jubr/variant-worktrees
 ```
 
 That is all the CLI needs. Releases ship the `variant` CLI as a single-file executable for Linux, macOS, and Windows, and Mise installs the one for your platform.
@@ -126,7 +126,7 @@ variant init --bootstrap=yes        # move this checkout into the workspace layo
 variant init --bootstrap=yes --main-dir api
 ```
 
-`--bootstrap=yes` migrates a checkout that is already the open folder. The folder is not renamed. Entries move into `{main}` (the last segment of `origin`, the directory basename, or `--main-dir`). `--symlinks` and `--mise-trust` follow `variant bootstrap`. `mise.local.toml`, `.specstory`, `_ref`, `_reference`, and every name that starts with `_v-` stay at the folder that stayed.
+`--bootstrap=yes` migrates a checkout that is already the open folder. The folder is not renamed. Entries move into `{main}` (the last segment of `origin`, the directory basename, or `--main-dir`). `--symlinks` and `--mise-trust` follow `variant bootstrap`. `mise.local.toml`, `.specstory`, `_ref`, `_reference`, and every name that starts with `_v-` stay at the folder that stayed. When the checkout has other git checkouts, linked git worktrees move next to `{main}` and keep their names. The editor dialog does the same move.
 
 It refuses to run when a `variants.yaml` exists (unless `--variants-yaml=no` or `--force`) and changes nothing then. The Mise step picks the closest Mise file inside the git checkout, skipping `*.local.*` files, and creates `mise.toml` when there is none. The VS Code extension offers the same in a dialog (**Variant: Initialize in this Repo**), and the MCP tool is `variant_init`.
 
@@ -190,7 +190,7 @@ variant mcp --config /workspace/variants.yaml
 variant chat phase iterate -s preview-one  # report the spec phase of the chat; the phase emoji is the tree icon
 ```
 
-`variant chat phase <phase>` records the highest of the phases `start`, `start-done`, `iterate`, `iterate-done`, `pipeline`, `pipeline-done`, `wrapup` and `wrapup-done` for a variant, together with the Cursor chat that reported it (`--chat-id`, else `CURSOR_CONVERSATION_ID`, else the chat that reported last). The `vw-spec-*` skills call it. When the phase rises, the command asks the editor over the socket to put the phase emoji in front of the chat title (▶️ ⏯️ 🔨 🧪 🚦 🟢 📦 🎁); without an editor it still exits with code 0. `list --json` and `status --json` carry `phase` and `phaseEmoji`.
+`variant chat phase <phase>` records the highest of the phases `start`, `start-done`, `iterate`, `iterate-done`, `pipeline`, `pipeline-done`, `wrapup` and `wrapup-done` for a variant, together with the Cursor chat or Claude Code session that reported it (`--chat-id`, else `CURSOR_CONVERSATION_ID`, else `CLAUDE_CODE_SESSION_ID`, else the chat that reported last; the list of chats follows the id, so no flag names the editor). The `vw-spec-*` skills call it. When the phase rises, the command asks the editor over the socket to put the phase emoji in front of the chat title (▶️ ⏯️ 🔨 🧪 🚦 🟢 📦 🎁); without an editor it still exits with code 0. `list --json` and `status --json` carry `phase` and `phaseEmoji`.
 
 `--from` on `create`, `provision`, `up`, and `watch` is a commit, tag, or branch. A new variant branch starts there. Omit it and the branch starts at `variant.baseBranch`, which is the default git branch of the main checkout (`origin/HEAD`, else `init.defaultBranch`, else a local `main` or `master`, else the checked-out branch; `main` when none is found) unless `variants.yaml` sets it. There is no short flag. An existing worktree, or a branch that already uses a configured prefix, is left as it is. `implode` still requires the work to be merged into `variant.baseBranch`.
 
@@ -219,6 +219,7 @@ flags in `variant --help` and `variant <command> --help`.
 | --- | --- |
 | `-C <path>` | Change directory before configuration is read |
 | `-s <slug>`, `--slug <slug>` | The variant to act on; without it the slug comes from the current worktree branch. A command that takes no slug ignores it |
+| `--chat-phase <phase>` | Report a spec phase of the chat (`start`, `start-done`, `iterate`, `iterate-done`, `pipeline`, `pipeline-done`, `wrapup`, `wrapup-done`): once the worktree exists for `create`, `provision`, `up` and `watch`, before the command for the others. Text output prints the line of `variant chat phase`; `--json` and `--yaml` print nothing extra. A failed report logs a warning and never fails the command |
 | `--json` | Print the result as JSON |
 | `--yaml` | Print the result as YAML |
 | `--log-level` | Print library log lines on standard error from this level: `trace`, `debug`, `info`, `warn`, `error`. Default `warn` |
@@ -278,11 +279,11 @@ Configure an MCP client to run `variant mcp`, the same executable as the command
 
 Tools: `variant_bootstrap`, `variant_init`, `variant_config`, `variant_create`, `variant_list`, `variant_status`,
 `variant_provision`, `variant_up`, `variant_down`, `variant_deprovision`, `variant_watch` (always
-detached), and `variant_implode`. See the [MCP guide](https://jubr.github.io/variant-worktrees/vscode/mcp).
+detached), `variant_implode`, and `variant_chat_phase`. See the [MCP guide](https://jubr.github.io/variant-worktrees/vscode/mcp).
 
 ## Chat renamer
 
-[`chat-renamer`](https://github.com/jubr/variant-worktrees/blob/main/packages/chat-renamer-vscode/README.md) renames the Cursor chat from the first prompt, so every agent chat is named after its variant. `/chat-rename my-title` sets that title. An activation pattern does the same: `/vw-spec-start my-slug` becomes `my-slug`. When that extension and `variant-vscode` are both installed, `variant-vscode` owns renaming. Options live in the `chatRenamer` section of `variants.yaml` (see [Configuration](https://jubr.github.io/variant-worktrees/chat-renamer/configuration#options) and the [chat renamer guide](https://jubr.github.io/variant-worktrees/chat-renamer/)). An editor setting you set explicitly wins.
+[`chat-renamer`](https://github.com/jubr/variant-worktrees/blob/main/packages/chat-renamer-vscode/README.md) renames the Cursor chat and the Claude Code session (in VS Code and Cursor, with no hook) from the first prompt, so every agent chat is named after its variant. `/chat-rename my-title` sets that title. An activation pattern does the same: `/vw-spec-start my-slug` becomes `my-slug`. When that extension and `variant-vscode` are both installed, `variant-vscode` owns renaming. Options live in the `chatRenamer` section of `variants.yaml` (see [Configuration](https://jubr.github.io/variant-worktrees/chat-renamer/configuration#options) and the [chat renamer guide](https://jubr.github.io/variant-worktrees/chat-renamer/)). An editor setting you set explicitly wins.
 
 ## Packages
 
@@ -308,6 +309,34 @@ request.
 `chatRenamer` section of `variants.yaml`.
 - [`chat-renamer`](https://github.com/jubr/variant-worktrees/tree/main/packages/chat-renamer-vscode) — Cursor extension that
 renames a chat from its first prompt.
+
+## Bun slim
+
+The runtime that ships with Bun includes a bundler, a package manager, and a test runner, and `variant` uses none of them.
+A release embeds a smaller runtime from [jubr/bun-slim](https://github.com/jubr/bun-slim) instead.
+Sizes for each target are on the [Bun standalone slim](https://jubr.github.io/variant-worktrees/development/bun-standalone-slim.html) page.
+
+<!-- bun-slim-sizes:start -->
+**Latest build: [bun-slim-v1.4.5-3](https://github.com/jubr/bun-slim/releases/tag/bun-slim-v1.4.5-3)** (size of the stripped executable)
+
+| Target | Upstream Bun | `bun-alone` | vs. upstream | `bun-slim` | vs. upstream |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| linux-x64 | 102.7 MiB | 75.1 MiB | -26.9% | 58.0 MiB | -43.6% |
+| linux-arm64 | 102.7 MiB | 73.2 MiB | -28.7% | 55.6 MiB | -45.8% |
+| darwin-x64 | 93.3 MiB | 65.0 MiB | -30.4% | 47.8 MiB | -48.7% |
+| darwin-arm64 | 85.2 MiB | 55.7 MiB | -34.7% | 41.5 MiB | -51.3% |
+<!-- bun-slim-sizes:end -->
+
+<!-- variant-sizes:start -->
+`variant` with [bun-slim-v1.4.5-3](https://github.com/jubr/bun-slim/releases/tag/bun-slim-v1.4.5-3): the runtime plus the compiled program.
+
+| Target | Upstream Bun | `bun-alone` | vs. upstream | `bun-slim` | vs. upstream |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| linux-x64 | 107.8 MiB | 80.2 MiB | -25.6% | 63.1 MiB | -41.5% |
+| linux-arm64 | 107.9 MiB | 78.4 MiB | -27.3% | 60.8 MiB | -43.6% |
+| darwin-x64 | 96.8 MiB | 68.5 MiB | -29.2% | 51.4 MiB | -46.9% |
+| darwin-arm64 | 88.8 MiB | 59.3 MiB | -33.3% | 45.1 MiB | -49.2% |
+<!-- variant-sizes:end -->
 
 ## Contributing
 

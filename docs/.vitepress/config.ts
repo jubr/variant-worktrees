@@ -106,6 +106,7 @@ export default defineConfig({
         text: "VSCode / Cursor",
         items: [
           { text: "Extension", link: "/vscode/extension" },
+          { text: "Providers", link: "/vscode/providers" },
           { text: "MCP Server", link: "/vscode/mcp" },
           { text: "Socket IPC", link: "/vscode/socket-ipc" },
         ],

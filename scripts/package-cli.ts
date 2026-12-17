@@ -6,7 +6,17 @@
  * Usage: bun scripts/package-cli.ts [bun-target|all]   (default: the host platform)
  * Output: out/variant-<version>-<os>-<arch>[.exe]
  */
-import { accessSync, constants, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import {
+  accessSync,
+  constants,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fetchSlimRuntimeFor, slimRuntimeRelease } from "./bun-slim.ts";
@@ -113,6 +123,19 @@ export const selectRuntime = (
   }
 };
 
+/** `out/runtime-<target>.json`: the target, the executable's byte size, and the runtime `selectRuntime` chose. */
+export const writeRuntimeRecord = (root: string, target: string, outfile: string, runtime: RuntimeChoice): void => {
+  const parsed = runtime.executablePath === undefined ? undefined : slimRuntimeRelease(runtime.executablePath);
+  const record = {
+    target,
+    bytes: statSync(outfile).size,
+    source: runtime.source,
+    ...(parsed === undefined ? {} : { tag: `bun-slim-v${parsed.version}-${parsed.build}` }),
+  };
+  mkdirSync(join(root, "out"), { recursive: true });
+  writeFileSync(join(root, "out", `runtime-${target}.json`), `${JSON.stringify(record, null, 2)}\n`);
+};
+
 /** `VARIANT_BUILD_RUNTIME`: the jubr/bun-slim build number the version line shows after the runtime's Bun version. */
 export const runtimeDefines = (runtime: RuntimeChoice): Record<string, string> =>
   runtime.build === undefined ? {} : { VARIANT_BUILD_RUNTIME: JSON.stringify(runtime.build) };
@@ -173,6 +196,9 @@ export const compileCli = async (
   });
   if (!result.success) {
     throw new Error(result.logs.map((log) => log.message).join("\n"));
+  }
+  if (target !== undefined) {
+    writeRuntimeRecord(root, target, outfile, choice);
   }
   return outfile;
 };

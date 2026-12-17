@@ -1,11 +1,17 @@
-import { readTriggerSettings, type TriggerSettings } from "chat-renamer-api";
+import {
+  CHAT_PROVIDERS,
+  type ChatProvider,
+  isChatProvider,
+  readTriggerSettings,
+  type TriggerSettings,
+} from "chat-renamer-api";
 import * as vscode from "vscode";
 
 /** `awake` object from `variants.yaml`. Editor keys stay dotted (`awake.when`). */
 export type HostAwake = { when?: unknown; cmd?: unknown; graceDelaySecs?: unknown };
 
 /** Options a host extension supplies, such as the `chatRenamer` section of `variants.yaml`. */
-export type HostSettings = Partial<TriggerSettings> & { awake?: HostAwake };
+export type HostSettings = Partial<TriggerSettings> & { awake?: HostAwake; providers?: { enabled?: unknown } };
 
 /** Trigger settings plus `enable`, which is an editor setting and not a `variants.yaml` field. */
 export type RenamerSettings = TriggerSettings & { enabled: boolean };
@@ -64,4 +70,57 @@ export const readSettings = (section: string, host: HostSettings = {}): RenamerS
     }),
     enabled: readEnabled(config),
   };
+};
+
+/** Whether each provider (a source of chat events) runs. */
+export type ProviderSwitches = Record<ChatProvider, boolean>;
+
+const asObject = (value: unknown): Record<string, unknown> | undefined =>
+  typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
+
+/**
+ * The providers that run. Per provider name, a value the user set explicitly in the editor wins over the host-supplied
+ * value (`chatRenamer.providers.enabled` of `variants.yaml`), which wins over the editor's default. A provider is
+ * enabled unless its value is `false`, so a name that is missing, such as a provider added by a later version, is on.
+ * A value that is not an object is the default; an unknown name is ignored and a value that is not a boolean reads
+ * as `true`, each reported through `warn`.
+ */
+export const readProviders = (
+  section: string,
+  host: HostSettings = {},
+  warn: (message: string) => void = () => {},
+): ProviderSwitches => {
+  const config = vscode.workspace.getConfiguration(section);
+  const layers = [
+    asObject(explicitValue(config, "providers.enabled")),
+    asObject(host.providers?.enabled),
+    asObject(config.get("providers.enabled")),
+  ];
+  const reported = new Set<string>();
+  const seen = (message: string): void => {
+    if (!reported.has(message)) {
+      reported.add(message);
+      warn(message);
+    }
+  };
+  for (const layer of layers) {
+    for (const [name, value] of Object.entries(layer ?? {})) {
+      if (!isChatProvider(name)) {
+        seen(`providers.enabled: ignoring unknown provider ${JSON.stringify(name)}`);
+      } else if (typeof value !== "boolean") {
+        seen(`providers.enabled: ${JSON.stringify(name)} is not true or false, so it stays enabled`);
+      }
+    }
+  }
+  return Object.fromEntries(
+    CHAT_PROVIDERS.map((name) => {
+      for (const layer of layers) {
+        const value = layer?.[name];
+        if (value !== undefined) {
+          return [name, value !== false];
+        }
+      }
+      return [name, true];
+    }),
+  ) as ProviderSwitches;
 };

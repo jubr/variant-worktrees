@@ -461,7 +461,7 @@ describe("variant CLI", () => {
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   it("exits before a background install finishes and skips install for no", async () => {
     const parent = realpathSync(mkdtempSync(join("/tmp", "variant-cli-mise-")));

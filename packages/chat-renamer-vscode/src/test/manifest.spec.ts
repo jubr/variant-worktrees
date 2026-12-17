@@ -26,11 +26,26 @@ describe("extension manifest", () => {
       "chat-renamer.awake.when",
       "chat-renamer.hookScope",
       "chat-renamer.log.highVolumeCategories",
+      "chat-renamer.providers.enabled",
       "chat-renamer.renameExistingDays",
       "chat-renamer.titleEventPromptLines",
       "chat-renamer.trigger",
       "chat-renamer.worktreePrefixes",
     ]);
+  });
+
+  it("offers the providers as checkboxes, sorted, all enabled by default", async () => {
+    const { CHAT_PROVIDERS, DEFAULT_PROVIDERS_ENABLED } = await import("chat-renamer-api");
+    const property = manifest.contributes.configuration.properties["chat-renamer.providers.enabled"];
+
+    expect(Object.keys(property.properties)).toEqual([...CHAT_PROVIDERS]);
+    expect(Object.keys(property.properties)).toEqual([...Object.keys(property.properties)].sort());
+    for (const name of CHAT_PROVIDERS) {
+      expect(property.properties[name]).toMatchObject({ type: "boolean", default: true });
+      expect(property.properties[name].description).toBeString();
+    }
+    expect(property).toMatchObject({ type: "object", additionalProperties: false, default: DEFAULT_PROVIDERS_ENABLED });
+    expect(property.markdownDescription).toContain("Claude Code");
   });
 
   it("activates on startup and on its URI", () => {

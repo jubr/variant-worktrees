@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, spyOn } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LogLevel, log, platformToken, setLogSink } from "variant-api";
 import * as vscode from "vscode";
 import { activate, deactivate } from "./extension.ts";
+import { mockHost } from "./test/mock-host.ts";
+import { setVariantVersionRunner } from "./variant-version.ts";
 
 const registerCommand = spyOn(vscode.commands, "registerCommand");
 const getCommands = spyOn(vscode.commands, "getCommands");
@@ -67,7 +69,7 @@ const captureProbeChannel = () => {
   const lines: string[] = [];
   let channelName = "";
   let shown = false;
-  createOutputChannel.mockImplementation((name: string) => {
+  createOutputChannel.mockImplementation(((name: string) => {
     channelName = name;
     return {
       clear: () => {
@@ -80,7 +82,7 @@ const captureProbeChannel = () => {
         shown = true;
       },
     };
-  });
+  }) as never);
   return {
     lines,
     channelName: () => channelName,
@@ -95,7 +97,7 @@ describe("extension", () => {
     executeCommand.mockClear();
     createOutputChannel.mockClear();
     extensionContext.subscriptions.length = 0;
-    vscode.workspace.workspaceFolders = undefined;
+    mockHost.workspace.workspaceFolders = undefined;
     host.cursor.mcp.registerServer = undefined;
     host.cursor.mcp.unregisterServer = undefined;
     host.lm.registerMcpServerDefinitionProvider = undefined;
@@ -175,7 +177,7 @@ describe("extension", () => {
         error: noop,
         dispose: noop,
       })) as unknown as typeof vscode.window.createOutputChannel);
-      vscode.env.appName = "Cursor";
+      mockHost.env.appName = "Cursor";
       try {
         activate({
           subscriptions: [],
@@ -185,7 +187,7 @@ describe("extension", () => {
           globalStorageUri: { fsPath: "/tmp/variant-worktrees-test" },
         } as unknown as vscode.ExtensionContext);
       } finally {
-        vscode.env.appName = undefined;
+        mockHost.env.appName = undefined;
       }
 
       expect(createOutputChannel.mock.calls).toEqual([["Variant Worktrees", { log: true }]]);
@@ -219,10 +221,10 @@ describe("extension", () => {
         listeners.push(next);
         return { dispose: () => {} };
       };
-      vscode.workspace.workspaceFolders = [
+      mockHost.workspace.workspaceFolders = [
         { uri: { fsPath: directory }, name: "p", index: 0 },
       ] as unknown as vscode.WorkspaceFolder[];
-      vscode.env.appName = "Cursor";
+      mockHost.env.appName = "Cursor";
       const subscriptions: vscode.ExtensionContext["subscriptions"] = [];
       try {
         await activate({
@@ -246,7 +248,7 @@ describe("extension", () => {
         }
         await deactivate();
         cursor.onDidChangeAgentHostSessionCatalogTitle = undefined;
-        vscode.env.appName = undefined;
+        mockHost.env.appName = undefined;
         rmSync(directory, { recursive: true, force: true });
       }
 
@@ -274,10 +276,10 @@ describe("extension", () => {
         }
       ).cursor;
       cursor.listAgentHostSessionCatalog = async () => [{ sessionId: "c1", title: "demo" }, { sessionId: "c2" }];
-      vscode.workspace.workspaceFolders = [
+      mockHost.workspace.workspaceFolders = [
         { uri: { fsPath: directory }, name: "p", index: 0 },
       ] as unknown as vscode.WorkspaceFolder[];
-      vscode.env.appName = "Cursor";
+      mockHost.env.appName = "Cursor";
       const subscriptions: vscode.ExtensionContext["subscriptions"] = [];
       try {
         await activate({
@@ -290,7 +292,7 @@ describe("extension", () => {
         // The renamer runs the existing chats a moment after the start.
         for (
           let waited = 0;
-          waited < 15000 && !traces.some((line) => line.startsWith("[harvest] window"));
+          waited < 15000 && !traces.some((line) => line.startsWith("[harvest] window") && !line.includes("editor="));
           waited += 50
         ) {
           await new Promise((resolve) => setTimeout(resolve, 50));
@@ -301,12 +303,79 @@ describe("extension", () => {
         }
         await deactivate();
         cursor.listAgentHostSessionCatalog = undefined;
-        vscode.env.appName = undefined;
+        mockHost.env.appName = undefined;
         rmSync(directory, { recursive: true, force: true });
       }
 
-      expect(traces.find((line) => line.startsWith("[harvest] window"))).toMatch(
+      expect(traces.find((line) => line.startsWith("[harvest] window") && !line.includes("editor="))).toMatch(
         /^\[harvest\] window trigger="startup" days=\d+ notBefore="[^"]+" chats=2$/,
+      );
+    }, 20000);
+
+    // openspec/specs/variant-vscode/claude-code-harvest/spec.md
+    it("hands the Claude Code sessions of the existing-chats window to the phase harvest at startup", async () => {
+      const directory = mkdtempSync(join("/tmp", "variant-vscode-claude-"));
+      const claudeHome = mkdtempSync(join("/tmp", "variant-vscode-claude-home-"));
+      writeFileSync(join(directory, "variants.yaml"), "db:\n  type: sqlite\n");
+      const sessionId = "11111111-2222-4333-8444-555555555555";
+      const project = join(claudeHome, "projects", directory.replace(/[^A-Za-z0-9]/g, "-"));
+      mkdirSync(project, { recursive: true });
+      const at = new Date(Date.now() - 86_400_000).toISOString();
+      writeFileSync(
+        join(project, `${sessionId}.jsonl`),
+        [
+          { type: "user", message: { role: "user", content: "hello" }, timestamp: at, cwd: directory },
+          { type: "custom-title", sessionId, customTitle: "demo" },
+        ]
+          .map((line) => `${JSON.stringify(line)}\n`)
+          .join(""),
+      );
+      const traces: string[] = [];
+      const noop = () => {};
+      createOutputChannel.mockImplementation((() => ({
+        trace: (message: string) => traces.push(message),
+        debug: noop,
+        info: noop,
+        warn: noop,
+        error: noop,
+        dispose: noop,
+      })) as unknown as typeof vscode.window.createOutputChannel);
+      vscode.workspace.workspaceFolders = [
+        { uri: { fsPath: directory }, name: "p", index: 0 },
+      ] as unknown as vscode.WorkspaceFolder[];
+      vscode.env.appName = "Visual Studio Code";
+      const previousHome = process.env.CLAUDE_CONFIG_DIR;
+      process.env.CLAUDE_CONFIG_DIR = claudeHome;
+      const subscriptions: vscode.ExtensionContext["subscriptions"] = [];
+      const claudeWindow = (line: string) => line.startsWith("[harvest] window") && line.includes("editor=");
+      try {
+        await activate({
+          subscriptions,
+          globalState: { get: () => undefined, update: async () => {} },
+          extension: { id: "jubr.variant-worktrees", packageJSON: { identifier: { value: "jubr.variant-worktrees" } } },
+          extensionUri,
+          globalStorageUri: { fsPath: "/tmp/variant-worktrees-test" },
+        } as unknown as vscode.ExtensionContext);
+        for (let waited = 0; waited < 15000 && !traces.some(claudeWindow); waited += 50) {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+      } finally {
+        for (const item of subscriptions) {
+          item.dispose();
+        }
+        await deactivate();
+        vscode.env.appName = undefined;
+        if (previousHome === undefined) {
+          delete process.env.CLAUDE_CONFIG_DIR;
+        } else {
+          process.env.CLAUDE_CONFIG_DIR = previousHome;
+        }
+        rmSync(directory, { recursive: true, force: true });
+        rmSync(claudeHome, { recursive: true, force: true });
+      }
+
+      expect(traces.find(claudeWindow)).toMatch(
+        /^\[harvest\] window trigger="startup" editor="claudeCode" days=\d+ notBefore="[^"]+" chats=1$/,
       );
     }, 20000);
 
@@ -321,7 +390,7 @@ describe("extension", () => {
         error: noop,
         dispose: noop,
       })) as unknown as typeof vscode.window.createOutputChannel);
-      vscode.env.appName = "Cursor";
+      mockHost.env.appName = "Cursor";
       try {
         activate({
           subscriptions: [],
@@ -334,7 +403,7 @@ describe("extension", () => {
           globalStorageUri: { fsPath: "/tmp/variant-worktrees-test" },
         } as unknown as vscode.ExtensionContext);
       } finally {
-        vscode.env.appName = undefined;
+        mockHost.env.appName = undefined;
       }
 
       expect(infos[0]).toBe(`activating variant-worktrees (Cursor ${vscode.version ?? ""})`.trim());
@@ -358,7 +427,7 @@ describe("extension", () => {
         error: noop,
         dispose: noop,
       })) as unknown as typeof vscode.window.createOutputChannel);
-      vscode.env.appName = "Cursor";
+      mockHost.env.appName = "Cursor";
       const message = "Cannot contact postgres database app at 127.0.0.1:5432";
       try {
         activate({
@@ -370,7 +439,7 @@ describe("extension", () => {
         } as unknown as vscode.ExtensionContext);
         log(LogLevel.warn, message);
       } finally {
-        vscode.env.appName = undefined;
+        mockHost.env.appName = undefined;
         setLogSink(undefined);
       }
 
@@ -391,7 +460,7 @@ describe("extension", () => {
         clear: noop,
         dispose: noop,
       })) as unknown as typeof vscode.window.createOutputChannel);
-      vscode.env.appName = "Cursor";
+      mockHost.env.appName = "Cursor";
       try {
         activate({
           subscriptions: [],
@@ -403,7 +472,7 @@ describe("extension", () => {
         log(LogLevel.info, '+"mise install"', { step: "create", slug: "add-auth" });
         log(LogLevel.info, "create schema app", { step: "provision", slug: "demo" });
       } finally {
-        vscode.env.appName = undefined;
+        mockHost.env.appName = undefined;
         setLogSink(undefined);
       }
 
@@ -421,17 +490,74 @@ describe("extension", () => {
     it("registers the Variants view and its commands for the first workspace folder", () => {
       const createTreeView = spyOn(vscode.window, "createTreeView");
       createTreeView.mockClear();
-      vscode.workspace.workspaceFolders = [{ uri: { fsPath: "/tmp/variant-vscode-no-config" } }];
+      mockHost.workspace.workspaceFolders = [{ uri: { fsPath: "/tmp/variant-vscode-no-config" } }];
       try {
         activate(extensionContext);
       } finally {
-        vscode.workspace.workspaceFolders = undefined;
+        mockHost.workspace.workspaceFolders = undefined;
       }
 
       const ids = registerCommand.mock.calls.map((entry) => entry[0]);
       expect(createTreeView.mock.calls.map((call) => call[0])).toEqual(["variant.variants", "variant.worktrees"]);
       expect(ids.filter((id) => id === "variant.play")).toEqual(["variant.play"]);
       expect(ids).toEqual(expect.arrayContaining(["variant.play", "variant.stop", "variant.implode"]));
+    });
+
+    describe("variant command version", () => {
+      const settle = async (ready: () => boolean): Promise<void> => {
+        for (let attempt = 0; attempt < 100 && !ready(); attempt += 1) {
+          await Bun.sleep(10);
+        }
+      };
+
+      it("warns when Mise provides an older variant command, without delaying the activation", async () => {
+        const showWarning = spyOn(vscode.window, "showWarningMessage");
+        showWarning.mockClear();
+        const commands: string[][] = [];
+        let answerVersion: (value: string) => void = () => {};
+        setVariantVersionRunner((_binary, args) => {
+          commands.push(args);
+          return args[0] === "x" ? new Promise<string>((resolve) => (answerVersion = resolve)) : Promise.resolve("[]");
+        });
+        const binary = join(mkdtempSync(join("/tmp", "variant-vscode-mise-")), "mise");
+        writeFileSync(binary, "#!/bin/sh\n", { mode: 0o755 });
+        const configuration = spyOn(vscode.workspace, "getConfiguration").mockReturnValue({
+          get: (key: string) => (key === "mise.binPath" ? binary : undefined),
+        } as unknown as vscode.WorkspaceConfiguration);
+        mockHost.workspace.workspaceFolders = [{ uri: { fsPath: "/tmp/variant-vscode-no-config" } }];
+        try {
+          await activate(extensionContext);
+          expect(showWarning.mock.calls.some((call) => String(call[0]).includes("variant cli"))).toBe(false);
+
+          answerVersion("0.0.1 (2026-01-01)\n");
+          const versionWarnings = () =>
+            showWarning.mock.calls.filter((call) => String(call[0]).includes("variant cli"));
+          await settle(() => versionWarnings().length > 0);
+
+          expect(commands[0]).toEqual(["x", "--", "variant", "--version"]);
+          expect(versionWarnings()).toHaveLength(1);
+          expect(String(versionWarnings()[0]?.[0])).toContain("0.0.1");
+          expect(String(versionWarnings()[0]?.[1])).toBe("mise upgrade");
+        } finally {
+          configuration.mockRestore();
+          mockHost.workspace.workspaceFolders = undefined;
+          rmSync(join(binary, ".."), { recursive: true, force: true });
+        }
+      });
+
+      it("does not run the check without a workspace folder", async () => {
+        const commands: string[][] = [];
+        setVariantVersionRunner(async (_binary, args) => {
+          commands.push(args);
+          return "0.0.1\n";
+        });
+        mockHost.workspace.workspaceFolders = undefined;
+
+        await activate(extensionContext);
+        await Bun.sleep(20);
+
+        expect(commands).toEqual([]);
+      });
     });
 
     it("registers no Variants view without a workspace folder", () => {
@@ -464,7 +590,7 @@ describe("mcp registration", () => {
   ];
 
   beforeEach(() => {
-    vscode.workspace.workspaceFolders = undefined;
+    mockHost.workspace.workspaceFolders = undefined;
     host.cursor.mcp.registerServer = undefined;
     host.cursor.mcp.unregisterServer = undefined;
     host.lm.registerMcpServerDefinitionProvider = undefined;
@@ -484,7 +610,7 @@ describe("mcp registration", () => {
       providers += 1;
       return { dispose: () => {} };
     };
-    vscode.workspace.workspaceFolders = folders;
+    mockHost.workspace.workspaceFolders = folders;
 
     await activate(mcpContext("/ext"));
     await deactivate();
@@ -492,7 +618,7 @@ describe("mcp registration", () => {
 
     expect(registered).toEqual([
       {
-        name: "mcp",
+        name: "variant",
         server: {
           command: process.execPath,
           args: scriptArgs("/ext", "/repo"),
@@ -501,7 +627,7 @@ describe("mcp registration", () => {
       },
     ]);
     expect(providers).toBe(0);
-    expect(unregistered).toEqual(["mcp"]);
+    expect(unregistered).toEqual(["variant"]);
   });
 
   it("registers the VS Code provider when Cursor's API is absent", async () => {
@@ -516,13 +642,13 @@ describe("mcp registration", () => {
       seen.push(disposable);
       return disposable;
     };
-    vscode.workspace.workspaceFolders = [{ uri: { fsPath: "/repo" } }];
+    mockHost.workspace.workspaceFolders = [{ uri: { fsPath: "/repo" } }];
     try {
       await activate(mcpContext(extensionPath));
       definitions = (await seen[0]?.provide()) ?? [];
     } finally {
       rmSync(extensionPath, { recursive: true, force: true });
-      vscode.workspace.workspaceFolders = undefined;
+      mockHost.workspace.workspaceFolders = undefined;
     }
 
     expect(providerId).toBe("variant");
@@ -556,7 +682,7 @@ describe("mcp registration", () => {
   });
 
   it("activates when the host has neither registration API", async () => {
-    vscode.workspace.workspaceFolders = folders;
+    mockHost.workspace.workspaceFolders = folders;
 
     await expect(activate(mcpContext("/ext"))).resolves.toBeUndefined();
   });
@@ -567,14 +693,14 @@ describe("mcp registration", () => {
     host.cursor.mcp.registerServer = (config) => {
       registered.push(config);
     };
-    vscode.workspace.workspaceFolders = [{ uri: { fsPath: directory } }];
+    mockHost.workspace.workspaceFolders = [{ uri: { fsPath: directory } }];
     try {
       await activate(mcpContext("/ext"));
       expect(existsSync(join(directory, "mcp.json"))).toBe(false);
       expect(registered).toHaveLength(1);
     } finally {
       rmSync(directory, { recursive: true, force: true });
-      vscode.workspace.workspaceFolders = undefined;
+      mockHost.workspace.workspaceFolders = undefined;
     }
   });
 

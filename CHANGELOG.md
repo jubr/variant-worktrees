@@ -7,6 +7,59 @@
 - The variants list header shows the product icon and the app version.
 - The variants page, in the editor panel and in `variant ui`, shows a variants list, a content frame and a watch log. A URL is shown only while that watch is running. The browser page shows the product favicon. The extension keeps an output channel `Variant Worktrees - <slug>` for the watch log, including a watch started from the CLI, and removes that channel when the variant is imploded. A UI action's channel line ends with `@ui`.
 
+## [0.2.0] - 2026-12-16
+
+### Fixed
+
+- The shell prefix agents run is `cd <dir> && eval "$(mise hook-env -s bash)"; set -x;`, so `set -x` traces the shell that runs the commands; `AGENTS.md`, `CONTRIBUTING.md` and the spec skills no longer put it inside the command substitution, where it traced nothing.
+- The tree's phase emoji uses one anchor, x 8 and y 8.5.
+- The editor socket is `.vscode/vw.sock` and has fallback paths in a temporary directory, so a workspace in a deep directory gets a socket instead of silently none. A path that cannot be bound is a warning in the Variant Worktrees log channel, and a socket that cannot be bound anywhere is an error.
+
+### Added
+
+- The global option `--chat-phase <phase>` reports a spec phase of the chat like `variant chat phase`: for `create`, `provision`, `up` and `watch` as soon as the worktree exists, before `mise install`, provisioning or the watch start; for the other commands before they run. A failed report logs a warning and never fails the command; `--json` and `--yaml` print nothing extra. The shell completions offer it and the eight phases.
+- The text of `variant create`, `variant up` and `variant watch` has a `maintree:` line under `worktree:`, the main checkout of the repository. `--json`, `--yaml`, `status` and `list` do not change.
+- The extension warns when the `variant` command that Mise provides is older than the extension needs, with a `mise upgrade` button.
+- Claude Code sessions in VS Code and Cursor are renamed from their first prompt, keep the machine awake while they work, and get their phase and emoji on a variant, with no hook and no private API.
+- `providers.enabled` (`chatRenamer.providers.enabled`, `variant.providers.enabled`, `chat-renamer.providers.enabled`) switches `Claude Code Extension` and `Cursor/Grok Build IDE` on or off.
+- The runtime state lists Claude Code sessions in `chats.claudeCode`, and `chatPhase` takes an `editor` option.
+- `variant chat phase` reads `CLAUDE_CODE_SESSION_ID`, and `chatPhase` detects from the chat id whether it is a Cursor chat or a Claude Code session, so no flag or tool parameter names the editor.
+
+### Changed
+
+- An editor that is not Cursor and has no Cursor agent-host API, such as VS Code, sets up the renamer without a warning; the log says so once at info level. Cursor without it is still an error.
+
+### Release notes
+
+- fix: bind the editor socket on a short path list by @jubr in https://github.com/jubr/variant-worktrees/pull/119
+- fix(variant-vscode): share one anchor for tree emoji by @jubr in https://github.com/jubr/variant-worktrees/pull/120
+- feat(variant-cli): report a chat phase with --chat-phase by @jubr in https://github.com/jubr/variant-worktrees/pull/121
+- feat(vscode): support Claude Code sessions in the editor extensions by @jubr in https://github.com/jubr/variant-worktrees/pull/122
+
+**Full Changelog**: https://github.com/jubr/variant-worktrees/compare/v0.1.2...v0.2.0
+
+## [0.1.2] - 2026-12-11
+
+### Added
+
+- Existing git worktrees move next to the checkout when onboarding migrates the workspace, from the command and from the editor.
+- The MCP tool `variant_chat_phase` records a spec phase for one Cursor chat. The caller passes that chat's id; the tool call does not include it.
+
+### Changed
+
+- The extension registers its Cursor MCP server as `variant`. Cursor shows that server as `extension-variant`.
+- The documented install command is `mise use packslip:jubr/variant-worktrees`. `variant init` rewrites a `github:jubr/variant-worktrees` Mise entry to `packslip:jubr/variant-worktrees` and reports that migration.
+- The Bun standalone slim page and the README show the current bun-slim size table and a `variant` size table of the same shape. A publish commits those tables with `[skip ci]`.
+
+### Release notes
+
+- feat: migrate github mise tool to packslip by @jubr in https://github.com/jubr/variant-worktrees/pull/114
+- docs: show current bun-slim and variant sizes by @jubr in https://github.com/jubr/variant-worktrees/pull/116
+- feat(mcp): record a chat phase from the caller id by @jubr in https://github.com/jubr/variant-worktrees/pull/115
+- feat: move linked worktrees when onboarding a checkout by @jubr in https://github.com/jubr/variant-worktrees/pull/117
+
+**Full Changelog**: https://github.com/jubr/variant-worktrees/compare/v0.1.1...v0.1.2
+
 ## [0.1.1] - 2026-12-09
 
 ### Added

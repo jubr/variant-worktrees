@@ -273,13 +273,14 @@ describe("the onboarding view", () => {
     }
   });
 
-  it("disables migrate when another worktree is registered", () => {
+  it("enables migrate when another worktree is registered", () => {
     const parent = realpathSync(mkdtempSync(join(tmpdir(), "onboard-worktrees-")));
     const checkout = join(parent, "var-work");
     try {
       execFileSync("git", ["init", "-q", "-b", "main", checkout]);
       execFileSync("git", ["-C", checkout, "config", "user.email", "variant@example.test"]);
       execFileSync("git", ["-C", checkout, "config", "user.name", "Variant Tests"]);
+      execFileSync("git", ["-C", checkout, "remote", "add", "origin", "git@github.com:acme/shop-api.git"]);
       writeFileSync(join(checkout, "README.md"), "hi\n");
       execFileSync("git", ["-C", checkout, "add", "README.md"]);
       execFileSync("git", ["-C", checkout, "commit", "-q", "-m", "init"]);
@@ -287,8 +288,11 @@ describe("the onboarding view", () => {
       const { page } = setup(() => result(), undefined, { directory: () => checkout });
       const html = page.view.webview.html;
 
-      expect(html).toMatch(/<input id="migrate" type="checkbox" disabled/);
-      expect(html).toContain("Migrate to workspace layout needs a checkout with no other worktrees.");
+      expect(html).toMatch(/<input id="migrate" type="checkbox"(?! disabled)/);
+      expect(html).not.toContain("no other worktrees");
+      expect(html).toContain(
+        "Moves this checkout into shop-api and leaves this folder in place. Existing git worktrees move next to shop-api and keep their names.",
+      );
     } finally {
       rmSync(parent, { recursive: true, force: true });
     }
@@ -453,6 +457,10 @@ describe("dialog messages", () => {
         symlinks: [],
         miseLocal: { status: "created", file: "/work/var-work/mise.local.toml" },
         miseTrust: { status: "skipped", message: "not trusted" },
+        worktrees: [
+          { from: "/work/other", to: "/work/var-work/other" },
+          { from: "/work/var-work/_v-feature", to: "/work/var-work/_v-feature" },
+        ],
       },
     });
     const { command, page } = setup(() => laid);
@@ -462,6 +470,8 @@ describe("dialog messages", () => {
 
     const message = showInformationMessage.mock.calls[0]?.[0] as string;
     expect(message).toContain("Keeping /work/var-work and moving the checkout into shop-api");
+    expect(message).toContain("Moving worktree /work/other to /work/var-work/other");
+    expect(message).toContain("Keeping worktree /work/var-work/_v-feature");
     expect(openTextDocument).toHaveBeenCalledWith("/work/var-work/shop-api/variants.yaml");
   });
 

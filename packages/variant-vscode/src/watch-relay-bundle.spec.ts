@@ -14,7 +14,7 @@ describe("bundled watch relay", () => {
     const directory = realpathSync(mkdtempSync(join("/tmp", "variant-watch-relay-")));
     const outfile = join(directory, "watch-relay.js");
     writeFileSync(join(directory, "package.json"), JSON.stringify({ type: "module" }));
-    let started: ReturnType<typeof Bun.spawn> | undefined;
+    let started: Bun.Subprocess<"pipe" | Blob, "pipe", "pipe"> | undefined;
     try {
       await buildBundle(builds.watchRelayBundle as BuildOptions, outfile);
       const plan = {
@@ -65,7 +65,7 @@ describe("bundled watch relay", () => {
     const outfile = join(directory, "watch-relay.js");
     const logPath = join(directory, "watch.log");
     writeFileSync(join(directory, "package.json"), JSON.stringify({ type: "module" }));
-    let started: ReturnType<typeof Bun.spawn> | undefined;
+    let started: Bun.Subprocess<"pipe" | Blob, "pipe", "pipe"> | undefined;
     try {
       await buildBundle(builds.watchRelayBundle as BuildOptions, outfile);
       const plan = {
@@ -104,7 +104,7 @@ describe("bundled watch relay", () => {
     const worktree = join(project, "_v-demo");
     const stateDir = join(project, ".cache", "variants");
     const stateFile = join(stateDir, "demo.yaml");
-    let started: ReturnType<typeof Bun.spawn> | undefined;
+    let started: Bun.Subprocess<"pipe" | Blob, "pipe", "pipe"> | undefined;
     let fe: number | undefined;
     try {
       mkdirSync(bundle);
@@ -187,7 +187,7 @@ const buildBundle = async (options: BuildOptions, outfile: string): Promise<void
 };
 
 const firstLine = async (
-  proc: ReturnType<typeof Bun.spawn>,
+  proc: Bun.Subprocess<"pipe" | Blob, "pipe", "pipe">,
   timeoutMs: number,
 ): Promise<{ line: string; stderr: string }> => {
   const reader = proc.stdout.getReader();

@@ -55,6 +55,16 @@ describe("global flags in help", () => {
     }
   });
 
+  it("lists --chat-phase <phase> directly after the slug", async () => {
+    for (const args of [["--help"], ["watch", "--help"], ["list", "--help"]]) {
+      const globals = section((await runCli(args)).stdout, "Global flags");
+      const slug = globals.findIndex((line) => /-s, --slug\s+<slug>/.test(line));
+
+      expect(globals[slug + 1]).toMatch(/--chat-phase\s+<phase>/);
+      expect(globals.join("\n")).toContain("start-done");
+    }
+  });
+
   it("puts the global flags section after the flags of the command", async () => {
     const help = (await runCli(["watch", "--help"])).stdout.toLowerCase();
 

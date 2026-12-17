@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { MiseFailure, VariantUpdate } from "variant-api";
 import { resolveMiseBinary } from "variant-config";
@@ -15,6 +15,7 @@ const { createWebviewViewStub } = vscode as unknown as {
 };
 
 import { miseBinPathSetting, registerOnboardingFlow } from "./onboarding.ts";
+import { mockHost } from "./test/mock-host.ts";
 import { loadVariantClient } from "./variants-client.ts";
 import { createVariantsStore } from "./variants-store.ts";
 import type { VariantsView } from "./variants-view.ts";
@@ -27,7 +28,7 @@ const showQuickPick = spyOn(vscode.window, "showQuickPick");
 const registerProvider = spyOn(vscode.window, "registerWebviewViewProvider");
 const executeCommand = spyOn(vscode.commands, "executeCommand");
 // Spy the shared configuration object. Replacing `getConfiguration` hides `configuration.update` from other files.
-const getSetting = spyOn(vscode.configuration, "get");
+const getSetting = spyOn(mockHost.configuration, "get");
 
 let root: string;
 
@@ -163,11 +164,11 @@ describe("onboarding flow", () => {
       },
       adoption: async () => ({ status: "detected", label: "postgres+vite" }),
     });
-    executeCommand.mockImplementation(async (id: string) => {
+    executeCommand.mockImplementation((async (id: string) => {
       if (id.endsWith(".focus")) {
         order.push(id);
       }
-    });
+    }) as never);
     showInformationMessage.mockImplementation((async () => {
       order.push("info");
       return undefined;
@@ -383,6 +384,72 @@ describe("onboarding flow", () => {
     expect(html).toContain("This folder is already the main checkout of a workspace.");
   });
 
+  it("moves a linked worktree when Initialize migrates the workspace", async () => {
+    const parent = realpathSync(mkdtempSync(join("/tmp", "variant-flow-move-")));
+    const checkout = join(parent, "var-work");
+    const other = join(parent, "other");
+    const opened: string[] = [];
+    let command: (() => Promise<void>) | undefined;
+    const register = spyOn(vscode.commands, "registerCommand").mockImplementation(((
+      id: string,
+      callback: () => Promise<void>,
+    ) => {
+      if (id === "variant.onboardingInit") {
+        command = callback;
+      }
+      return { dispose: () => {} };
+    }) as never);
+    const openDoc = spyOn(vscode.workspace, "openTextDocument").mockImplementation((async (target: unknown) => {
+      opened.push(String(target));
+      return {};
+    }) as never);
+    try {
+      execFileSync("git", ["init", "-q", "-b", "main", checkout]);
+      execFileSync("git", ["-C", checkout, "config", "user.email", "variant@example.test"]);
+      execFileSync("git", ["-C", checkout, "config", "user.name", "Variant Tests"]);
+      execFileSync("git", ["-C", checkout, "remote", "add", "origin", "git@github.com:acme/shop-api.git"]);
+      execFileSync("git", ["-C", checkout, "commit", "-q", "--allow-empty", "-m", "initial"]);
+      execFileSync("git", ["-C", checkout, "worktree", "add", "-q", "-b", "feature", other]);
+      writeFileSync(join(other, "notes.txt"), "draft\n");
+      const fed = view();
+      fed.view.loadClient = loadVariantClient(checkout);
+      const context = {
+        subscriptions: [] as { dispose: () => void }[],
+        extensionUri: vscode.Uri.file("/ext"),
+        workspaceState: { get: () => undefined, update: async () => {} },
+      } as unknown as vscode.ExtensionContext;
+      registerOnboardingFlow(context, { root: checkout, view: fed.view, nonce: () => "N0NCE" });
+      const page = createWebviewViewStub("variant.onboarding");
+      (registerProvider.mock.calls.at(-1)?.[1] as { resolveWebviewView: (view: unknown) => void }).resolveWebviewView(
+        page.view,
+      );
+
+      await command?.();
+      await page.send({
+        type: "init",
+        prefix: "_v-",
+        file: true,
+        gitignore: true,
+        mise: false,
+        bootstrap: "yes",
+        symlinks: "",
+        mainDir: "shop-api",
+        miseTrust: "no",
+      });
+
+      expect(existsSync(join(checkout, "other", "notes.txt"))).toBe(true);
+      expect(existsSync(other)).toBe(false);
+      execFileSync("git", ["-C", join(checkout, "other"), "status"], { stdio: "ignore" });
+      expect(existsSync(checkout)).toBe(true);
+      expect(existsSync(join(checkout, ".git"))).toBe(false);
+      expect(opened).toContain(join(checkout, "shop-api", "variants.yaml"));
+    } finally {
+      register.mockRestore();
+      openDoc.mockRestore();
+      rmSync(parent, { recursive: true, force: true });
+    }
+  });
+
   it("lists unrelated child checkouts and does not init until one is chosen", async () => {
     const parent = realpathSync(mkdtempSync(join("/tmp", "variant-flow-choice-")));
     const workspace = join(parent, "vw");
@@ -392,7 +459,7 @@ describe("onboarding flow", () => {
     const watched: string[] = [];
     let appPath = app;
     let otherPath = other;
-    showQuickPick.mockImplementation(() => new Promise(() => {}) as ReturnType<typeof vscode.window.showQuickPick>);
+    showQuickPick.mockImplementation((() => new Promise(() => {})) as never);
     try {
       mkdirSync(workspace);
       execFileSync("git", ["init", "-q", "-b", "main", app]);
@@ -435,7 +502,7 @@ describe("onboarding flow", () => {
       rmSync(parent, { recursive: true, force: true });
     }
 
-    expect([...(showQuickPick.mock.calls[0]?.[0] as string[])].sort()).toEqual([appPath, otherPath].sort());
+    expect([...(showQuickPick.mock.calls[0]?.[0] as unknown as string[])].sort()).toEqual([appPath, otherPath].sort());
     expect(cwd).toEqual([]);
     expect(watched).toEqual([]);
   });
@@ -608,7 +675,10 @@ describe("onboarding flow", () => {
     await settle();
 
     expect(showErrorMessage.mock.calls.filter((call) => String(call[0]).startsWith("Mise failed"))).toHaveLength(1);
-    expect(showErrorMessage.mock.calls[0]).toEqual(["Mise failed in /proj: mise.toml is not trusted", "Trust"]);
+    expect(showErrorMessage.mock.calls[0] as unknown).toEqual([
+      "Mise failed in /proj: mise.toml is not trusted",
+      "Trust",
+    ]);
     expect(trusted).toEqual(["/proj"]);
     expect(showInformationMessage).toHaveBeenCalledWith("Trusted the Mise configuration of /proj");
     expect(starts).toHaveLength(2);
@@ -621,6 +691,6 @@ describe("onboarding flow", () => {
     publish({ records: [], error: "bad", mise: { directory: "/proj", detail: "invalid TOML", untrusted: false } });
     await settle();
 
-    expect(showErrorMessage.mock.calls[0]).toEqual(["Mise failed in /proj: invalid TOML"]);
+    expect(showErrorMessage.mock.calls[0] as unknown).toEqual(["Mise failed in /proj: invalid TOML"]);
   });
 });

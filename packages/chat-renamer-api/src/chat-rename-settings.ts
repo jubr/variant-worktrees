@@ -1,9 +1,12 @@
 import {
   type AwakeWhen,
+  CHAT_PROVIDERS,
+  type ChatProvider,
   DEFAULT_AWAKE_CMD,
   DEFAULT_AWAKE_GRACE_DELAY_SECS,
   DEFAULT_AWAKE_WHEN,
   DEFAULT_HOOK_SCOPE,
+  DEFAULT_PROVIDERS_ENABLED,
   DEFAULT_RENAME_EXISTING_DAYS,
   DEFAULT_TITLE_EVENT_PROMPT_LINES,
   DEFAULT_TRIGGER,
@@ -12,6 +15,7 @@ import {
   isAwakeCmd,
   isAwakeGraceDelaySecs,
   isAwakeWhen,
+  isChatProvider,
   isHookScope,
   isPromptLineLimit,
   isRenameExistingDays,
@@ -23,13 +27,17 @@ import { DEFAULT_ACTIVATION_PATTERNS } from "./chat-rename-patterns";
 
 /** The defaults live in chat-renamer-config, which owns the full set of options. */
 export {
+  CHAT_PROVIDERS,
+  type ChatProvider,
   DEFAULT_AWAKE_CMD,
   DEFAULT_AWAKE_GRACE_DELAY_SECS,
   DEFAULT_AWAKE_WHEN,
+  DEFAULT_PROVIDERS_ENABLED,
   DEFAULT_RENAME_EXISTING_DAYS,
   DEFAULT_TITLE_EVENT_PROMPT_LINES,
   DEFAULT_WORKTREE_PREFIXES,
   type HookScope,
+  isChatProvider,
 };
 
 export type ChatRenameTrigger = Trigger;

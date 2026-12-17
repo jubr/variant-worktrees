@@ -11,6 +11,7 @@ import type {
   WatchReport,
   WatchResult,
 } from "variant-api";
+import { worktreeLayoutLines } from "variant-api";
 import { stringify } from "yaml";
 import { formatDuration } from "./duration.js";
 import { formatTable } from "./table.js";
@@ -23,6 +24,8 @@ export interface TextOptions {
   verbose?: boolean;
   /** Color the config text. Other commands ignore it. */
   color?: boolean;
+  /** The main checkout of the repository: `create`, `up` and `watch` show it under `worktree:`; other commands ignore it. */
+  maintree?: string;
 }
 
 const isScalar = (value: unknown): boolean => value === null || typeof value !== "object";
@@ -190,10 +193,17 @@ const watches = (all: Readonly<Record<string, WatchReport | WatchFacts>>): strin
 
 const outputOf = (output: string): string[] => (output.trim() === "" ? [] : ["", ...output.trimEnd().split("\n")]);
 
+/** The `maintree:` pair; left out when it is the worktree itself (the `main` variant) or unknown. */
+const maintreePair = (worktree: string | undefined, maintree: string | undefined): [string, string | undefined] => [
+  "maintree",
+  maintree === worktree ? undefined : maintree,
+];
+
 /** The facts of one variant: the layout of `create`, and the base of the other record layouts. */
-const recordPairs = (record: VariantRecord): string[] => [
+const recordPairs = (record: VariantRecord, maintree?: string): string[] => [
   ...pairs([
     ["worktree", record.worktree],
+    ...(maintree === undefined ? [] : [maintreePair(record.worktree, maintree)]),
     ["database", record.database],
     // the schema line adds nothing when the database line already ends with it (a MySQL database per variant)
     ["schema", record.type === "sqlite" || record.database?.endsWith(record.target) ? undefined : record.target],
@@ -218,10 +228,11 @@ const statusBlock = (record: VariantRecord): string[] => {
   ];
 };
 
-const started = (result: UpResult | WatchResult): string[] => [
+const started = (result: UpResult | WatchResult, maintree?: string): string[] => [
   `Started ${result.slug} (${result.mode})`,
   ...pairs([
     ["worktree", result.worktree],
+    ...(maintree === undefined ? [] : [maintreePair(result.worktree, maintree)]),
     ["target", result.target],
   ]),
   ...watches(result.watches),
@@ -273,6 +284,7 @@ const initLines = (result: InitResult): string[] => {
   const layout = result.layout;
   return [
     `Keeping ${root} and moving the checkout into ${basename(main)}`,
+    ...worktreeLayoutLines(layout?.worktrees ?? []),
     ...(layout?.symlinks ?? []).flatMap((link) =>
       renderBootstrapProgress(
         {
@@ -361,19 +373,19 @@ const layouts: Record<string, (result: never, options: TextOptions) => string[] 
   list: (records: VariantRecord[], { variantRoot, verbose }) =>
     verbose ? records.map((record) => statusBlock(record).join("\n")).join("\n\n") : formatTable(records, variantRoot),
   status: (record: VariantRecord) => statusBlock(record),
-  create: (record: VariantRecord) => [`Created ${record.slug}`, ...recordPairs(record)],
+  create: (record: VariantRecord, { maintree }) => [`Created ${record.slug}`, ...recordPairs(record, maintree)],
   provision: (result: { slug: string; commands: string[]; output: string }) => [
     `Provisioned ${result.slug}`,
     ...result.commands.map((command) => `+ ${command}`),
     ...outputOf(result.output),
   ],
-  up: (result: UpResult) => [
-    ...started(result),
+  up: (result: UpResult, { maintree }) => [
+    ...started(result, maintree),
     ...section("containers", pad(result.containers.map(({ key, name, port }) => [key, `port ${port}`, name]))),
     ...outputOf(result.output),
   ],
-  watch: (result: WatchResult) => [
-    ...started(result),
+  watch: (result: WatchResult, { maintree }) => [
+    ...started(result, maintree),
     ...section("processes", pad(result.processes.map(({ key, pid, command }) => [key, `pid ${pid}`, command]))),
     ...(result.exitCode === 0 ? [] : pairs([["exit code", result.exitCode]])),
     ...outputOf(result.output),

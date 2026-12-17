@@ -55,6 +55,34 @@ describe("command sections", () => {
   });
 });
 
+describe("onWorktree hook", () => {
+  const hook = (): void => undefined;
+
+  it("passes through the args of create, provision, up and watch like onStarted", async () => {
+    for (const name of ["create", "provision", "up", "watch"]) {
+      const { client, calls } = recordingClient();
+
+      await definition(name).execute(client, { slug: "demo", onWorktree: hook });
+
+      expect(calls[0]?.[2]).toMatchObject({ onWorktree: hook });
+    }
+  });
+
+  it("is no declared argument, so MCP tools and webview forms never offer it", () => {
+    for (const command of commands) {
+      expect(command.args.map((arg) => arg.name)).not.toContain("onWorktree");
+    }
+  });
+
+  it("is left out of the options when the args do not carry a function", async () => {
+    const { client, calls } = recordingClient();
+
+    await definition("create").execute(client, { slug: "demo", onWorktree: "yes" });
+
+    expect(calls[0]?.[2]).not.toHaveProperty("onWorktree");
+  });
+});
+
 describe("command registry", () => {
   it("contains the lifecycle, runtime and config commands and no destroy or switch", () => {
     expect(commands.map((command) => command.name)).toEqual([
@@ -292,16 +320,20 @@ describe("command registry", () => {
     expect(definition("watch").mcpFixed).toEqual({ detach: true });
   });
 
-  it("is not wired to the editor socket in the CLI or the MCP server", () => {
-    const sources = [
+  it("keeps lifecycle commands off the editor socket", () => {
+    const libraryAndCli = [
       new URL("./commands.ts", import.meta.url),
       new URL("./index.ts", import.meta.url),
       new URL(import.meta.resolve("variant-cli/bundle")),
-      new URL(import.meta.resolve("variant-mcp/bundle")),
     ]
       .map((url) => readFileSync(url, "utf8"))
       .join("\n");
 
-    expect(sources).not.toContain("variant-ipc");
+    expect(libraryAndCli).not.toContain("variant-ipc");
+
+    const mcp = readFileSync(new URL(import.meta.resolve("variant-mcp/bundle")), "utf8");
+    const chatEmojiImport = 'import { requestChatEmoji } from "variant-ipc";';
+    expect(mcp).toContain(chatEmojiImport);
+    expect(mcp.replace(chatEmojiImport, "")).not.toContain("variant-ipc");
   });
 });

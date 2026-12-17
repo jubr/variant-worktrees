@@ -16,15 +16,16 @@ const framedMark = treeIconSvg({ mark: markSvg });
 
 /** `loading~spin` stays a theme icon. Every other variant row is the light-gray framed mark. */
 const iconKind = (iconPath: vscode.TreeItem["iconPath"]): string => {
-  if (iconPath !== undefined && "id" in iconPath) {
+  if (iconPath !== undefined && typeof iconPath !== "string" && "id" in iconPath) {
     return iconPath.id;
   }
-  if (iconPath === undefined || !("fsPath" in iconPath)) {
+  if (iconPath === undefined || typeof iconPath === "string" || !("fsPath" in iconPath)) {
     return "";
   }
   return readFileSync(iconPath.fsPath, "utf8") === framedMark ? "mark" : "other";
 };
 
+import { mockHost } from "./test/mock-host.ts";
 import { type ActivityLog, registerVariantsView, type ViewDeps } from "./variants-view.ts";
 
 const registerCommand = spyOn(vscode.commands, "registerCommand");
@@ -154,7 +155,7 @@ describe("Variants view registration", () => {
     };
     const tree = createTreeView.mock.calls[0]?.[1] as { treeDataProvider: unknown };
 
-    expect(provider).toBe(tree.treeDataProvider);
+    expect(provider as unknown).toBe(tree.treeDataProvider);
     const running = provider.provideFileDecoration(vscode.Uri.from({ scheme: "variant-row", path: "/demo" }));
     expect(running?.badge).toBe("🟢");
     expect(running?.color).toBeUndefined();
@@ -182,14 +183,14 @@ describe("Variants view registration", () => {
         throw new Error("no demo");
       }
       const iconPath = tree.treeDataProvider.getTreeItem(found).iconPath;
-      if (iconPath === undefined || !("fsPath" in iconPath)) {
+      if (iconPath === undefined || typeof iconPath === "string" || !("fsPath" in iconPath)) {
         return "";
       }
       return readFileSync(iconPath.fsPath, "utf8");
     };
 
     expect(svg()).toBe(treeIconSvg({ mark: markSvg, theme: "dark" }));
-    vscode.window.changeActiveColorTheme(vscode.ColorThemeKind.Light);
+    mockHost.window.changeActiveColorTheme(vscode.ColorThemeKind.Light);
 
     expect(refreshed).toBe(1);
     expect(svg()).toBe(treeIconSvg({ mark: markSvg, theme: "light" }));
@@ -322,7 +323,7 @@ describe("inline actions", () => {
     const fetchSpy = spyOn(globalThis, "fetch").mockImplementation(((input: string | URL | Request) => {
       fetched.push(String(input));
       return pendingBody.then((code) => new Response(null, { status: code }));
-    }) as typeof fetch);
+    }) as unknown as typeof fetch);
     const realKill = process.kill.bind(process);
     const killSpy = spyOn(process, "kill").mockImplementation(((pid: number, signal?: number | NodeJS.Signals) => {
       if (signal === 0) {
@@ -410,7 +411,7 @@ describe("inline actions", () => {
         return beBody.then((code) => new Response(null, { status: code }));
       }
       return Promise.resolve(new Response(null, { status: 200 }));
-    }) as typeof fetch);
+    }) as unknown as typeof fetch);
     const realKill = process.kill.bind(process);
     const killSpy = spyOn(process, "kill").mockImplementation(((pid: number, signal?: number | NodeJS.Signals) => {
       if (signal === 0) {
@@ -518,7 +519,7 @@ describe("inline actions", () => {
         return new Promise(() => {});
       }
       return Promise.resolve(new Response(null, { status: 200 }));
-    }) as typeof fetch);
+    }) as unknown as typeof fetch);
     const realKill = process.kill.bind(process);
     const killSpy = spyOn(process, "kill").mockImplementation(((pid: number, signal?: number | NodeJS.Signals) => {
       if (signal === 0) {
@@ -602,7 +603,9 @@ describe("inline actions", () => {
 
   it("leaves the loading icon when the pid dies before the ready path returns 200", async () => {
     const url = "http://demo.vw.localhost:62100";
-    const fetchSpy = spyOn(globalThis, "fetch").mockImplementation((() => new Promise(() => {})) as typeof fetch);
+    const fetchSpy = spyOn(globalThis, "fetch").mockImplementation(
+      (() => new Promise(() => {})) as unknown as typeof fetch,
+    );
     let alive = true;
     const realKill = process.kill.bind(process);
     const killSpy = spyOn(process, "kill").mockImplementation(((pid: number, signal?: number | NodeJS.Signals) => {
@@ -678,7 +681,7 @@ describe("inline actions", () => {
     const fetchSpy = spyOn(globalThis, "fetch").mockImplementation((async (input: string | URL | Request) => {
       fetched.push(String(input));
       return new Response(null, { status: 200 });
-    }) as typeof fetch);
+    }) as unknown as typeof fetch);
     const realKill = process.kill.bind(process);
     const killSpy = spyOn(process, "kill").mockImplementation(((pid: number, signal?: number | NodeJS.Signals) => {
       if (signal === 0) {
@@ -730,7 +733,7 @@ describe("inline actions", () => {
     const fetchSpy = spyOn(globalThis, "fetch").mockImplementation((async (input: string | URL | Request) => {
       fetched.push(String(input));
       return new Response(null, { status: 200 });
-    }) as typeof fetch);
+    }) as unknown as typeof fetch);
     const realKill = process.kill.bind(process);
     const killSpy = spyOn(process, "kill").mockImplementation(((pid: number, signal?: number | NodeJS.Signals) => {
       if (signal === 0) {
@@ -789,7 +792,7 @@ describe("inline actions", () => {
     const fetchSpy = spyOn(globalThis, "fetch").mockImplementation((async (input: string | URL | Request) => {
       fetched.push(String(input));
       return new Response(null, { status: 200 });
-    }) as typeof fetch);
+    }) as unknown as typeof fetch);
     const realKill = process.kill.bind(process);
     const killSpy = spyOn(process, "kill").mockImplementation(((pid: number, signal?: number | NodeJS.Signals) => {
       if (signal === 0) {
@@ -851,7 +854,7 @@ describe("inline actions", () => {
       fetched.push(String(input));
       calls += 1;
       return new Response(null, { status: calls === 1 ? 503 : 200 });
-    }) as typeof fetch);
+    }) as unknown as typeof fetch);
     const realKill = process.kill.bind(process);
     const killSpy = spyOn(process, "kill").mockImplementation(((pid: number, signal?: number | NodeJS.Signals) => {
       if (signal === 0) {
@@ -973,7 +976,7 @@ describe("inline actions", () => {
 
     const pending = command("variant.implodeDirty")(node("demo"));
 
-    expect(showWarningMessage.mock.calls).toEqual([
+    expect(showWarningMessage.mock.calls as unknown[]).toEqual([
       ["Clean implode failed, do you want to `--force`?", "Cancel", "Force"],
     ]);
     expect(fake.calls).toEqual([]);
@@ -1016,7 +1019,7 @@ describe("inline actions", () => {
       const reportAt = seen.findIndex((entry) => entry.includes("\x1b[32m+export const added = true;\x1b[0m"));
       expect(reportAt).toBeGreaterThanOrEqual(0);
       expect(seen.indexOf("dialog")).toBeGreaterThan(reportAt);
-      expect(showWarningMessage.mock.calls).toEqual([
+      expect(showWarningMessage.mock.calls as unknown[]).toEqual([
         ["Clean implode failed, do you want to `--force`?", "Cancel", "Force"],
       ]);
       expect(fake.calls).toEqual([]);
@@ -1039,7 +1042,7 @@ describe("inline actions", () => {
 
     await command("variant.implodeDirty")(node("demo"));
 
-    expect(showWarningMessage.mock.calls).toEqual([
+    expect(showWarningMessage.mock.calls as unknown[]).toEqual([
       ["Clean implode failed, do you want to `--force`?", "Cancel", "Force"],
     ]);
     expect(fake.calls).toEqual([]);
@@ -1059,7 +1062,7 @@ describe("inline actions", () => {
 
     await command("variant.implodeDirty")(node("demo"));
 
-    expect(showWarningMessage.mock.calls).toEqual([
+    expect(showWarningMessage.mock.calls as unknown[]).toEqual([
       ["Clean implode failed, do you want to `--force`?", "Cancel", "Force"],
     ]);
     expect(fake.calls).toEqual([]);
@@ -1074,7 +1077,7 @@ describe("inline actions", () => {
 
     await command("variant.implodeDirty")(node("demo"));
 
-    expect(showWarningMessage.mock.calls).toEqual([
+    expect(showWarningMessage.mock.calls as unknown[]).toEqual([
       ["Clean implode failed, do you want to `--force`?", "Cancel", "Force"],
     ]);
     expect(fake.calls).toEqual([{ name: "implode", slug: "demo", options: expect.objectContaining({ force: true }) }]);
@@ -1386,7 +1389,7 @@ describe("manifest contributions", () => {
   };
 
   it("stores the sort chosen from the menu", async () => {
-    const update = spyOn(vscode.configuration, "update");
+    const update = spyOn(mockHost.configuration, "update");
     const { command } = await open();
 
     await command("variant.sort.createdAsc")();
@@ -2025,7 +2028,7 @@ describe("section startup", () => {
   it("leaves the section when auto-expand is off", async () => {
     const folder = project();
     folder.put("variants.yaml", "variant: {}\n");
-    const get = spyOn(vscode.configuration, "get");
+    const get = spyOn(mockHost.configuration, "get");
     get.mockImplementation((key: string) => (key === "autoExpand" ? false : undefined));
     try {
       registerVariantsView(context(), {

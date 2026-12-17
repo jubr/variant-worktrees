@@ -14,8 +14,9 @@ import {
 } from "chat-renamer-api";
 import * as vscode from "vscode";
 
+import type { ClaudeHost } from "./claude-code/host";
 import { chooseActiveChat, selectionType } from "./cursor/active-chat";
-import { resolveChatRenameDeps } from "./cursor/cursor-host";
+import { isCursorHost, resolveChatRenameDeps } from "./cursor/cursor-host";
 import { orderedSelectedComposers } from "./cursor/selected-composers";
 import { cursorStateDbPath } from "./cursor/state-db";
 import type { ExistingChatsRunner } from "./existing-chats";
@@ -36,7 +37,11 @@ const logged =
 
 /**
  * Registers the `renameChat(id, title)`, `renameChatFromPrompt(id, prompt)`, `renameExistingChats()`,
- * `renameActiveChat()` and `setChatEmoji(id, emoji)` commands under `names`.
+ * `renameActiveChat()` and `setChatEmoji(id, emoji)` commands under `names`. With `claude`, an id that is a Claude Code
+ * session is handled by it while the provider `Claude Code Extension` is on, and the active chat and the existing-chats
+ * pass include those sessions.
+ *
+ * Specification: openspec/specs/chat-renamer/claude-code-commands/spec.md
  */
 export const registerRenameChatCommands = (
   context: vscode.ExtensionContext,
@@ -45,6 +50,7 @@ export const registerRenameChatCommands = (
   names: ChatRenamerNames,
   existing: ExistingChatsRunner,
   readFirstPrompt?: (sessionId: string) => Promise<FirstPrompt | undefined>,
+  claude?: ClaudeHost,
 ): vscode.Disposable[] => {
   const disabled = (): boolean => {
     if (readSettings(names.configSection).enabled) {
@@ -53,6 +59,8 @@ export const registerRenameChatCommands = (
     void vscode.window.showWarningMessage(`Chat renaming is off: ${names.configSection}.enable=false.`);
     return true;
   };
+  const claudeSession = async (id: string): Promise<ClaudeHost["commands"] | undefined> =>
+    claude !== undefined && (await claude.commands.has(id)) ? claude.commands : undefined;
   const readPrompt = (sessionId: string) =>
     readFirstPromptWithRetry(() => {
       if (readFirstPrompt) {
@@ -69,15 +77,23 @@ export const registerRenameChatCommands = (
         if (disabled()) {
           return false;
         }
+        const session = await claudeSession(id);
+        if (session !== undefined) {
+          return session.rename(id, title);
+        }
         log.info(`rename ${id}: explicit title; title ${JSON.stringify(title)}`);
         return renameChat(resolveChatRenameDeps(context), id, title);
       }),
     ),
     vscode.commands.registerCommand(
       names.renameChatFromPrompt,
-      logged(log, "renameChatFromPrompt", (id: string, prompt: string) => {
+      logged(log, "renameChatFromPrompt", async (id: string, prompt: string) => {
         if (disabled()) {
           return false;
+        }
+        const session = await claudeSession(id);
+        if (session !== undefined) {
+          return session.renameFromPrompt(id, prompt);
         }
         return renameChatFromPrompt(resolveChatRenameDeps(context), id, prompt, options);
       }),
@@ -88,20 +104,38 @@ export const registerRenameChatCommands = (
         if (disabled()) {
           return { kind: "off" };
         }
-        const outcome = await existing.run("command", { ignoreRecord: true });
-        if (outcome.kind === "off") {
-          void vscode.window.showWarningMessage(
-            `Renaming existing chats is off: ${outcome.setting}. Set ${existing.settingName} to a number of days above 0.`,
-          );
-        } else if (outcome.kind === "failed") {
-          void vscode.window.showErrorMessage(`Renaming existing chats failed (${outcome.setting}): ${outcome.error}`);
-        } else {
-          const { examined, renamed, failed } = outcome.result;
+        const cursorOn = claude === undefined || (claude.providers()["Cursor/Grok Build IDE"] && isCursorHost());
+        const outcomes = [
+          ...(cursorOn ? [await existing.run("command", { ignoreRecord: true })] : []),
+          ...(claude?.providerOn() ? [await claude.existing.run("command", { ignoreRecord: true })] : []),
+        ];
+        const failed = outcomes.find((outcome) => outcome.kind === "failed");
+        const totals = { examined: 0, renamed: 0, failed: 0 };
+        let setting: string | undefined;
+        for (const outcome of outcomes) {
+          setting ??= outcome.setting;
+          if (outcome.kind === "done") {
+            totals.examined += outcome.result.examined;
+            totals.renamed += outcome.result.renamed.length;
+            totals.failed += outcome.result.failed.length;
+          }
+        }
+        const done = outcomes.some((outcome) => outcome.kind === "done");
+        if (failed?.kind === "failed") {
+          void vscode.window.showErrorMessage(`Renaming existing chats failed (${failed.setting}): ${failed.error}`);
+        } else if (done) {
           void vscode.window.showInformationMessage(
-            `Existing chats (${outcome.setting}): examined ${examined}, renamed ${renamed.length}, failed ${failed.length}.`,
+            `Existing chats (${setting}): examined ${totals.examined}, renamed ${totals.renamed}, failed ${totals.failed}.`,
+          );
+        } else {
+          void vscode.window.showWarningMessage(
+            `Renaming existing chats is off: ${setting ?? existing.settingName}. Set ${existing.settingName} to a number of days above 0.`,
           );
         }
-        return outcome.kind === "done" ? { renamed: outcome.result.renamed.length } : { kind: outcome.kind };
+        if (done) {
+          return { renamed: totals.renamed };
+        }
+        return { kind: failed ? "failed" : "off" };
       }),
     ),
     vscode.commands.registerCommand(
@@ -111,6 +145,23 @@ export const registerRenameChatCommands = (
           return false;
         }
         const active = log.child("active-chat");
+        const notRenamed = (reason: string, notice: string): false => {
+          active.warn("not renamed", { reason });
+          void vscode.window.showWarningMessage(notice);
+          return false;
+        };
+        const renameClaudeSession = async (): Promise<boolean> => {
+          const outcome = await (claude as ClaudeHost).commands.renameActive();
+          if (outcome.kind === "renamed") {
+            return true;
+          }
+          return outcome.kind === "none"
+            ? notRenamed(outcome.reason, "No chat found: no Claude Code session of this window is listed.")
+            : notRenamed(outcome.reason, `This chat was not renamed: ${outcome.reason}`);
+        };
+        if (claude?.providerOn() && !isCursorHost()) {
+          return renameClaudeSession();
+        }
         const selected = await orderedSelectedComposers();
         const deps = resolveChatRenameDeps(context);
         const sessions = await listChatCatalog(deps).then(
@@ -127,13 +178,11 @@ export const registerRenameChatCommands = (
           chats: choice.chats.map((chat) => ({ id: chat.sessionId, title: chat.title, updatedAt: chat.updatedAt })),
         });
         active.trace("chosen", { session: choice.id, rule: choice.rule });
-        const notRenamed = (reason: string, notice: string): false => {
-          active.warn("not renamed", { reason });
-          void vscode.window.showWarningMessage(notice);
-          return false;
-        };
         const id = choice.id ?? "";
         if (id.length === 0) {
+          if (claude?.providerOn()) {
+            return renameClaudeSession();
+          }
           return notRenamed("no chat found", "No chat found: none is selected and Cursor lists no chats.");
         }
         const title = sessions.find((session) => session.sessionId === id)?.title;
@@ -176,7 +225,10 @@ export const registerRenameChatCommands = (
           write(`setChatEmoji(${shown}) -> false`);
           return false;
         }
-        const result = await setChatEmoji(resolveChatRenameDeps(context), id, emoji);
+        const session = await claudeSession(id);
+        const result = session
+          ? await session.setEmoji(id, emoji)
+          : await setChatEmoji(resolveChatRenameDeps(context), id, emoji);
         write(`setChatEmoji(${shown}) -> ${JSON.stringify(result ?? null)}`);
         return result;
       } catch (error) {

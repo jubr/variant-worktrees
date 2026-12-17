@@ -18,6 +18,7 @@ import { warnWhenBunDiffers } from "./mise-bun.js";
 import type { OperationContext } from "./operations/types.js";
 import { logToStderr } from "./ready.js";
 import { commandEnvironment, expandEnv, expandSetting, type VariantRun } from "./run-context.js";
+import type { OnWorktree } from "./types.js";
 
 export interface ProvisionOptions {
   /** Git commit-ish a newly created variant branch starts at. Omitted, the branch starts at `variant.baseBranch`. */
@@ -32,6 +33,8 @@ export interface ProvisionOptions {
   reprovision?: boolean;
   /** `bg` installs Mise in the background, `sync` waits, `no` skips. Omitted means `bg`. */
   miseInstall?: "bg" | "sync" | "no";
+  /** Called once the worktree exists, before Mise install and provisioning. */
+  onWorktree?: OnWorktree;
 }
 
 export interface ProvisionResult {

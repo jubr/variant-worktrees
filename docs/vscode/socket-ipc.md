@@ -18,23 +18,47 @@ The success response line is the handler's return value, with no extra envelope.
 
 `resolveMainVscodeDir` returns the absolute path of the main checkout `.vscode` directory.
 It does not create that directory and it does not append a file name.
-The socket file is `variant-worktrees.sock` inside the directory `resolveMainVscodeDir` returns.
+The socket file is `vw.sock` inside the directory `resolveMainVscodeDir` returns.
+That is the first of up to three socket paths; see [Fallback paths](#fallback-paths).
 
 A `.vscode` directory inside a `_v-*` worktree is never that directory.
 A package `.vscode` that has no `settings.json` loses to the main checkout `.vscode` when that directory contains `settings.json`.
+
+## Fallback paths
+
+A Unix socket path holds at most 103 characters on macOS, and the Node of the editor refuses a longer one.
+A start directory therefore maps to an ordered list of socket paths, and the same list for every process of one user:
+
+1. `{resolveMainVscodeDir}/vw.sock`
+2. `$TMPDIR/variant-worktrees/vw-<hash>.sock`, only when `$TMPDIR` is set and names another location than the third path.
+   It is a late candidate and not one to rely on: `$TMPDIR` differs between CI jobs, sandboxes and shells, so a process with another `$TMPDIR` does not find a socket bound here.
+3. `vw-<hash>.sock` in the directory `variant-worktrees` of the platform's temporary location: `/tmp` on macOS and Linux, `AppData\Local\Temp` of the home directory on Windows.
+   It does not depend on any environment variable.
+
+`<hash>` is the first 12 hexadecimal digits of the SHA-256 of the `resolveMainVscodeDir` result.
+
+The extension binds the first path that works and tries the next one when a bind fails, for example because the path is too long.
+Each skipped path is a warning in the Variant Worktrees log channel, naming the path, the reason and the next candidate.
+When no path binds, the channel has one error naming all of them, and the activation goes on without a socket.
+A path where another listener already accepts connections is not skipped; the start fails there.
+A directory outside `.vscode` is created for its owner only, and an existing one is used only when it belongs to you and allows no access to group or others.
+The CLI and the MCP server connect to the first path of the list that accepts a connection; an editor that is not running is not a warning.
+
+An extension that binds `vw.sock` or a fallback path is not found by a `variant` command from before this change, which looks for the older file name.
+The extension warns when the `variant` command that Mise provides for the workspace is older than the first release that knows the new paths, with a `mise upgrade` button.
 
 ## Linked checkout
 
 The container's `AGENTS.md` is a symlink to the main checkout, and the container `.vscode` entry is a symlink to the same `.vscode` directory.
 For a worktree such as `_v-lib-ipc`, a nested path inside that worktree, the container root, or the main checkout, `resolveMainVscodeDir` is the main checkout's `.vscode`.
-The socket path is `variant-worktrees/.vscode/variant-worktrees.sock`.
+The socket path is `variant-worktrees/.vscode/vw.sock`.
 A `settings.json` file inside the worktree does not move the socket.
 
 ## Single repo
 
 The directory that contains the real `AGENTS.md` also contains the `_v-*` worktrees.
 `resolveMainVscodeDir` is that directory's `.vscode`, whether resolution starts at a worktree, a nested path inside the worktree, or the repo root.
-The socket path is `.vscode/variant-worktrees.sock` on that directory.
+The socket path is `.vscode/vw.sock` on that directory.
 A worktree `.vscode`, including one that contains `settings.json`, is not the endpoint.
 
 ## Set chat emoji

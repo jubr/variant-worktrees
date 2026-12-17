@@ -46,6 +46,7 @@ describe("embedded chat renamer manifest", () => {
       "variant.hookScope",
       "variant.log.highVolumeCategories",
       "variant.mise.binPath",
+      "variant.providers.enabled",
       "variant.renameExistingDays",
       "variant.sort",
       "variant.titleEventPromptLines",

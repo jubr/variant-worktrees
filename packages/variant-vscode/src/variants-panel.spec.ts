@@ -3,6 +3,7 @@ import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as vscode from "vscode";
+import { mockHost } from "./test/mock-host.ts";
 import { createActions } from "./variants-actions.ts";
 import { buildPanelHtml, createPanelManager } from "./variants-panel.ts";
 import { createVariantsStore } from "./variants-store.ts";
@@ -308,7 +309,7 @@ describe("variants panel", () => {
 
   it("starts a watch on a terminal when an enabled extension describes ANSI logs", async () => {
     const previous = vscode.extensions.all;
-    vscode.extensions.all = [{ id: "ansi.logs", packageJSON: { description: "View ANSI logs in the editor" } }];
+    mockHost.extensions.all = [{ id: "ansi.logs", packageJSON: { description: "View ANSI logs in the editor" } }];
     try {
       const { manager, page, fake } = await setup();
       await manager.open();
@@ -319,13 +320,13 @@ describe("variants panel", () => {
         { name: "watch", slug: "demo", options: expect.objectContaining({ detach: true, outputMode: "tty" }) },
       ]);
     } finally {
-      vscode.extensions.all = previous;
+      mockHost.extensions.all = previous;
     }
   });
 
   it("keeps pipes when no enabled extension description has both log and ansi", async () => {
     const previous = vscode.extensions.all;
-    vscode.extensions.all = [
+    mockHost.extensions.all = [
       { id: "log.ultra", packageJSON: { description: "Log viewer Ultra" } },
       { id: "ansi.paint", packageJSON: { description: "ANSI colors for the terminal" } },
     ];
@@ -339,7 +340,7 @@ describe("variants panel", () => {
         { name: "watch", slug: "demo", options: expect.objectContaining({ detach: true, outputMode: "no-tty" }) },
       ]);
     } finally {
-      vscode.extensions.all = previous;
+      mockHost.extensions.all = previous;
     }
   });
 

@@ -1502,6 +1502,33 @@ describe("trigger", () => {
       expect(existsSync(hookScript("variant"))).toBe(false);
     });
 
+    it("installs no hook and listens to no title event while the Cursor provider is cleared, and removes a hook once it is", async () => {
+      const listeners: Array<(event: { affectsConfiguration: (section: string) => boolean }) => void> = [];
+      spyOn(vscode.workspace, "onDidChangeConfiguration").mockImplementation(((listener: never) => {
+        listeners.push(listener);
+        return { dispose: () => {} };
+      }) as unknown as typeof vscode.workspace.onDidChangeConfiguration);
+      configure({ trigger: "hook", hookScope: "user", renameExistingDays: 0 });
+      await registerChatRenamer(context("jubr.variant-worktrees"), { ...names, log: quiet }).ready;
+      expect(existsSync(hookScript("variant"))).toBe(true);
+
+      const off = {
+        trigger: "hook",
+        hookScope: "user",
+        renameExistingDays: 0,
+        "providers.enabled": { "Cursor/Grok Build IDE": false },
+      };
+      configure(off);
+      for (const listener of listeners) {
+        listener({ affectsConfiguration: (section) => section === "variant" });
+      }
+      for (let waited = 0; existsSync(hookScript("variant")) && waited < 2000; waited += 25) {
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+
+      expect(existsSync(hookScript("variant"))).toBe(false);
+    });
+
     it("tells the user and does not rename the active chat when enable is false", async () => {
       const commands: Record<string, (...args: unknown[]) => unknown> = {};
       const warnings: unknown[][] = [];
@@ -1711,7 +1738,7 @@ describe("trigger", () => {
       }) as typeof fs.readdirSync);
       const originalTimeout = globalThis.setTimeout;
       const timeout = spyOn(globalThis, "setTimeout");
-      timeout.mockImplementation(((handler: TimerHandler, ms?: number, ...args: unknown[]) => {
+      timeout.mockImplementation(((handler: Parameters<typeof setTimeout>[0], ms?: number, ...args: unknown[]) => {
         delays.push(ms ?? 0);
         return originalTimeout(handler, ms, ...(args as []));
       }) as typeof setTimeout);
@@ -1893,7 +1920,7 @@ describe("trigger", () => {
       });
       const originalTimeout = globalThis.setTimeout;
       const timeout = spyOn(globalThis, "setTimeout");
-      timeout.mockImplementation(((handler: TimerHandler, ms?: number, ...args: unknown[]) => {
+      timeout.mockImplementation(((handler: Parameters<typeof setTimeout>[0], ms?: number, ...args: unknown[]) => {
         delays.push(ms ?? 0);
         if (ms === 180_000) {
           graceRuns.push(handler as () => void);
@@ -1933,6 +1960,267 @@ describe("trigger", () => {
           disposable.dispose();
         }
         fs.rmSync(root, { recursive: true, force: true });
+      }
+    });
+  });
+
+  describe("a host without Cursor's agent-host API", () => {
+    beforeEach(() => {
+      vscodeMock.env.appName = "Visual Studio Code";
+      vscodeMock.cursor.onDidChangeAgentHostSessionCatalogTitle = undefined;
+    });
+
+    it("sets up without a warning message or an error line and says so once at info", async () => {
+      const warning = spyOn(vscode.window, "showWarningMessage");
+      warning.mockClear();
+      const captured = captureLog();
+
+      await registerChatRenamer(context("variant.chat-renamer"), { log: captured.log }).ready;
+
+      expect(warning).not.toHaveBeenCalled();
+      expect(captured.entries.filter((entry) => entry.level === "error" || entry.level === "warn")).toEqual([]);
+      const notices = captured.entries.filter(
+        (entry) => entry.level === "info" && entry.message.includes("agent-host API"),
+      );
+      expect(notices).toHaveLength(1);
+      expect(listeners).toHaveLength(0);
+    });
+
+    it("is a failure in Cursor: one error line and one warning message", async () => {
+      vscodeMock.env.appName = "Cursor";
+      const warning = spyOn(vscode.window, "showWarningMessage");
+      warning.mockClear();
+      const captured = captureLog();
+
+      await registerChatRenamer(context("variant.chat-renamer"), { log: captured.log }).ready;
+
+      expect(warning).toHaveBeenCalledTimes(1);
+      expect(String(warning.mock.calls[0]?.[0])).toContain("onDidChangeAgentHostSessionCatalogTitle is not available");
+      expect(captured.entries.filter((entry) => entry.level === "error")).toHaveLength(1);
+    });
+
+    it("still registers the URI handler and the rename commands", async () => {
+      await registerChatRenamer(context("variant.chat-renamer"), { log: quiet }).ready;
+
+      expect(registerUriHandler).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  // openspec/specs/chat-renamer/{chat-renaming,claude-code-awake}/spec.md
+  describe("Claude Code sessions", () => {
+    const sessionId = "11111111-2222-4333-8444-555555555555";
+    const folder = "/work/claude-app";
+    let claudeHome: string;
+    const watch = { isRunning: () => true, debounceMs: 5, pollMs: 40 };
+    const registry = (status: string, entrypoint = "claude-vscode") => {
+      fs.mkdirSync(join(claudeHome, "sessions"), { recursive: true });
+      fs.writeFileSync(
+        join(claudeHome, "sessions", "4242.json"),
+        JSON.stringify({ pid: 4242, sessionId, cwd: folder, entrypoint, status }),
+      );
+    };
+    const transcriptFile = () =>
+      join(claudeHome, "projects", folder.replace(/[^A-Za-z0-9]/g, "-"), `${sessionId}.jsonl`);
+    const writePrompt = (text: string) => {
+      fs.mkdirSync(join(transcriptFile(), ".."), { recursive: true });
+      fs.appendFileSync(
+        transcriptFile(),
+        `${JSON.stringify({ type: "user", message: { role: "user", content: text }, timestamp: new Date().toISOString(), cwd: folder })}\n`,
+      );
+    };
+    const customTitles = (): string[] =>
+      existsSync(transcriptFile())
+        ? readFileSync(transcriptFile(), "utf8")
+            .split("\n")
+            .filter((line) => line.includes('"custom-title"'))
+            .map((line) => JSON.parse(line).customTitle as string)
+        : [];
+    const until = async (condition: () => boolean, what: string, ms = 3000) => {
+      for (let waited = 0; waited < ms; waited += 15) {
+        if (condition()) {
+          return;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 15));
+      }
+      throw new Error(`timed out waiting for ${what}`);
+    };
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 150));
+    const slash = "<command-name>/vw-spec-start</command-name><command-args>abc</command-args>";
+    const children: Array<{ args: readonly string[]; killed: NodeJS.Signals[] }> = [];
+    const awakeSpawn = (args: readonly string[]): AwakeProcess => {
+      const child = { args, killed: [] as NodeJS.Signals[] };
+      const exits: Array<() => void> = [];
+      children.push(child);
+      return {
+        pid: 5000 + children.length,
+        kill: (signal = "SIGTERM") => {
+          child.killed.push(signal);
+          for (const exit of exits) {
+            exit();
+          }
+          return true;
+        },
+        once: (event, listener) => {
+          if (event === "exit") {
+            exits.push(() => listener());
+          }
+        },
+      };
+    };
+
+    beforeEach(() => {
+      claudeHome = mkdtempSync(join(tmpdir(), "claude-trigger-"));
+      children.length = 0;
+      vscodeMock.env.appName = "Visual Studio Code";
+      vscodeMock.cursor.onDidChangeAgentHostSessionCatalogTitle = undefined;
+      vscodeMock.workspace.workspaceFolders = [{ uri: { fsPath: folder } }];
+    });
+    afterEach(() => {
+      vscodeMock.workspace.workspaceFolders = undefined;
+      fs.rmSync(claudeHome, { recursive: true, force: true });
+    });
+
+    const start = (values: Record<string, unknown> = {}, options: Partial<RegisterChatRenamerOptions> = {}) => {
+      configure({ renameExistingDays: 0, "awake.when": "chatsActive", ...values });
+      const captured = captureLog();
+      const ready = registerChatRenamer(context("variant.chat-renamer"), {
+        log: captured.log,
+        env: { CLAUDE_CONFIG_DIR: claudeHome },
+        claudeWatch: watch,
+        awakeSpawn,
+        caffeinateAvailable: () => true,
+        ...options,
+      }).ready;
+      return { captured, ready };
+    };
+
+    it("renames a new Claude Code session from its first prompt in a host without Cursor's API", async () => {
+      registry("idle");
+      const { ready, captured } = start();
+      await ready;
+
+      writePrompt(slash);
+      await until(() => customTitles().length > 0, "a custom-title line");
+
+      expect(customTitles()).toEqual(["abc"]);
+      expect(captured.entries.filter((entry) => entry.level === "error" || entry.level === "warn")).toEqual([]);
+    });
+
+    it("runs no Cursor existing-chats run in a host without Cursor's API and logs no error", async () => {
+      registry("idle");
+      const { ready, captured } = start({ renameExistingDays: 7 }, { existingChatsDelayMs: 0 });
+      await ready;
+      await settle();
+
+      expect(captured.entries.filter((entry) => entry.level === "error" || entry.level === "warn")).toEqual([]);
+      expect(captured.lines.some((line) => line.includes("[claude-code.existing-chats] run finished"))).toBe(true);
+    });
+
+    it("follows no session when the Claude Code provider is off, and says so", async () => {
+      registry("idle");
+      const { ready, captured } = start({ "providers.enabled": { "Claude Code Extension": false } });
+      await ready;
+
+      writePrompt(slash);
+      await settle();
+
+      expect(customTitles()).toEqual([]);
+      expect(
+        captured.entries.some((entry) => entry.level === "info" && entry.message.includes("Claude Code Extension")),
+      ).toBe(true);
+    });
+
+    it("does not follow a session of the claude terminal command", async () => {
+      registry("idle", "cli");
+      const { ready } = start();
+      await ready;
+
+      writePrompt(slash);
+      await settle();
+
+      expect(customTitles()).toEqual([]);
+    });
+
+    it("keeps renaming Claude Code when the Cursor provider is off, with no title listener", async () => {
+      vscodeMock.env.appName = "Cursor";
+      vscodeMock.cursor.onDidChangeAgentHostSessionCatalogTitle = (listener) => {
+        listeners.push(listener);
+        return { dispose: () => {} };
+      };
+      registry("idle");
+      const { ready } = start({ "providers.enabled": { "Cursor/Grok Build IDE": false } });
+      await ready;
+
+      writePrompt(slash);
+      await until(() => customTitles().length > 0, "a custom-title line");
+
+      expect(listeners).toHaveLength(0);
+      expect(customTitles()).toEqual(["abc"]);
+    });
+
+    it("keeps the Cursor listener and follows no Claude Code session when only Claude Code is off", async () => {
+      vscodeMock.env.appName = "Cursor";
+      vscodeMock.cursor.onDidChangeAgentHostSessionCatalogTitle = (listener) => {
+        listeners.push(listener);
+        return { dispose: () => {} };
+      };
+      registry("idle");
+      const { ready } = start({ "providers.enabled": { "Claude Code Extension": false } });
+      await ready;
+
+      writePrompt(slash);
+      await settle();
+
+      expect(listeners).toHaveLength(1);
+      expect(customTitles()).toEqual([]);
+    });
+
+    it("holds the machine awake while a Claude Code session is busy and not while it is idle", async () => {
+      registry("idle");
+      const { ready, captured } = start({ "awake.graceDelaySecs": 0 });
+      await ready;
+      // Only the startup probe runs, and it ends by itself.
+      await until(() => children[0]?.killed.includes("SIGTERM") === true, "the probe to end");
+      expect(children).toHaveLength(1);
+
+      registry("busy");
+      await until(() => children.length === 2, "caffeinate for the busy session");
+      expect(children[1]?.killed).toEqual([]);
+
+      registry("idle");
+      await until(() => children[1]?.killed.includes("SIGTERM") === true, "caffeinate to end");
+      expect(captured.lines.some((line) => line.includes("read failed"))).toBe(false);
+      expect(captured.entries.filter((entry) => entry.level === "error" || entry.level === "warn")).toEqual([]);
+    });
+
+    it("does not hold the machine awake for a Claude Code session when its provider is off", async () => {
+      registry("busy");
+      const { ready } = start({ "providers.enabled": { "Claude Code Extension": false } });
+      await ready;
+      await until(() => children[0]?.killed.includes("SIGTERM") === true, "the probe to end");
+      await settle();
+
+      expect(children).toHaveLength(1);
+    });
+
+    it("names Claude Code in the awake detection of a Cursor host", async () => {
+      vscodeMock.env.appName = "Cursor";
+      vscodeMock.cursor.onDidChangeAgentHostSessionCatalogTitle = (listener) => {
+        listeners.push(listener);
+        return { dispose: () => {} };
+      };
+      vscodeMock.cursor.createAgentHostTurnWatcher = () => ({
+        onDidStartTurn: () => ({ dispose: () => {} }),
+        onDidEndTurn: () => ({ dispose: () => {} }),
+        dispose: () => {},
+      });
+      try {
+        const { ready, captured } = start();
+        await ready;
+
+        expect(captured.lines.some((line) => line.includes('method="agentHost+poll+claudeCode"'))).toBe(true);
+      } finally {
+        vscodeMock.cursor.createAgentHostTurnWatcher = undefined;
       }
     });
   });

@@ -50,14 +50,14 @@ On warn: still do the full Reads (gate is not waived), but tell the user and sug
 
 - If not in `mise hook-env`: Always `mise x -- …` for `openspec`, `task`, `bun`, and other project tools.
 This applies to all command invocations in this file. Also note `mise` manages env vars for child processes.
-- `variant watch -s $slug` may be required for UI or tests. `variant down -s $slug` stops the watches and leaves schemas and the worktree. `variant deprovision -s $slug` also drops that slug's schemas.
+- `variant -s $slug watch` may be required for UI or tests. `variant -s $slug down` stops the watches and leaves schemas and the worktree. `variant -s $slug deprovision` also drops that slug's schemas.
 
 ## Loop
 
 Phases: **Orient** (AGENTS.md / change artifacts) → **Implement** (skills `tdd` / `openspec-apply-change`) → **Verify** (`task check:changed` or focused `task test` / `task lint`) → **Finish** (`task check:full`, tasks.md checkboxes)
 
 1. Announce `Using change: $slug` (infer from branch/`openspec/changes/` if omitted).
-2. Report `variant chat phase iterate -s $slug` fire-n-forget.
+2. Report `variant -s $slug chat phase iterate` fire-n-forget, no chat output.
 3. If `openspec/changes/$slug` is not commited: do it now.
 4. Follow `openspec-apply-change`:
    - pick next incomplete tasks
@@ -83,7 +83,7 @@ Phases: **Orient** (AGENTS.md / change artifacts) → **Implement** (skills `tdd
 - Run `openspec validate --all --strict` and fix any anomalies.
 - Re-run the **Size check**; report final size (and any growth since start) in the hand-off.
 - After all possible tasks complete: commit leftover `openspec/changes/$slug` artifact edits other than checkbox state. Do not sync-archive here. Checkbox edits stay dirty until `vw-spec-wrapup`.
-- Lastly `variant chat phase iterate-done -s $slug` fire-n-forget.
+- Lastly `variant -s $slug chat phase iterate-done` fire-n-forget, no chat output.
 
 ## Hand-off
 

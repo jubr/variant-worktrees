@@ -1,6 +1,6 @@
 import { LEVELS, LIFECYCLE_COMMANDS } from "variant-api/commands";
 import { loadConfig } from "variant-config";
-import { createListener, type SocketListener, socketPath } from "variant-ipc";
+import { createListener, type SocketListener, socketPaths } from "variant-ipc";
 import { type LogEvent, type LogLevel, LogOrigin } from "variant-log";
 import * as vscode from "vscode";
 
@@ -91,15 +91,19 @@ export const bindSockets = async (
   options: { onChatEmoji?: ChatEmojiRecorder } = {},
 ): Promise<void> => {
   const folders = vscode.workspace?.workspaceFolders ?? [];
-  const paths = new Set(folders.map((folder) => socketPath(folder.uri.fsPath)));
-  for (const path of paths) {
+  const lists = new Map<string, string[]>();
+  for (const folder of folders) {
+    const list = socketPaths(folder.uri.fsPath);
+    lists.set(list.join("\n"), list);
+  }
+  for (const [key, list] of lists) {
     const directories = folders
-      .filter((folder) => socketPath(folder.uri.fsPath) === path)
+      .filter((folder) => socketPaths(folder.uri.fsPath).join("\n") === key)
       .map((folder) => folder.uri.fsPath);
-    if (listeners.has(path)) {
+    if (listeners.has(key)) {
       continue;
     }
-    const listener = createListener(path, (request) => {
+    const listener = createListener(list, (request) => {
       if (request.name === "setChatEmoji") {
         return setChatEmoji(request.args, directories, options.onChatEmoji);
       }
@@ -115,8 +119,10 @@ export const bindSockets = async (
     });
     try {
       await listener.start();
-      listeners.set(path, listener);
+      listeners.set(key, listener);
     } catch {
+      // AIDEV-NOTE: the listener has already logged why it did not bind: a warning per skipped path and one error when
+      // none bound (through the process log sink, which this extension writes to its channel). Activation goes on.
       await listener.stop();
     }
   }

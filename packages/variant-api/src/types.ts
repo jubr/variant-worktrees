@@ -1,5 +1,19 @@
 import type { ResolvedConfig, ResolvedRuntime, RuntimeChat, SpecPhase } from "variant-config";
 
+/** The variant whose worktree exists: what {@link OnWorktree} receives. */
+export interface WorktreeInfo {
+  slug: string;
+  worktree: string;
+}
+
+/**
+ * Called once, as soon as the worktree of a variant exists (created, or already there; the checkout for `main`) and
+ * before Mise install, provisioning, container start or watch start. A library caller sets it on `create`, `provision`,
+ * `up` and `watch`; the command definitions, MCP tools and webview forms do not offer it. A throw or rejection is not
+ * caught here.
+ */
+export type OnWorktree = (info: WorktreeInfo) => void | Promise<void>;
+
 export interface VariantState {
   slug: string;
   target: string;
@@ -38,7 +52,7 @@ export interface RuntimeStatus {
   /** The highest phase of the spec skills that ran on the variant. */
   phase?: SpecPhase;
   /** The chats that reported a phase, most recently reported first. */
-  chats?: { cursor?: RuntimeChat[] };
+  chats?: { cursor?: RuntimeChat[]; claudeCode?: RuntimeChat[] };
 }
 
 export interface VariantRecord extends VariantState {
@@ -137,6 +151,8 @@ export interface UpOptions {
   opener?: (url: string) => void | Promise<void>;
   /** Receives progress lines; the default writes to stderr. */
   log?: (line: string) => void;
+  /** Called once the worktree exists, before provisioning and the container or watch start. */
+  onWorktree?: OnWorktree;
 }
 
 export interface WatchOptions extends UpOptions {
@@ -239,7 +255,18 @@ export interface ChatPhaseOptions {
    * highest phase even when `runtime.phase` did not change. Nothing recorded is removed.
    */
   backfill?: boolean;
+  /**
+   * The editor that reports: `cursor` records into `runtime.chats.cursor`, `claudeCode` into
+   * `runtime.chats.claudeCode`. `runtime.phase` is shared by both. Omitted, it is detected from the chat id: the list
+   * that holds it, a Claude Code transcript with that id, else `cursor`.
+   */
+  editor?: ChatEditor;
+  /** Where the Claude Code transcripts are looked up for the detection. Defaults to `CLAUDE_CONFIG_DIR`, else `~/.claude`. */
+  claudeConfigHome?: string;
 }
+
+/** The editors whose chats a variant records. */
+export type ChatEditor = "cursor" | "claudeCode";
 
 /** What happened to the emoji of the chat: asked and done, not asked, or asked and failed. */
 export type ChatEmojiOutcome = { status: "set" } | { status: "skipped" } | { status: "failed"; reason: string };
@@ -323,7 +350,7 @@ export interface InitResult {
     message: string;
   };
   mise: {
-    status: "created" | "added" | "unchanged" | "failed" | "skipped";
+    status: "created" | "added" | "migrated" | "unchanged" | "failed" | "skipped";
     changed: boolean;
     file: string | null;
     message: string;
@@ -341,6 +368,8 @@ export interface InitResult {
     symlinks?: { name: string; status: "created" | "missing" | "exists"; path: string }[];
     miseLocal?: { status: "created" | "exists"; file: string };
     miseTrust?: { status: "trusted" | "skipped"; message: string };
+    /** Linked worktrees moved or already beside `{main}`. Empty when there are none. */
+    worktrees?: { from: string; to: string }[];
   };
   /** What autodetection found and the file holds, without any secret; null when the file step was off. */
   detected: {
@@ -410,7 +439,7 @@ export interface VariantClient {
   bootstrap(options: BootstrapOptions): Promise<BootstrapResult>;
   create(
     slug?: string,
-    options?: { from?: string; pullFf?: boolean; miseInstall?: "bg" | "sync" | "no" },
+    options?: { from?: string; pullFf?: boolean; miseInstall?: "bg" | "sync" | "no"; onWorktree?: OnWorktree },
   ): Promise<VariantRecord>;
   implode(slug?: string, options?: ImplodeOptions): Promise<ImplodeResult>;
   up(slug?: string, options?: UpOptions & { from?: string; pullFf?: boolean }): Promise<UpResult>;
@@ -437,6 +466,7 @@ export interface VariantClient {
       verbose?: boolean;
       log?: (line: string) => void;
       miseInstall?: "bg" | "sync" | "no";
+      onWorktree?: OnWorktree;
     },
   ): Promise<{ slug: string; commands: string[]; output: string }>;
   config(): ResolvedConfig;

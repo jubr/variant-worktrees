@@ -107,7 +107,8 @@ With `yes`, the folder is not renamed or removed.
 Its entries move into `{main}`: the last segment of the `origin` URL, or else the directory's basename, unless `--main-dir` names that directory.
 `--symlinks` (default `.agents,.vscode,AGENTS.md,CONTRIBUTING.md,CLAUDE.md`), `mise.local.toml` at the folder that stayed, and `--mise-trust` (`yes` or `no`, default `no`) then follow [`variant bootstrap`](#variant-bootstrap), and the other init steps run in `{main}`.
 `mise.local.toml`, `.specstory`, `_ref`, and `_reference` stay at the folder.
-Every name that starts with `_v-` stays there too.
+Every name that starts with `_v-` stays there too, and linked git worktrees move next to `{main}` and keep their names.
+A locked worktree that would have to move, or a destination that is taken, refuses before anything moves.
 
 The `variants.yaml` from `--variants-yaml` starts with the `yaml-language-server` schema header, so editors offer completion and the next command has nothing to migrate.
 When no database is detected there is no `db` key: autodetection resolves SQLite on its own.
@@ -119,7 +120,9 @@ Nothing is fetched. No branch is written outside a git repository.
 `git remote set-head origin -a` repairs a stale `origin/HEAD`.
 [`variant.main`](./configuration#variant-main) and [`variant.root`](./configuration#variant-root) are omitted.
 
-A Mise file that already lists `github:jubr/variant-worktrees` counts as listing the tool and is left as it is.
+A Mise file that lists `github:jubr/variant-worktrees` is rewritten to `packslip:jubr/variant-worktrees` and the version stays.
+The result says `github:jubr/variant-worktrees is now packslip:jubr/variant-worktrees`.
+When `packslip:jubr/variant-worktrees` is already listed, the github line is removed and the result says `github:jubr/variant-worktrees was ignored because packslip:jubr/variant-worktrees is present`.
 A file that is not valid TOML is left alone and reported, and so is a Mise that cannot be found (the message names where it looked and [`variant.mise.binPath`](./configuration#variant-mise-binpath)).
 A failing Mise step stops no other step.
 
@@ -241,13 +244,19 @@ variant create -s feature-forty-two --mise-install=sync
 | `--mise-install` | string | Install Mise tools in the worktree: `bg`, `sync`, or `no`. Omitted on `create`, the value is `bg`. Omitted on `provision` and `watch`, the value is `sync`. `up` does not take it |
 | `--verbose` | boolean | Print the full output of quiet provisioning steps; for list, all meta information of every variant |
 
-It prints the slug, the worktree and the database of the variant:
+It prints the slug, the worktree, the main checkout of the repository and the database of the variant:
 
 ```text
 Created demo
 worktree:  /work/_v-demo
+maintree:  /work/main
 database:  .cache/variants/demo.sqlite
 ```
+
+`maintree:` is the first entry of `git worktree list`, so a caller has both paths without looking for them.
+It is left out for `main`, whose worktree is the main checkout, and it is no field of `--json` or `--yaml`.
+`variant up` and `variant watch` print it under `worktree:` in the lines they print when they start.
+`--chat-phase=<phase>` reports the phase of [`variant chat`](./cli#variant-chat) once the worktree exists; see the [global flags](./cli#global-flags).
 
 The SQLite file is shown as configured: relative, unless [`db.database`](./configuration#db-database) is absolute.
 PostgreSQL and MySQL print the connection with the password as `***`, and a `schema:` line with the schema of the variant.
