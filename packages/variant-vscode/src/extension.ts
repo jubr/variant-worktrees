@@ -98,7 +98,7 @@ export const activate = (context: vscode.ExtensionContext): Promise<void> => {
   });
 
   // AIDEV-NOTE: `variant.showLogs` lives here, not in the tree code, so it works with no folder and no view.
-  const showLogs = vscode.commands.registerCommand("variant.showLogs", () => showLogChannel(true));
+  const showLogs = vscode.commands.registerCommand("variant.showLogs", () => showLogChannel());
 
   context.subscriptions.push(probe, showLogs);
   // AIDEV-NOTE: command ids and settings use the `variant.` prefix. `variant.enable` false turns chat renaming off.

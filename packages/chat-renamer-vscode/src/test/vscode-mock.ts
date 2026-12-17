@@ -24,6 +24,7 @@ export const vscodeMock = {
   commands: {
     registerCommand: (_command: string, _callback: (...args: unknown[]) => unknown) => ({ dispose: () => {} }),
     executeCommand: async (..._args: unknown[]): Promise<unknown> => undefined,
+    getCommands: async (_filterInternal?: boolean): Promise<string[]> => [],
   },
   window: {
     createOutputChannel: (_name: string, _options?: { log: boolean }) => ({

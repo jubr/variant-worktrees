@@ -3,7 +3,11 @@ import * as vscode from "vscode";
 import { createExtensionLog, createExtensionLogChannel, DEFAULT_LOG_CHANNEL_NAME } from "./log";
 import { vscodeMock } from "./test/vscode-mock";
 
-const context = () => ({ subscriptions: [] as unknown[] }) as unknown as vscode.ExtensionContext;
+const context = () =>
+  ({
+    subscriptions: [] as unknown[],
+    extension: { id: "jubr.variant-worktrees" },
+  }) as unknown as vscode.ExtensionContext;
 
 type Entry = { level: string; message: string };
 
@@ -109,7 +113,7 @@ describe("createExtensionLogChannel", () => {
     vscodeMock.env.appName = undefined;
   });
 
-  it("shows the one channel it created without taking focus", () => {
+  it("reveals the one channel it created", () => {
     const channel = createExtensionLogChannel(context(), "Variant Worktrees");
 
     channel.show();
@@ -128,5 +132,45 @@ describe("createExtensionLogChannel", () => {
     expect(() => channel.log.info("x")).not.toThrow();
     expect(createOutputChannel).not.toHaveBeenCalled();
     expect(shown).toEqual([]);
+  });
+  it("selects its own channel with the editor's output command for it and no other", async () => {
+    const getCommands = spyOn(vscode.commands, "getCommands").mockResolvedValue([
+      "workbench.action.output.show.jubr.variant-worktrees.Other Channel.workspaceId-1",
+      "workbench.action.output.show.someone.else.Variant Worktrees.workspaceId-1",
+      "workbench.action.output.show.jubr.variant-worktrees.Variant Worktrees.workspaceId-1",
+      "workbench.action.toggleSidebarVisibility",
+    ]);
+    const executeCommand = spyOn(vscode.commands, "executeCommand").mockResolvedValue(undefined);
+    try {
+      await createExtensionLogChannel(context(), "Variant Worktrees").show();
+
+      expect(getCommands).toHaveBeenCalledWith(true);
+      expect(executeCommand.mock.calls).toEqual([
+        ["workbench.action.output.show.jubr.variant-worktrees.Variant Worktrees.workspaceId-1"],
+      ]);
+    } finally {
+      getCommands.mockRestore();
+      executeCommand.mockRestore();
+    }
+  });
+
+  it("does not throw and runs no command when listing the commands fails or none matches", async () => {
+    const getCommands = spyOn(vscode.commands, "getCommands");
+    const executeCommand = spyOn(vscode.commands, "executeCommand").mockResolvedValue(undefined);
+    try {
+      const channel = createExtensionLogChannel(context(), "Variant Worktrees");
+
+      getCommands.mockRejectedValue(new Error("no commands"));
+      await expect(channel.show()).resolves.toBeUndefined();
+
+      getCommands.mockResolvedValue(["workbench.action.toggleSidebarVisibility"]);
+      await expect(channel.show()).resolves.toBeUndefined();
+
+      expect(executeCommand).not.toHaveBeenCalled();
+      expect(shown).toEqual([true, true]);
+    } finally {
+      getCommands.mockRestore();
+      executeCommand.mockRestore();
+    }
   });
 });

@@ -193,7 +193,7 @@ describe("extension", () => {
       expect(createOutputChannel.mock.calls).toEqual([["Variant Worktrees", { log: true }]]);
     });
 
-    it("shows the one Variant Worktrees log channel from variant.showLogs, with no folder open", () => {
+    it("shows the one Variant Worktrees log channel from variant.showLogs, with no folder open", async () => {
       const noop = () => {};
       const shown: Array<boolean | undefined> = [];
       createOutputChannel.mockImplementation((() => ({
@@ -205,6 +205,9 @@ describe("extension", () => {
         show: (preserveFocus?: boolean) => shown.push(preserveFocus),
         dispose: noop,
       })) as unknown as typeof vscode.window.createOutputChannel);
+      getCommands.mockImplementation(async () => [
+        "workbench.action.output.show.jubr.variant-worktrees.Variant Worktrees.workspaceId-1",
+      ]);
       mockHost.env.appName = "Cursor";
       try {
         activate({
@@ -218,15 +221,19 @@ describe("extension", () => {
         mockHost.env.appName = undefined;
       }
       const show = registerCommand.mock.calls.find((entry) => entry[0] === "variant.showLogs")?.[1] as
-        | (() => void)
+        | (() => Promise<void>)
         | undefined;
 
-      show?.();
-      show?.();
+      await show?.();
+      await show?.();
 
       expect(show).toBeDefined();
       expect(createOutputChannel.mock.calls).toEqual([["Variant Worktrees", { log: true }]]);
       expect(shown).toEqual([true, true]);
+      expect(executeCommand.mock.calls).toEqual([
+        ["workbench.action.output.show.jubr.variant-worktrees.Variant Worktrees.workspaceId-1"],
+        ["workbench.action.output.show.jubr.variant-worktrees.Variant Worktrees.workspaceId-1"],
+      ]);
     });
 
     it("hands every chat title event of the renamer to the phase harvest", async () => {
