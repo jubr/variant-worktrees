@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import * as vscode from "vscode";
-import { createExtensionLog, DEFAULT_LOG_CHANNEL_NAME } from "./log";
+import { createExtensionLog, createExtensionLogChannel, DEFAULT_LOG_CHANNEL_NAME } from "./log";
 import { vscodeMock } from "./test/vscode-mock";
 
 const context = () => ({ subscriptions: [] as unknown[] }) as unknown as vscode.ExtensionContext;
@@ -81,5 +81,52 @@ describe("createExtensionLog", () => {
 
     expect(() => log.child("x").info("y")).not.toThrow();
     expect(createOutputChannel).not.toHaveBeenCalled();
+  });
+});
+
+describe("createExtensionLogChannel", () => {
+  let createOutputChannel: ReturnType<typeof spyOn>;
+  let shown: Array<boolean | undefined>;
+
+  beforeEach(() => {
+    shown = [];
+    createOutputChannel = spyOn(vscode.window, "createOutputChannel").mockImplementation((() => ({
+      trace: () => {},
+      debug: () => {},
+      info: () => {},
+      warn: () => {},
+      error: () => {},
+      show: (preserveFocus?: boolean) => {
+        shown.push(preserveFocus);
+      },
+      dispose: () => {},
+    })) as unknown as typeof vscode.window.createOutputChannel);
+    vscodeMock.env.appName = "Cursor";
+  });
+
+  afterEach(() => {
+    createOutputChannel.mockRestore();
+    vscodeMock.env.appName = undefined;
+  });
+
+  it("shows the one channel it created without taking focus", () => {
+    const channel = createExtensionLogChannel(context(), "Variant Worktrees");
+
+    channel.show();
+    channel.show();
+
+    expect(createOutputChannel.mock.calls).toEqual([["Variant Worktrees", { log: true }]]);
+    expect(shown).toEqual([true, true]);
+  });
+
+  it("does nothing and does not throw outside an editor host", () => {
+    vscodeMock.env.appName = undefined;
+
+    const channel = createExtensionLogChannel(context());
+
+    expect(() => channel.show()).not.toThrow();
+    expect(() => channel.log.info("x")).not.toThrow();
+    expect(createOutputChannel).not.toHaveBeenCalled();
+    expect(shown).toEqual([]);
   });
 });
