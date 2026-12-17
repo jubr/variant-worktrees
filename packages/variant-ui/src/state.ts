@@ -22,6 +22,17 @@ export const stateOf = (variant: Variant): { state: VariantState; stale: boolean
   return { state: variant.mode === "watch" ? "watching" : "up", stale: false };
 };
 
+/** First own watch that is alive and has a url, in watch order. The UI server and a dead watch do not count. */
+export const shownUrl = (variant: Variant): string | undefined => {
+  for (const [key, watch] of Object.entries(variant.watches ?? {})) {
+    if (key === UI_WATCH_KEY || !watch.alive || watch.url === undefined) {
+      continue;
+    }
+    return watch.url;
+  }
+  return undefined;
+};
+
 /** `2m 5s`, `1h 1m`: the two largest units of a duration. */
 export const formatUptime = (seconds: number): string => {
   const total = Math.max(0, Math.floor(seconds));

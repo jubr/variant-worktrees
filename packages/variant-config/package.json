@@ -14,6 +14,7 @@
       "types": "./dist/schema.d.ts",
       "import": "./dist/schema.js"
     },
+    "./abbreviate": "./src/abbreviate.ts",
     "./bundle": "./src/index.ts"
   },
   "publishConfig": {
@@ -25,12 +26,16 @@
       "./schema": {
         "types": "./dist/schema.d.ts",
         "import": "./dist/schema.js"
+      },
+      "./abbreviate": {
+        "types": "./dist/abbreviate.d.ts",
+        "import": "./dist/abbreviate.js"
       }
     }
   },
   "scripts": {
     "build": "bun run build:js && bun run build:types",
-    "build:js": "bun build ./src/index.ts ./src/schema.ts ./src/autodetect.ts --outdir dist --target node --format esm --sourcemap=external --external zod --external smol-toml --external yaml --external chat-renamer-config",
+    "build:js": "bun build ./src/index.ts ./src/schema.ts ./src/autodetect.ts ./src/abbreviate.ts --outdir dist --target node --format esm --sourcemap=external --external zod --external smol-toml --external yaml --external chat-renamer-config",
     "build:types": "tsc --emitDeclarationOnly",
     "test": "bun test"
   },

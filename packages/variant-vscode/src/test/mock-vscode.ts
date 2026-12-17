@@ -4542,6 +4542,7 @@ export const window = {
   },
   createOutputChannel: (_name: string, _options?: { log: boolean }) => ({
     clear: () => {},
+    append: (_value: string) => {},
     appendLine: (_line: string) => {},
     trace: (_message: string) => {},
     debug: (_message: string) => {},

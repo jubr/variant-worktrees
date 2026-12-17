@@ -76,6 +76,10 @@ The gear at the right, **Variant Worktrees settings**, opens Settings filtered t
 When no UI server is running, opening the page starts one in the editor.
 **Variant: Open Variants Panel** and **Variant: Open Variants in Browser** stay in the command palette and on the row context menu.
 The panel shows the same list, in the same order, in an editor panel.
+The panel has a variants list, a content frame and a watch log.
+A variant URL is shown only while that watch is running.
+The extension keeps an output channel `Variant Worktrees - <slug>` for a variant's watch log, including a watch started from the CLI, and the channel is removed when that variant is imploded.
+A UI action's channel line ends with `@ui`.
 The browser command opens the same page, and starts the server in the editor when none is running.
 
 ### Rows

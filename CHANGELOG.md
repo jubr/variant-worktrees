@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+
+- The variants list header shows the product icon and the app version.
+- The variants page, in the editor panel and in `variant ui`, shows a variants list, a content frame and a watch log. A URL is shown only while that watch is running. The browser page shows the product favicon. The extension keeps an output channel `Variant Worktrees - <slug>` for the watch log, including a watch started from the CLI, and removes that channel when the variant is imploded. A UI action's channel line ends with `@ui`.
+
 ### Changed
 
 - The shell prefix agents run is `cd <dir> && eval "$(mise hook-env -s bash)"` without `set -x`; agents define the shell function `ai-exec` (in `AGENTS.md`, after the prefix) and run each command as `ai-exec cmd args`, which writes the command and its exit status to stderr, and a command in another directory as `mise -C <dir> x -- cmd`. `AGENTS.md` and the spec skills say so, and `AGENTS.md`, `CONTRIBUTING.md` and the skills are worded tersely.

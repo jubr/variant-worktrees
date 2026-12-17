@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { createMemoryTransport } from "./memory-transport.js";
 import { chooseTransport, Root } from "./Root.js";
 
@@ -31,8 +31,8 @@ describe("transport choice", () => {
   });
 });
 
-describe("output dialog", () => {
-  it("shows the output the transport reports, and closes", () => {
+describe("output", () => {
+  it("does not open a dialog for a reported tail", () => {
     let report: (slug: string, text: string) => void = () => {};
     render(
       <Root
@@ -45,8 +45,6 @@ describe("output dialog", () => {
 
     act(() => report("demo", "listening on 3000"));
 
-    expect(screen.getByRole("dialog", { name: "Output of demo" }).textContent).toContain("listening on 3000");
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

@@ -1,10 +1,14 @@
-import { beforeEach, describe, expect, it, spyOn } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
+import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import * as vscode from "vscode";
 import { mockHost } from "./test/mock-host.ts";
 import { createActions } from "./variants-actions.ts";
 import { buildPanelHtml, createPanelManager } from "./variants-panel.ts";
 import { createVariantsStore } from "./variants-store.ts";
 import { fakeClient, record } from "./variants-test-support.ts";
+import { createWatchLogChannels, type WatchLogChannels } from "./watch-log-channel.ts";
 
 const createWebviewPanel = spyOn(vscode.window, "createWebviewPanel");
 const showErrorMessage = spyOn(vscode.window, "showErrorMessage");
@@ -67,7 +71,75 @@ const fakePanel = () => {
   };
 };
 
-const setup = async (records = [record("demo")], readIndex: () => string = () => INDEX) => {
+interface FakeOutput {
+  name: string;
+  text: string;
+  disposed: boolean;
+  append(value: string): void;
+  clear(): void;
+  dispose(): void;
+}
+
+const openedOutputs: FakeOutput[] = [];
+const logDirectories: string[] = [];
+const logSessions: WatchLogChannels[] = [];
+
+const fakeOutput = (name: string): FakeOutput => {
+  const channel: FakeOutput = {
+    name,
+    text: "",
+    disposed: false,
+    append(value) {
+      channel.text += value;
+    },
+    clear() {
+      channel.text = "";
+    },
+    dispose() {
+      channel.disposed = true;
+    },
+  };
+  openedOutputs.push(channel);
+  return channel;
+};
+
+const liveOutput = (name: string): FakeOutput[] =>
+  openedOutputs.filter((channel) => channel.name === name && !channel.disposed);
+
+const writeWatchLog = (text: string): string => {
+  const directory = mkdtempSync(join(tmpdir(), "variant-panel-log-"));
+  logDirectories.push(directory);
+  const path = join(directory, "watch.log");
+  writeFileSync(path, text);
+  return path;
+};
+
+const openWatchLogs = (): WatchLogChannels => {
+  const channels = createWatchLogChannels({ createChannel: fakeOutput, pollMs: 15 });
+  logSessions.push(channels);
+  return channels;
+};
+
+const waitUntil = async (ready: () => boolean): Promise<void> => {
+  const deadline = Date.now() + 500;
+  while (Date.now() < deadline && !ready()) {
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+};
+
+const logTexts = (posted: readonly unknown[]): string[] =>
+  posted.flatMap((message) => {
+    if (typeof message !== "object" || message === null || !("type" in message) || message.type !== "log") {
+      return [];
+    }
+    return "text" in message && typeof message.text === "string" ? [message.text] : [];
+  });
+
+const setup = async (
+  records = [record("demo")],
+  readIndex: () => string = () => INDEX,
+  watchLogs?: WatchLogChannels,
+) => {
   const fake = fakeClient(records);
   const store = createVariantsStore({ loadClient: async () => fake.client, hasConfig: () => true });
   await store.start();
@@ -81,6 +153,7 @@ const setup = async (records = [record("demo")], readIndex: () => string = () =>
     store,
     nonce: () => "n0nce",
     readIndex,
+    ...(watchLogs === undefined ? {} : { watchLogs }),
   });
   return { fake, store, page, manager };
 };
@@ -89,6 +162,16 @@ beforeEach(() => {
   createWebviewPanel.mockClear();
   showErrorMessage.mockClear();
   showErrorMessage.mockImplementation((async () => undefined) as never);
+});
+
+afterEach(() => {
+  for (const session of logSessions.splice(0)) {
+    session.dispose();
+  }
+  openedOutputs.length = 0;
+  for (const directory of logDirectories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 describe("panel html", () => {
@@ -106,8 +189,20 @@ describe("panel html", () => {
     expect(csp).toContain("script-src 'nonce-n0nce'");
     expect(csp).not.toContain("unsafe-inline");
     expect(csp).not.toContain("unsafe-eval");
-    expect(csp).not.toContain("http:");
-    expect(csp).not.toContain("https:");
+    const scriptSrc = csp.split("; ").find((part) => part.startsWith("script-src")) ?? "";
+    expect(scriptSrc).toBe("script-src 'nonce-n0nce'");
+  });
+
+  it("allows frames from http and https", () => {
+    const csp = /Content-Security-Policy" content="([^"]+)"/.exec(html)?.[1] ?? "";
+
+    expect(csp).toContain("frame-src http: https:");
+  });
+
+  it("allows no connections to other origins", () => {
+    const csp = /Content-Security-Policy" content="([^"]+)"/.exec(html)?.[1] ?? "";
+
+    expect(csp.split("; ").find((part) => part.startsWith("connect-src"))).toBe("connect-src 'none'");
   });
 
   it("loads styles only from the extension's own files, and the inlined font as data", () => {
@@ -249,6 +344,41 @@ describe("variants panel", () => {
     }
   });
 
+  it("records play with @ui on the start line, a reported line, and the finish line", async () => {
+    const entries: string[] = [];
+    const fake = fakeClient([record("demo")]);
+    const store = createVariantsStore({ loadClient: async () => fake.client, hasConfig: () => true });
+    await store.start();
+    const log = {
+      info: (message: string, fields?: Record<string, unknown>) =>
+        entries.push(`${message} ${JSON.stringify(fields ?? {})}`),
+      error: () => entries.push("error"),
+    };
+    const page = fakePanel();
+    createWebviewPanel.mockImplementation((() => page.panel) as never);
+    const manager = createPanelManager({
+      extensionUri: vscode.Uri.file("/ext"),
+      loadClient: async () => fake.client,
+      actions: createActions({ loadClient: async () => fake.client, records: store.records, log }),
+      store,
+      log,
+      nonce: () => "n0nce",
+      readIndex: () => INDEX,
+    });
+    await manager.open();
+
+    await page.send({ type: "action", id: 7, action: "watch", slug: "demo" });
+    const reported = fake.calls[0]?.options as { log?: (line: string) => void } | undefined;
+    reported?.log?.("nothing was started");
+
+    expect(entries).toEqual([
+      'watch @ui {"slug":"demo"}',
+      'watch finished @ui {"slug":"demo"}',
+      "nothing was started @ui {}",
+    ]);
+    expect(entries.join("")).not.toContain(" [ui]");
+  });
+
   it("runs play of the page as a detached watch and shows the result", async () => {
     const { manager, page, fake } = await setup();
     await manager.open();
@@ -351,5 +481,108 @@ describe("variants panel", () => {
 
     expect(createWebviewPanel).not.toHaveBeenCalled();
     expect(showErrorMessage.mock.calls[0]?.[0]).toContain("variants app");
+  });
+
+  it("posts the current watch log tail when the webview follows demo", async () => {
+    const logPath = writeWatchLog("listening\n");
+    const channels = openWatchLogs();
+    channels.sync([{ slug: "demo", log: logPath }]);
+    const { manager, page } = await setup([record("demo", { log: logPath })], () => INDEX, channels);
+    await manager.open();
+
+    await page.send({ type: "follow", slug: "demo" });
+
+    expect(page.posted).toContainEqual({ type: "log", text: "listening\n" });
+  });
+
+  it("posts a later watch log line with its ANSI sequences intact", async () => {
+    const logPath = writeWatchLog("listening\n");
+    const channels = openWatchLogs();
+    channels.sync([{ slug: "demo", log: logPath }]);
+    const { manager, page } = await setup([record("demo", { log: logPath })], () => INDEX, channels);
+    await manager.open();
+    await page.send({ type: "follow", slug: "demo" });
+    const line = "\u001b[32mready\u001b[0m\n";
+
+    appendFileSync(logPath, line);
+
+    await waitUntil(() => logTexts(page.posted).includes(line));
+    expect(page.posted).toContainEqual({ type: "log", text: line });
+    expect(liveOutput("Variant Worktrees - demo")[0]?.text).toContain(line);
+  });
+
+  it("posts no log text and raises no error when the variant has no log", async () => {
+    const channels = openWatchLogs();
+    channels.sync([{ slug: "demo" }]);
+    const { manager, page } = await setup([record("demo")], () => INDEX, channels);
+    await manager.open();
+
+    await page.send({ type: "follow", slug: "demo" });
+
+    expect(logTexts(page.posted)).toEqual([]);
+    expect(showErrorMessage).not.toHaveBeenCalled();
+    expect(liveOutput("Variant Worktrees - demo")).toEqual([]);
+  });
+
+  it("stops delivering the first slug when the webview follows another and keeps that channel", async () => {
+    const demoLog = writeWatchLog("demo-line\n");
+    const otherLog = writeWatchLog("other-line\n");
+    const channels = openWatchLogs();
+    channels.sync([
+      { slug: "demo", log: demoLog },
+      { slug: "other", log: otherLog },
+    ]);
+    const { manager, page } = await setup(
+      [record("demo", { log: demoLog }), record("other", { log: otherLog })],
+      () => INDEX,
+      channels,
+    );
+    await manager.open();
+    await page.send({ type: "follow", slug: "demo" });
+    await page.send({ type: "follow", slug: "other" });
+    const delivered = page.posted.length;
+
+    appendFileSync(demoLog, "later-demo\n");
+
+    const demoChannel = liveOutput("Variant Worktrees - demo")[0];
+    await waitUntil(() => demoChannel?.text.includes("later-demo") ?? false);
+    expect(demoChannel?.disposed).toBe(false);
+    expect(demoChannel?.text).toContain("later-demo");
+    expect(logTexts(page.posted.slice(delivered))).not.toContain("later-demo\n");
+    expect(page.posted).toContainEqual({ type: "log", text: "other-line\n" });
+  });
+
+  it("stops log delivery when the panel closes and leaves the output channel", async () => {
+    const logPath = writeWatchLog("listening\n");
+    const channels = openWatchLogs();
+    channels.sync([{ slug: "demo", log: logPath }]);
+    const { manager, page } = await setup([record("demo", { log: logPath })], () => INDEX, channels);
+    await manager.open();
+    await page.send({ type: "follow", slug: "demo" });
+    const delivered = page.posted.length;
+
+    page.panel.dispose();
+    appendFileSync(logPath, "after-close\n");
+
+    const demoChannel = liveOutput("Variant Worktrees - demo")[0];
+    await waitUntil(() => demoChannel?.text.includes("after-close") ?? false);
+    expect(demoChannel?.disposed).toBe(false);
+    expect(demoChannel?.text).toContain("after-close");
+    expect(logTexts(page.posted.slice(delivered))).not.toContain("after-close\n");
+  });
+
+  it("posts the replacement tail when the watch log shrinks", async () => {
+    const logPath = writeWatchLog("previous line that is long\n");
+    const channels = openWatchLogs();
+    channels.sync([{ slug: "demo", log: logPath }]);
+    const { manager, page } = await setup([record("demo", { log: logPath })], () => INDEX, channels);
+    await manager.open();
+    await page.send({ type: "follow", slug: "demo" });
+
+    writeFileSync(logPath, "next\n");
+
+    await waitUntil(() => logTexts(page.posted).includes("next\n"));
+    expect(page.posted).toContainEqual({ type: "log", text: "next\n" });
+    expect(liveOutput("Variant Worktrees - demo")[0]?.text).toBe("next\n");
   });
 });

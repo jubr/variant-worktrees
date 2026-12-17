@@ -456,6 +456,8 @@ describe("extension", () => {
         info: (message: string) => infos.push(message),
         warn: noop,
         error: noop,
+        append: noop,
+        clear: noop,
         dispose: noop,
       })) as unknown as typeof vscode.window.createOutputChannel);
       mockHost.env.appName = "Cursor";

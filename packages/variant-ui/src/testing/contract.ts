@@ -16,6 +16,8 @@ export interface TransportHarness {
   received(): ReceivedAction[];
   /** The next action fails at the host with this message. */
   failNext(message: string): void;
+  /** Appends text to that variant's log. A follow of the slug receives it. */
+  appendLog(slug: string, text: string): void;
   dispose(): Promise<void> | void;
 }
 
@@ -131,6 +133,52 @@ export const describeTransportContract = (
         failNext("Variant demo is not merged into main");
 
         await expect(transport.implode("demo", true)).rejects.toThrow("Variant demo is not merged into main");
+      }));
+
+    it("delivers the current log and a later line, ANSI intact", () =>
+      using([demo()], async ({ transport, appendLog }) => {
+        await eventually(() => transport.records().length === 1, "the first records");
+        appendLog("demo", "before\n");
+        const chunks: string[] = [];
+        transport.followLog("demo", (text) => chunks.push(text));
+        await eventually(() => chunks.join("") === "before\n", "the tail");
+
+        appendLog("demo", "\u001b[32mafter\u001b[0m\n");
+        await eventually(() => chunks.join("").includes("after"), "the new line");
+
+        expect(chunks.join("")).toContain("\u001b[32mafter\u001b[0m");
+      }));
+
+    it("delivers nothing for a variant with no log and does not fail", () =>
+      using([demo()], async ({ transport, appendLog }) => {
+        await eventually(() => transport.records().length === 1, "the first records");
+        const missed: string[] = [];
+        transport.followLog("none", (text) => missed.push(text));
+        appendLog("demo", "ok\n");
+        const got: string[] = [];
+        transport.followLog("demo", (text) => got.push(text));
+        await eventually(() => got.join("") === "ok\n", "the log that exists");
+
+        expect(missed).toEqual([]);
+      }));
+
+    it("stops delivering a log when a follow of another slug replaces it", () =>
+      using([demo(), { slug: "other" }], async ({ transport, appendLog }) => {
+        await eventually(() => transport.records().length === 2, "the first records");
+        appendLog("demo", "before\n");
+        appendLog("other", "other\n");
+        const demoChunks: string[] = [];
+        const otherChunks: string[] = [];
+        transport.followLog("demo", (text) => demoChunks.push(text));
+        await eventually(() => demoChunks.join("") === "before\n", "the first tail");
+
+        transport.followLog("other", (text) => otherChunks.push(text));
+        await eventually(() => otherChunks.join("") === "other\n", "the replacement");
+        appendLog("demo", "more\n");
+        appendLog("other", "second\n");
+        await eventually(() => otherChunks.join("").includes("second"), "a line of the replacement");
+
+        expect(demoChunks.join("")).not.toContain("more");
       }));
   });
 };

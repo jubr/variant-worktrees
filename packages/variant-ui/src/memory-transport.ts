@@ -22,6 +22,8 @@ export interface MemoryHost {
   hold(): { release: () => void };
   /** The order the app should list variants in. */
   setSort(sort: VariantSort): void;
+  /** Appends text to that variant's log. The active follow of the slug receives it. */
+  appendLog(slug: string, text: string): void;
 }
 
 export interface MemoryTransport extends Transport {
@@ -40,6 +42,8 @@ export const createMemoryTransport = (
   let held: Promise<void> | undefined;
   const listeners = new Set<() => void>();
   const received: ReceivedAction[] = [];
+  const logs = new Map<string, string>();
+  let follower: { slug: string; onText: (text: string) => void } | undefined;
   const notify = (): void => {
     for (const listener of [...listeners]) {
       listener();
@@ -69,6 +73,16 @@ export const createMemoryTransport = (
     down: (slug) => act({ action: "down", slug }),
     implode: (slug, confirm) => act({ action: "implode", slug, confirm }),
     showOutput: (slug) => act({ action: "showOutput", slug }),
+    followLog: (slug, onText) => {
+      follower = { slug, onText };
+      const current = logs.get(slug);
+      if (current !== undefined && current !== "") {
+        onText(current);
+      }
+    },
+    unfollowLog: () => {
+      follower = undefined;
+    },
     host: {
       publish: (next) => {
         records = next;
@@ -85,6 +99,12 @@ export const createMemoryTransport = (
       setSort: (next) => {
         sort = next;
         notify();
+      },
+      appendLog: (slug, text) => {
+        logs.set(slug, `${logs.get(slug) ?? ""}${text}`);
+        if (follower?.slug === slug) {
+          follower.onText(text);
+        }
       },
       hold: () => {
         let release = (): void => {};
