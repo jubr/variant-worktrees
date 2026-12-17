@@ -164,11 +164,11 @@ describe("vw-spec-start", () => {
     expect(create).toBeLessThan(indexOf(steps, "openspec-propose"));
   });
 
-  test("runs create from the main tree with the shell prefix that traces, and no discovery first", () => {
+  test("runs create from the main tree in a tracing subshell, and no discovery first", () => {
     const create = steps[indexOf(steps, "--chat-phase=start")] as string;
 
     expect(create).toContain(
-      'cd {workspace}/{main} && eval "$(mise hook-env -s bash)"; set -x; variant -s $slug create --pull-ff --mise-install=bg --chat-phase=start',
+      'cd $workspace/$main && eval "$(mise hook-env -s bash)"; ( set -x; variant -s $slug create --pull-ff --mise-install=bg --chat-phase=start )',
     );
     expect(create).toMatch(/no discovery/);
     expect(create).toContain("maintree:");
@@ -242,10 +242,18 @@ describe("the shell prefix agents run", () => {
     }
   });
 
-  test("gives set -x outside the command substitution in AGENTS.md and CONTRIBUTING.md", () => {
+  test("gives the prefix without set -x and the tracing subshell in AGENTS.md and CONTRIBUTING.md", () => {
     for (const file of ["AGENTS.md", "CONTRIBUTING.md"]) {
-      expect(readFileSync(join(root, file), "utf8"), file).toContain('eval "$(mise hook-env -s bash)"; set -x;');
+      const text = readFileSync(join(root, file), "utf8");
+
+      expect(text, file).toContain('eval "$(mise hook-env -s bash)"`');
+      expect(text, file).toContain("( set -x; cmd1; cmd2 )");
+      expect(text, file).toContain("`mise x -- cmd`");
     }
+  });
+
+  test.each(["start", "iterate", "pipeline", "wrapup"])("vw-spec-%s gives the tracing subshell", (skill) => {
+    expect(skillText(`vw-spec-${skill}`)).toContain("( set -x; cmd1; cmd2 )");
   });
 
   test.each(documents)("%s never traces inside the substitution or the eval string", (file) => {
@@ -254,7 +262,8 @@ describe("the shell prefix agents run", () => {
     expect(text).not.toContain("hook-env -s bash; set -x)");
     expect(text).not.toContain('hook-env -s bash); set -x"');
     for (const match of text.matchAll(/hook-env -s bash/g)) {
-      expect(text.slice(match.index + match[0].length, match.index + match[0].length + 12), file).toStartWith(
+      expect(text.slice(match.index + match[0].length, match.index + match[0].length + 2), file).toBe(')"');
+      expect(text.slice(match.index + match[0].length, match.index + match[0].length + 12), file).not.toStartWith(
         ')"; set -x',
       );
     }
