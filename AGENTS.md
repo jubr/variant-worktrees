@@ -56,7 +56,8 @@ Database connection settings autodetect from `mise.local.toml`, then environment
 ## Command execution
 
 - **All commands** and project tools (`openspec`, `task`, `bun`, `hk`, `commitlint`, etc) should use mise-managed versions.
-- **AI agents** run `cd path/to/folder && eval "$(mise hook-env -s bash)"` at start of each shell series to set relevant env vars, including $PATH. Run single commands in context with `mise x -- cmd`.
+- **AI agents** run `cd path/to/folder && eval "$(mise hook-env -s bash)"` at start of each shell series to set relevant env vars, including $PATH.
+  Run single commands in context with `mise x -- cmd`.
 - Run commands in subshell `( set -x; cmd1; cmd2 )`, no need for `echo '---what---'`.
 - **Humans** with `eval "$(mise activate bash)"` in shell rc: run directly.
 - Tasks: `task <name>` at repo root.
