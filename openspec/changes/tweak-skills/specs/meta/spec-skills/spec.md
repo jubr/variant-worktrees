@@ -6,8 +6,8 @@ Where `AGENTS.md`, `CONTRIBUTING.md` and the skills under `.agents/skills/` give
 
 #### Scenario: Prefix form
 
-- **WHEN** the three documents and the skills are searched for `hook-env`
-- **THEN** each match is followed by `)"` and none is followed by `; set -x)` or `); set -x"`
+- **WHEN** the three documents and the skills are searched for `hook-env -s bash`
+- **THEN** each match is followed by `)"`, none is followed by `)"; set -x`, and none is followed by `; set -x)` or `); set -x"`
 
 #### Scenario: Commands trace in a subshell
 
