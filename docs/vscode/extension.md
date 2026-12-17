@@ -73,6 +73,7 @@ The title bar has one launch control, **Open in external browser**, immediately 
 A click opens the UI server in the external browser.
 While Option (Alt) is held, the second tooltip line is **Open Variants panel** and the click opens the Variants panel.
 The gear at the right, **Variant Worktrees settings**, opens Settings filtered to this extension.
+While Option (Alt) is held, the gear becomes the output icon, **Variant: Show Logs**, and the click shows the **Variant Worktrees** log in the Output panel.
 When no UI server is running, opening the page starts one in the editor.
 **Variant: Open Variants Panel** and **Variant: Open Variants in Browser** stay in the command palette and on the row context menu.
 The panel shows the same list, in the same order, in an editor panel.
@@ -95,7 +96,8 @@ A variant that exists only in the database has a small `d` after the slug.
 | Create variant | sits left of Sort; creates a variant |
 | Sort | `Name (A→Z)`, `Name (Z→A)`, `Created (old→new)`, `Created (new→old)`, `Changed (old→new)` or `Changed (new→old)`; the setting is `variant.sort`. Sits immediately left of **Open in external browser** |
 | Open in external browser | opens the UI server in the external browser, starting one in the editor when none is running. Option (Alt) opens the Variants panel |
-| Variant Worktrees settings | the gear at the right of the title bar; opens Settings filtered to this extension |
+| Variant Worktrees settings | the gear at the right of the title bar; opens Settings filtered to this extension. Option (Alt) turns it into **Variant: Show Logs** |
+| Variant: Show Logs | shows the **Variant Worktrees** log channel in the Output panel without taking focus; in the command palette, and the target of the Alt gear |
 
 A failed watch, down or implode shows that error in a notification and in the extension log.
 The context menu shows the watch output (`.cache/variant/watch.log`), opens the URL, the panel and the web page.

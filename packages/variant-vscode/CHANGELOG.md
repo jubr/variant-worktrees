@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+### Added
+
+- **Variant: Show Logs** (`variant.showLogs`) shows the Variant Worktrees log channel in the Output panel. While Option (Alt) is held, the gear in the Variant Worktrees tree title becomes the output icon and runs it.
+
 ## [0.2.0] - 2026-12-16
 
 ### Fixed

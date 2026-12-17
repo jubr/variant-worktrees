@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Variant: Show Logs** (`variant.showLogs`) shows the Variant Worktrees log channel in the Output panel. While Option (Alt) is held, the gear in the Variant Worktrees tree title becomes the output icon and runs it.
+
 ## [0.2.0] - 2026-12-16
 
 ### Fixed
