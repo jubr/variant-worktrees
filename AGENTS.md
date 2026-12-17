@@ -34,12 +34,12 @@ Bun workspace monorepo in `packages/`:
 - `variant-cli` — `variant` command: argument parsing, help, text/JSON/YAML output.
 - `variant-config` — shared `variants.yaml` parser, mise/env autodetection.
 - `variant-ipc` — Unix socket VS Code extension hosts for editor requests.
-Lifecycle commands stay in `variant-api`.
+  Lifecycle commands stay in `variant-api`.
 - `variant-log` — shared log events, process sink used by library, CLI, MCP, editor socket.
 - `variant-mcp` — MCP server exposing variant lifecycle tools.
-Library, not binary: `variant mcp` starts it, extension's bundled script runs same code.
+  Library, not binary: `variant mcp` starts it, extension's bundled script runs same code.
 - `variant-server` — loopback HTTP server (token, SSE, static app) behind `variant ui`.
-Library, not binary: `variant-cli` bundles it, with built app, into its package and executables.
+  Library, not binary: `variant-cli` bundles it, with built app, into its package and executables.
 - `variant-ui` — variants React app (one UI for editor webview and browser), transport seam.
 - `variant-vscode` — VS Code extension in same workspace, in root build. Embeds chat-renamer.
 
@@ -64,7 +64,7 @@ Database connection settings autodetect from `mise.local.toml`, then environment
   1. Run each command as `ai-exec cmd args`. If defined → last-set dir + env ok.
 
      Echoes command and exit status to stderr, so no `set -x`, no `echo '---what---'`.
-      Quote a chain, pipe or redirect as one string, eg.
+     Quote a chain, pipe or redirect as one string, eg.
      `ai-exec git status -sb; ai-exec 'git branch -av | head -5'`
   2. Not defined → run once separately, then retry step 1:
      ```bash
@@ -76,18 +76,18 @@ Database connection settings autodetect from `mise.local.toml`, then environment
 Configured at [variants.yaml](variants.yaml).
 
 - `variant create -s $slug [--from {branch}] [--pull-ff] [--mise-install=bg|sync|no]` creates feature worktree and its state.
-Omit `--from` to start at `variant.baseBranch`.
-`--pull-ff` fast-forwards start branch before new variant branch is created.
-`--mise-install` defaults to `bg`: when worktree has Mise config, `create` runs `mise trust --all` and `mise install` in background.
-Schema creation is `provision`.
+  Omit `--from` to start at `variant.baseBranch`.
+  `--pull-ff` fast-forwards start branch before new variant branch is created.
+  `--mise-install` defaults to `bg`: when worktree has Mise config, `create` runs `mise trust --all` and `mise install` in background.
+  Schema creation is `provision`.
 - `variant provision` creates schema, runs install, env, up, seed. Creates worktree when missing.
 - `variant watch [--detach] [--reprovision] [--mise-install=bg|sync|no]` runs watches on host when UI or tests need them.
-Creates and provisions when missing. `--reprovision` drops schemas before provisioning again.
-Omit `--mise-install`: install waits; only `create` installs in background.
+  Creates and provisions when missing. `--reprovision` drops schemas before provisioning again.
+  Omit `--mise-install`: install waits; only `create` installs in background.
 - `variant down` stops watches and containers; leaves schemas, data, worktree.
 - `variant deprovision` stops watches, drops that slug's schemas. Worktree stays.
 - `variant implode [--force] [--branch-rm=yes|no]` deprovisions, drops storage, removes worktree when branch is merged, then removes local branch.
-`--branch-rm=no` keeps it. Default `yes`. `--force` only when user explicitly allows.
+  `--branch-rm=no` keeps it. Default `yes`. `--force` only when user explicitly allows.
 
 Ports, pids, URLs in `{worktree}/.cache/variant/state.yaml`.
 Logs in `{worktree}/.cache/variant/watch.log`.
