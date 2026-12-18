@@ -33,6 +33,7 @@ export const createExtensionLogChannel = (
       channel.show(true);
       try {
         const extensionId = context.extension?.id.toLowerCase();
+        const name = channelName.toLowerCase();
         const commands = await vscode.commands.getCommands(true);
         const showCommand = commands.find((id) => {
           const lower = id.toLowerCase();
@@ -40,7 +41,8 @@ export const createExtensionLogChannel = (
             lower.startsWith(OUTPUT_SHOW_PREFIX) &&
             extensionId !== undefined &&
             lower.includes(extensionId) &&
-            lower.includes(channelName.toLowerCase())
+            // The name ends the channel part of the id, so `Name - demo` is not `Name`.
+            (lower.includes(`${name}.`) || lower.endsWith(name))
           );
         });
         if (showCommand !== undefined) {

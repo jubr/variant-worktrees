@@ -173,4 +173,23 @@ describe("createExtensionLogChannel", () => {
       executeCommand.mockRestore();
     }
   });
+
+  it("does not select a channel whose name only starts with its own", async () => {
+    const getCommands = spyOn(vscode.commands, "getCommands").mockResolvedValue([
+      "workbench.action.output.show.extension-output-jubr.variant-worktrees-#4-Variant Worktrees - demo",
+      "workbench.action.output.show.jubr.variant-worktrees.Variant Worktrees - demo.workspaceId-1",
+      "workbench.action.output.show.jubr.variant-worktrees.Variant Worktrees.workspaceId-1",
+    ]);
+    const executeCommand = spyOn(vscode.commands, "executeCommand").mockResolvedValue(undefined);
+    try {
+      await createExtensionLogChannel(context(), "Variant Worktrees").show();
+
+      expect(executeCommand.mock.calls).toEqual([
+        ["workbench.action.output.show.jubr.variant-worktrees.Variant Worktrees.workspaceId-1"],
+      ]);
+    } finally {
+      getCommands.mockRestore();
+      executeCommand.mockRestore();
+    }
+  });
 });
