@@ -1653,6 +1653,19 @@ describe("manifest contributions", () => {
     expect(openExternal).not.toHaveBeenCalled();
   });
 
+  it("shows the logs from the title gear while Alt is held", () => {
+    const logs = commands.find((entry) => entry.command === "variant.showLogs");
+    const gear = menus["view/title"]?.find((entry) => entry.command === "variant.openSettings");
+    const last = menus["view/title"]?.at(-1);
+
+    expect(logs?.title).toBe("Variant: Show Logs");
+    expect(logs?.icon).toBe("$(output)");
+    expect(gear?.alt).toBe("variant.showLogs");
+    expect(gear?.when).toBe("(view == variant.variants || view == variant.worktrees)");
+    expect(last?.command).toBe("variant.openSettings");
+    expect(menus.commandPalette?.some((entry) => entry.command === "variant.showLogs")).toBe(false);
+  });
+
   it("adds the panel and the web page to the context menu of a variant", () => {
     expect(matches(context("variant.openPanel")?.when, "variant down removable")).toBe(true);
     expect(matches(context("variant.openInBrowser")?.when, "variant down removable")).toBe(true);

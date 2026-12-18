@@ -16,6 +16,11 @@ export {
 export type { ClaudeTitleChange } from "./claude-code/follow";
 export { cursorStateDbPath } from "./cursor/state-db";
 export type { ExistingChatsWindow, OnExistingChats } from "./existing-chats";
-export { createExtensionLog, DEFAULT_LOG_CHANNEL_NAME } from "./log";
+export {
+  createExtensionLog,
+  createExtensionLogChannel,
+  DEFAULT_LOG_CHANNEL_NAME,
+  type ExtensionLogChannel,
+} from "./log";
 export { type RegisterChatRenamerOptions, registerChatRenamer } from "./register";
 export { type ProviderSwitches, readProviders } from "./settings";

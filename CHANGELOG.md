@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Variant: Show Logs** (`variant.showLogs`) shows the Variant Worktrees log channel in the Output panel. While Option (Alt) is held, the gear in the Variant Worktrees tree title becomes the output icon and runs it.
 - The variants list header shows the product icon and the app version.
 - The variants page, in the editor panel and in `variant ui`, shows a variants list, a content frame and a watch log. A URL is shown only while that watch is running. The browser page shows the product favicon. The extension keeps an output channel `Variant Worktrees - <slug>` for the watch log, including a watch started from the CLI, and removes that channel when the variant is imploded. A UI action's channel line ends with `@ui`.
 

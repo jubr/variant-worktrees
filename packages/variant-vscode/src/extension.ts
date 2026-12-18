@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  createExtensionLog,
+  createExtensionLogChannel,
   cursorStateDbPath,
   locateClaudeTranscript,
   readFirstPrompt,
@@ -69,7 +69,7 @@ const longVersion = (context: vscode.ExtensionContext): string => {
 };
 
 export const activate = (context: vscode.ExtensionContext): Promise<void> => {
-  const log = createExtensionLog(context, LOG_CHANNEL_NAME);
+  const { log, show: showLogChannel } = createExtensionLogChannel(context, LOG_CHANNEL_NAME);
   const write: Record<LogLevel, (message: string) => void> = {
     [LogLevel.trace]: (message) => log.trace(message),
     [LogLevel.debug]: (message) => log.debug(message),
@@ -97,7 +97,10 @@ export const activate = (context: vscode.ExtensionContext): Promise<void> => {
     channel.show();
   });
 
-  context.subscriptions.push(probe);
+  // AIDEV-NOTE: `variant.showLogs` lives here, not in the tree code, so it works with no folder and no view.
+  const showLogs = vscode.commands.registerCommand("variant.showLogs", () => showLogChannel());
+
+  context.subscriptions.push(probe, showLogs);
   // AIDEV-NOTE: command ids and settings use the `variant.` prefix. `variant.enable` false turns chat renaming off.
   const workspaceRoot = vscode.workspace?.workspaceFolders?.[0]?.uri.fsPath;
   // Chats that predate the recording of phases get theirs from what they said, when Cursor reports their title or the

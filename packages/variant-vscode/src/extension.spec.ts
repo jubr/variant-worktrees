@@ -193,6 +193,49 @@ describe("extension", () => {
       expect(createOutputChannel.mock.calls).toEqual([["Variant Worktrees", { log: true }]]);
     });
 
+    it("shows the one Variant Worktrees log channel from variant.showLogs, with no folder open", async () => {
+      const noop = () => {};
+      const shown: Array<boolean | undefined> = [];
+      createOutputChannel.mockImplementation((() => ({
+        trace: noop,
+        debug: noop,
+        info: noop,
+        warn: noop,
+        error: noop,
+        show: (preserveFocus?: boolean) => shown.push(preserveFocus),
+        dispose: noop,
+      })) as unknown as typeof vscode.window.createOutputChannel);
+      getCommands.mockImplementation(async () => [
+        "workbench.action.output.show.jubr.variant-worktrees.Variant Worktrees.workspaceId-1",
+      ]);
+      mockHost.env.appName = "Cursor";
+      try {
+        activate({
+          subscriptions: [],
+          globalState: { get: () => undefined, update: async () => {} },
+          extension: { id: "jubr.variant-worktrees", packageJSON: { identifier: { value: "jubr.variant-worktrees" } } },
+          extensionUri,
+          globalStorageUri: { fsPath: "/tmp/variant-worktrees-test" },
+        } as unknown as vscode.ExtensionContext);
+      } finally {
+        mockHost.env.appName = undefined;
+      }
+      const show = registerCommand.mock.calls.find((entry) => entry[0] === "variant.showLogs")?.[1] as
+        | (() => Promise<void>)
+        | undefined;
+
+      await show?.();
+      await show?.();
+
+      expect(show).toBeDefined();
+      expect(createOutputChannel.mock.calls).toEqual([["Variant Worktrees", { log: true }]]);
+      expect(shown).toEqual([true, true]);
+      expect(executeCommand.mock.calls).toEqual([
+        ["workbench.action.output.show.jubr.variant-worktrees.Variant Worktrees.workspaceId-1"],
+        ["workbench.action.output.show.jubr.variant-worktrees.Variant Worktrees.workspaceId-1"],
+      ]);
+    });
+
     it("hands every chat title event of the renamer to the phase harvest", async () => {
       const directory = mkdtempSync(join("/tmp", "variant-vscode-harvest-"));
       writeFileSync(join(directory, "variants.yaml"), "db:\n  type: sqlite\n");
