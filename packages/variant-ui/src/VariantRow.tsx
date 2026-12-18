@@ -1,8 +1,9 @@
 import { useState } from "react";
+import { abbreviate } from "variant-config/abbreviate";
 import { Busy, IconButton, RowError } from "./Controls.js";
 import { ImplodeDialog } from "./ImplodeDialog.js";
 import type { Variant } from "./model.js";
-import { formatUptime, stateOf, type VariantState } from "./state.js";
+import { formatUptime, shownUrl, stateOf, type VariantState } from "./state.js";
 import { useConnectionState, useTransport } from "./transport-context.js";
 import { useAction } from "./use-action.js";
 
@@ -19,11 +20,26 @@ const StateBadge = ({ variant }: { variant: Variant }) => {
       <span className={`codicon ${STATE_ICON[state]}`} aria-hidden="true" />
       <span data-testid="state">{state}</span>
       {stale ? <span className="stale"> (stale record)</span> : null}
+      {variant.uptimeSeconds !== undefined ? (
+        <span className="uptime">{formatUptime(variant.uptimeSeconds)}</span>
+      ) : null}
     </span>
   );
 };
 
-export const VariantRow = ({ variant }: { variant: Variant }) => {
+const FIGURE_DASH = "\u2012";
+
+export const VariantRow = ({
+  variant,
+  collapsed,
+  onOpen,
+  onFollow,
+}: {
+  variant: Variant;
+  collapsed: boolean;
+  onOpen: (slug: string, url: string) => void;
+  onFollow: (slug: string) => void;
+}) => {
   const transport = useTransport();
   const connected = useConnectionState() !== "disconnected";
   const { pending, error, run } = useAction();
@@ -33,67 +49,94 @@ export const VariantRow = ({ variant }: { variant: Variant }) => {
   const idle = connected && !pending;
   const dirty = variant.implodeClean === false;
 
+  const url = shownUrl(variant);
+  const opensFrame = collapsed && url !== undefined && (state === "watching" || state === "up");
   return (
-    <li className="variant-row" data-slug={slug} aria-labelledby={`variant-${slug}`} aria-busy={pending}>
-      {variant.phaseEmoji ? (
-        <>
-          {/* AIDEV-NOTE: hidden from assistive technology; the row is named by the slug alone (aria-labelledby). */}
-          <span className="phase" title={variant.phase} aria-hidden="true">
-            {variant.phaseEmoji}
-          </span>{" "}
-        </>
-      ) : null}
-      <span className="slug" id={`variant-${slug}`}>
-        {slug}
+    <li
+      className={collapsed ? "variant-row collapsed" : "variant-row"}
+      data-slug={slug}
+      aria-label={slug}
+      aria-busy={pending}
+      onClick={() => {
+        if (opensFrame && url !== undefined) {
+          onOpen(slug, url);
+        }
+      }}
+      onKeyDown={(event) => {
+        if ((event.key === "Enter" || event.key === " ") && opensFrame && url !== undefined) {
+          event.preventDefault();
+          onOpen(slug, url);
+        }
+      }}
+      tabIndex={opensFrame ? 0 : undefined}
+    >
+      <span className="name">
+        {variant.phaseEmoji ? (
+          <>
+            {/* AIDEV-NOTE: hidden from assistive technology; the row is named by aria-label, the slug alone. */}
+            <span className="phase" title={variant.phase} aria-hidden="true">
+              {variant.phaseEmoji}
+            </span>{" "}
+          </>
+        ) : null}
+        <span className="slug" style={opensFrame ? { textDecoration: "underline" } : undefined}>
+          {collapsed ? abbreviate(slug) : slug}
+        </span>
+        {!collapsed && variant.schemas !== undefined && variant.schemas.length > 0 ? (
+          <span className="schemas">{variant.schemas.join(", ")}</span>
+        ) : null}
       </span>
-      <StateBadge variant={variant} />
-      {variant.url ? (
-        <a className="url" href={variant.url} target="_blank" rel="noreferrer">
-          {variant.url}
-        </a>
-      ) : null}
-      {variant.uptimeSeconds !== undefined ? (
-        <span className="uptime">{formatUptime(variant.uptimeSeconds)}</span>
-      ) : null}
-      {variant.schemas !== undefined && variant.schemas.length > 0 ? (
-        <span className="schemas">{variant.schemas.join(", ")}</span>
-      ) : null}
-      <span className="controls">
-        {pending ? <Busy /> : null}
-        {state === "down" ? (
+      {collapsed ? null : <StateBadge variant={variant} />}
+      {collapsed ? null : (
+        <span className="controls">
+          {pending ? <Busy /> : null}
+          {state === "down" ? (
+            <IconButton
+              icon="play"
+              label={`variant watch ${slug}`}
+              disabled={!idle}
+              onClick={() => void run(() => transport.watch(slug))}
+            />
+          ) : (
+            <IconButton
+              icon="debug-stop"
+              label={`Stop ${slug}`}
+              disabled={!idle}
+              onClick={() => void run(() => transport.down(slug))}
+            />
+          )}
           <IconButton
-            icon="play"
-            label={`variant watch ${slug}`}
-            disabled={!idle}
-            onClick={() => void run(() => transport.watch(slug))}
+            icon="output"
+            label={`Show output of ${slug}`}
+            disabled={!idle || variant.log === undefined}
+            onClick={() => {
+              onFollow(slug);
+              void run(() => transport.showOutput(slug));
+            }}
           />
-        ) : (
-          <IconButton
-            icon="debug-stop"
-            label={`Stop ${slug}`}
-            disabled={!idle}
-            onClick={() => void run(() => transport.down(slug))}
-          />
-        )}
-        <IconButton
-          icon="output"
-          label={`Show output of ${slug}`}
-          disabled={!idle || variant.log === undefined}
-          onClick={() => void run(() => transport.showOutput(slug))}
-        />
-      </span>
-      {slug === "main" ? null : (
-        <IconButton
-          className={dirty ? "implode-dirty" : "implode-clean"}
-          icon="explode"
-          label={dirty ? `Implode ${slug}, implode would fail` : `Implode ${slug}, implode would succeed`}
-          disabled={!idle || dirty}
-          onClick={() => {
-            if (!dirty) {
-              setConfirming(true);
-            }
-          }}
-        />
+          {slug === "main" ? (
+            <span className="implode-slot" />
+          ) : (
+            <IconButton
+              className={dirty ? "implode-dirty" : "implode-clean"}
+              icon="explode"
+              label={dirty ? `Implode ${slug}, implode would fail` : `Implode ${slug}, implode would succeed`}
+              disabled={!idle || dirty}
+              onClick={() => {
+                if (!dirty) {
+                  setConfirming(true);
+                }
+              }}
+            />
+          )}
+        </span>
+      )}
+      {collapsed ? null : url === undefined ? (
+        <span className="url">{FIGURE_DASH}</span>
+      ) : (
+        <button type="button" className="url" onClick={() => onOpen(slug, url)}>
+          {url}
+        </button>
       )}
       {error === undefined ? null : <RowError>{error}</RowError>}
       {confirming ? (

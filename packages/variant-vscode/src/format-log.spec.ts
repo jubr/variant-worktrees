@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { type LogEvent, LogLevel } from "variant-api";
+import { type LogEvent, LogLevel, LogOrigin } from "variant-api";
 import { formatVariantLog, isListCommandLog } from "./format-log.ts";
 
 const event = (message: string, fields?: { slug?: string; step?: string }): LogEvent => ({
@@ -23,6 +23,19 @@ describe("vscode log lines", () => {
 
   it("leaves a line with no slug unchanged", () => {
     expect(formatVariantLog(event("listed variants"))).toBe("listed variants");
+  });
+
+  it("ends a ui origin line with @ui", () => {
+    const line = formatVariantLog({ ...event("watch"), origin: LogOrigin.ui });
+
+    expect(line).toBe("watch @ui");
+    expect(line).not.toContain(" [ui]");
+  });
+
+  it("adds no suffix for an origin outside cli, mcp, and ui", () => {
+    const line = formatVariantLog({ ...event("watch"), origin: "browser" as LogOrigin });
+
+    expect(line).toBe("watch");
   });
 
   it("recognises only a list invocation", () => {

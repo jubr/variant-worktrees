@@ -1,6 +1,25 @@
 import { describe, expect, it } from "bun:test";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { request } from "node:http";
 import { join } from "node:path";
 import { withServer } from "./test-support.js";
+
+const docsIcon = (name: string): string => join(import.meta.dir, "../../../docs/public", name);
+
+const iconBytes = (port: number, token: string, path: string): Promise<Buffer> =>
+  new Promise((resolve, reject) => {
+    const outgoing = request(
+      { host: "127.0.0.1", port, path, headers: { authorization: `Bearer ${token}` } },
+      (response) => {
+        const chunks: Buffer[] = [];
+        response.on("data", (chunk: Buffer) => chunks.push(chunk));
+        response.on("end", () => resolve(Buffer.concat(chunks)));
+      },
+    );
+    outgoing.on("error", reject);
+    outgoing.end();
+  });
 
 describe("static app", () => {
   it("serves index.html for /", () =>
@@ -87,8 +106,35 @@ describe("static app", () => {
         expect(policy).toContain("default-src 'none'");
         expect(policy).not.toContain("unsafe-inline");
         expect(policy).not.toContain("*");
+        expect(policy).toContain("frame-src http: https:");
+        expect(policy).toContain("script-src 'self'");
       }
     }));
+
+  it("serves the docs favicons that the app links", () =>
+    withServer(
+      async ({ call, port, token }) => {
+        const page = await call("GET", "/");
+
+        expect(page.body).toContain('sizes="32x32" href="./favicon-32.png"');
+        expect(page.body).toContain('sizes="16x16" href="./favicon-16.png"');
+        for (const name of ["favicon-32.png", "favicon-16.png"]) {
+          const served = await iconBytes(port, token, `/${name}`);
+          const artwork = readFileSync(docsIcon(name));
+
+          expect(createHash("sha256").update(served).digest("hex")).toBe(
+            createHash("sha256").update(artwork).digest("hex"),
+          );
+        }
+      },
+      {
+        app: () => ({
+          "index.html": join(import.meta.dir, "../../variant-ui/src/index.html"),
+          "favicon-32.png": docsIcon("favicon-32.png"),
+          "favicon-16.png": docsIcon("favicon-16.png"),
+        }),
+      },
+    ));
 
   it("does not serve files outside the app directory", () =>
     withServer(

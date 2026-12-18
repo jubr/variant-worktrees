@@ -1,12 +1,13 @@
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { type ActionRequest, attachWebviewHost } from "variant-ui/protocol";
+import { type ActionRequest, attachWebviewHost, type WebviewHost } from "variant-ui/protocol";
 import { variantSort } from "variant-ui/state";
 import * as vscode from "vscode";
-import type { ActivityLog, VariantActions } from "./variants-actions.ts";
+import { type ActivityLog, type VariantActions, withUiOrigin } from "./variants-actions.ts";
 import { type LoadClient, messageOf, recordSource } from "./variants-client.ts";
 import type { VariantsStore } from "./variants-store.ts";
+import type { WatchLogChannels } from "./watch-log-channel.ts";
 
 export const PANEL_TYPE = "variant.panel";
 
@@ -18,7 +19,8 @@ const WEBVIEW_DIRECTORY = ["dist", "webview"];
  * content security policy that runs only the script that carries `nonce`.
  *
  * AIDEV-NOTE: `font-src data:` is there because the codicon font is inlined into the stylesheet. Nothing may connect
- * out of the page: the app talks to the extension through `postMessage` only.
+ * out of the page: the app talks to the extension through `postMessage` only. `frame-src` loads a watch URL in the
+ * content pane; `connect-src 'none'` keeps that from becoming a connection permission.
  */
 export const buildPanelHtml = (options: {
   indexHtml: string;
@@ -32,6 +34,8 @@ export const buildPanelHtml = (options: {
     `style-src ${options.cspSource}`,
     `font-src data: ${options.cspSource}`,
     `img-src data: ${options.cspSource}`,
+    "frame-src http: https:",
+    "connect-src 'none'",
   ].join("; ");
   const meta = `<meta http-equiv="Content-Security-Policy" content="${policy}" />`;
   return options.indexHtml
@@ -51,6 +55,8 @@ export interface PanelDeps {
   store: VariantsStore;
   /** Receives one entry per panel action. */
   log?: ActivityLog;
+  /** The same watch-log tail that feeds `Variant Worktrees - {slug}`. */
+  watchLogs?: WatchLogChannels;
   nonce?: () => string;
   readIndex?: (directory: string) => string;
 }
@@ -91,12 +97,12 @@ export const createPanelManager = (deps: PanelDeps): PanelManager => {
 
   const run = async (request: ActionRequest): Promise<void> => {
     const fields = { slug: request.slug };
-    deps.log?.info(request.action, fields);
+    deps.log?.info(withUiOrigin(request.action), fields);
     try {
       await perform(request);
-      deps.log?.info(`${request.action} finished`, fields);
+      deps.log?.info(withUiOrigin(`${request.action} finished`), fields);
     } catch (error) {
-      deps.log?.error(`${request.action} failed`, error, fields);
+      deps.log?.error(withUiOrigin(`${request.action} failed`), error, fields);
       throw error;
     }
   };
@@ -125,7 +131,9 @@ export const createPanelManager = (deps: PanelDeps): PanelManager => {
       cspSource: panel.webview.cspSource,
       toUri: (file) => panel.webview.asWebviewUri(vscode.Uri.joinPath(directory, file)).toString(),
     });
-    const host = attachWebviewHost(
+    let stopFollow: (() => void) | undefined;
+    let host: WebviewHost | undefined;
+    host = attachWebviewHost(
       {
         post: (message) => void panel.webview.postMessage(message),
         listen: (handler) => {
@@ -145,10 +153,25 @@ export const createPanelManager = (deps: PanelDeps): PanelManager => {
           });
           return () => subscription.dispose();
         },
+        onFollow: (slug) => {
+          stopFollow?.();
+          stopFollow = undefined;
+          if (slug === undefined || deps.watchLogs === undefined) {
+            return;
+          }
+          const target = host;
+          if (target === undefined) {
+            return;
+          }
+          stopFollow = deps.watchLogs.subscribe(slug, (text) => target.sendLog(text));
+        },
       },
     );
     panel.onDidDispose(() => {
-      host.dispose();
+      stopFollow?.();
+      stopFollow = undefined;
+      host?.dispose();
+      host = undefined;
       current = undefined;
     });
   };

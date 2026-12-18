@@ -193,7 +193,10 @@ describe("UI server row", () => {
     const transport = renderApp([server, { slug: "demo" }], "editor");
 
     const uiRow = screen.getByRole("listitem", { name: "UI server" });
-    expect(within(uiRow).getByRole("link", { name: "http://ui.vw.localhost:62100" })).toBeTruthy();
+    const href = window.location.href;
+    fireEvent.click(within(uiRow).getByRole("button", { name: "http://ui.vw.localhost:62100" }));
+    expect(document.querySelector("iframe")?.getAttribute("src")).toBe("http://ui.vw.localhost:62100");
+    expect(window.location.href).toBe(href);
     fireEvent.click(within(uiRow).getByRole("button", { name: "Stop UI server" }));
 
     await waitFor(() => expect(transport.host.received).toEqual([{ action: "down", slug: "variant-ui" }]));
@@ -204,8 +207,8 @@ describe("UI server row", () => {
     renderApp([server], "server");
 
     const uiRow = screen.getByRole("listitem", { name: "UI server" });
-    expect(within(uiRow).getByRole("link", { name: "http://ui.vw.localhost:62100" })).toBeTruthy();
-    expect(within(uiRow).queryByRole("button")).toBeNull();
+    expect(within(uiRow).getByRole("button", { name: "http://ui.vw.localhost:62100" })).toBeTruthy();
+    expect(within(uiRow).queryByRole("button", { name: "Stop UI server" })).toBeNull();
   });
 
   it("shows no UI server row without the watch, and is not a variant row of its own", () => {

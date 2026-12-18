@@ -74,6 +74,7 @@ export const createHttpTransport = (options: HttpTransportOptions = {}): HttpTra
   let closed = false;
   let abort: AbortController | undefined;
   let retry: ReturnType<typeof setTimeout> | undefined;
+  let followAbort: AbortController | undefined;
 
   const notify = (): void => {
     for (const listener of [...listeners]) {
@@ -173,10 +174,39 @@ export const createHttpTransport = (options: HttpTransportOptions = {}): HttpTra
       }
       options.onOutput?.(slug, await response.text());
     },
+    followLog: (slug, onText) => {
+      followAbort?.abort();
+      const controller = new AbortController();
+      followAbort = controller;
+      void (async () => {
+        try {
+          const response = await doFetch(`${baseUrl}/api/variants/${encodeURIComponent(slug)}/log/follow`, {
+            headers: { ...headers, accept: "text/event-stream" },
+            signal: controller.signal,
+          });
+          if (response.status === 404 || !response.ok || response.body === null) {
+            return;
+          }
+          for await (const event of readEvents(response.body)) {
+            if (controller.signal.aborted || event.event !== "log") {
+              continue;
+            }
+            onText(event.data);
+          }
+        } catch {
+          // The follow ended, or the variant has no log. The row stays as it was.
+        }
+      })();
+    },
+    unfollowLog: () => {
+      followAbort?.abort();
+      followAbort = undefined;
+    },
     close: () => {
       closed = true;
       clearTimeout(retry);
       abort?.abort();
+      followAbort?.abort();
     },
   };
 };

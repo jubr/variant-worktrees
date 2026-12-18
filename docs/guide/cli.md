@@ -52,7 +52,7 @@ An unknown option fails before the server starts, with the error on standard err
 
 ### `variant ui`
 
-Serve the variants app as a web page on a local port, the same app as the Variant Worktrees view and panel.
+Serve the variants app as a web page on a local port, the same app as the Variant Worktrees view and panel of the VS Code extension.
 
 ```bash
 variant ui
@@ -65,6 +65,9 @@ variant ui --stop
 | `--detach` | boolean | Start the server in the background and return after printing the URL. Without it, the server stays attached until interrupted |
 | `--stop` | boolean | Stop the server of the project and exit 0 when there is none |
 
+The browser page shows the product favicon, a variants list, a content frame and a watch log.
+The list header shows the product icon and the app version.
+A URL is shown only while that watch is running.
 It lists every variant with its state (watching, up, down). `main` stays pinned first.
 The run control is the play icon **variant watch** when the variant is down and that directory has a watch play would start.
 A down row with no watches shows no play control. A square stop shows when it is watching or up.

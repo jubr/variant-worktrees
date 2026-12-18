@@ -324,6 +324,7 @@ describe("extension socket", () => {
       warn: () => {},
       error: () => {},
       clear: () => {},
+      append: () => {},
       appendLine: () => {},
       show: () => {},
       dispose: () => {},
@@ -359,6 +360,7 @@ describe("extension socket", () => {
   it.each([
     "cli",
     "mcp",
+    "ui",
   ] as const)("appends @%s on the channel when the log request names that origin", async (origin) => {
     const infos: string[] = [];
     const original = vscode.window.createOutputChannel;
@@ -407,6 +409,52 @@ describe("extension socket", () => {
       expect(infos.filter((line) => line.endsWith(`list @${origin}`) || line.includes(" list "))).toEqual([]);
     } finally {
       mockHost.env.appName = undefined;
+      vscode.window.createOutputChannel = original;
+      await deactivate();
+    }
+  });
+
+  it("adds no suffix when the log request names an unknown origin", async () => {
+    const infos: string[] = [];
+    const original = vscode.window.createOutputChannel;
+    vscode.window.createOutputChannel = ((name: string) => ({
+      name,
+      trace: () => {},
+      debug: () => {},
+      info: (message: string) => {
+        if (name === "Variant Worktrees") {
+          infos.push(message);
+        }
+      },
+      warn: () => {},
+      error: () => {},
+      clear: () => {},
+      appendLine: () => {},
+      show: () => {},
+      dispose: () => {},
+    })) as typeof vscode.window.createOutputChannel;
+    vscode.env.appName = "Cursor";
+    const layout = singleRepoLayout();
+    roots.push(layout.root);
+    useFolders(layout.worktree);
+    try {
+      await activate({
+        subscriptions: [],
+        globalState: { get: () => undefined, update: async () => {} },
+        extension: { id: "jubr.variant-worktrees", packageJSON: { identifier: { value: "jubr.variant-worktrees" } } },
+        extensionUri,
+        globalStorageUri: { fsPath: "/tmp/variant-worktrees-test" },
+      } as unknown as vscode.ExtensionContext);
+      const line = await exchange(
+        layout.socketFile,
+        JSON.stringify({ name: "log", args: { level: "info", message: "listed variants", origin: "browser" } }),
+      );
+      expect(JSON.parse(line)).not.toHaveProperty("error");
+      expect(infos).toContain("listed variants");
+      expect(infos.join("")).not.toContain("@browser");
+      expect(infos.join("")).not.toContain(" [browser]");
+    } finally {
+      vscode.env.appName = undefined;
       vscode.window.createOutputChannel = original;
       await deactivate();
     }

@@ -16,7 +16,7 @@ const logEvent = (args: Record<string, unknown>): LogEvent => {
   if (typeof slug === "string") {
     event.slug = slug;
   }
-  if (origin === LogOrigin.cli || origin === LogOrigin.mcp) {
+  if (origin === LogOrigin.cli || origin === LogOrigin.mcp || origin === LogOrigin.ui) {
     event.origin = origin;
   }
   return event;

@@ -109,7 +109,7 @@ When the extension deactivates, it SHALL remove each socket file bound during th
 
 ### Requirement: Log request writes the channel
 
-A socket request named `log` SHALL NOT be refused as a lifecycle command or as an unsupported editor request. `args.level` SHALL be `trace`, `debug`, `info`, `warn`, or `error`, and `args.message` SHALL be a string. The extension SHALL write that event to the Variant Worktrees log channel at that level, using the same channel text as an in-process event with that message, step, and slug. When `args.origin` is `cli` or `mcp`, the channel text SHALL end with ` @cli` or ` @mcp`. Any other origin SHALL be ignored and SHALL add no suffix. The channel text SHALL NOT contain `cmd=`, ` [cli]`, or ` [mcp]`. The response SHALL NOT have an error. `step`, `slug`, and `origin` MAY be omitted. A request whose level or message is missing or invalid SHALL respond with a non-empty `error.message` and SHALL NOT write a channel line for that request.
+A socket request named `log` SHALL NOT be refused as a lifecycle command or as an unsupported editor request. `args.level` SHALL be `trace`, `debug`, `info`, `warn`, or `error`, and `args.message` SHALL be a string. The extension SHALL write that event to the Variant Worktrees log channel at that level, using the same channel text as an in-process event with that message, step, and slug. When `args.origin` is `cli`, `mcp`, or `ui`, the channel text SHALL end with ` @cli`, ` @mcp`, or ` @ui`. Any other origin SHALL be ignored and SHALL add no suffix. The channel text SHALL NOT contain `cmd=`, ` [cli]`, ` [mcp]`, or ` [ui]`. The response SHALL NOT have an error. `step`, `slug`, and `origin` MAY be omitted. A request whose level or message is missing or invalid SHALL respond with a non-empty `error.message` and SHALL NOT write a channel line for that request.
 
 #### Scenario: Info event is written
 
@@ -123,6 +123,12 @@ A socket request named `log` SHALL NOT be refused as a lifecycle command or as a
 - **WHEN** a client sends a log request whose origin is `cli` or `mcp` and whose message is `ready`
 - **THEN** the channel line is `ready @cli` or `ready @mcp`
 - **AND** the line does not end with ` [cli]` or ` [mcp]`
+
+#### Scenario: UI origin is marked
+
+- **WHEN** a client sends a log request whose origin is `ui` and whose message is `watch`
+- **THEN** the channel line is `watch @ui`
+- **AND** the line does not contain ` [ui]`
 
 #### Scenario: Invalid log is refused
 

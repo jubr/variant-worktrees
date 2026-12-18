@@ -7,7 +7,7 @@ import * as vscode from "vscode";
 import { activeVariant } from "./active-variant.ts";
 import { createConfigMigration } from "./config-migration.ts";
 import type { TreeIconTheme } from "./tree-icon.ts";
-import { type ActivityLog, createActions, type VariantActions } from "./variants-actions.ts";
+import { type ActivityLog, createActions, type VariantActions, withUiOrigin } from "./variants-actions.ts";
 import { openInBrowser, readServerToken } from "./variants-browser.ts";
 import { type LoadClient, loadVariantClient, messageOf } from "./variants-client.ts";
 import { autoExpandEnabled, expandVariantsView } from "./variants-expand.ts";
@@ -15,6 +15,7 @@ import { createPanelManager } from "./variants-panel.ts";
 import { createVariantsStore, type VariantsStore } from "./variants-store.ts";
 import { type VariantNode, VariantsTreeProvider } from "./variants-tree.ts";
 import { extensionStaticDir, extensionUiHost, type UiHost } from "./variants-ui-host.ts";
+import type { WatchLogChannels } from "./watch-log-channel.ts";
 
 /** Refreshes `onChange` when the config file of `root` is written. Arms again when that file appears later. */
 const watchConfigFile = (root: string, onChange: () => void): { arm: () => void; dispose: () => void } => {
@@ -81,6 +82,8 @@ export interface ViewDeps {
   readIndex?: (directory: string) => string;
   /** Rewrites a configuration that uses names of an earlier version and tells the user; see `createConfigMigration`. */
   migrate?: () => void;
+  /** Tails each variant's watch log into `Variant Worktrees - <slug>`. Absent in tests that do not read it. */
+  watchLogs?: WatchLogChannels;
   /** Environment for adoption. Tests pass one that counts reads. Absent: the process environment. */
   environment?: () => NodeJS.ProcessEnv;
 }
@@ -256,6 +259,7 @@ export const registerVariantsView = (context: vscode.ExtensionContext, deps: Vie
     store,
     ...(log ? { log } : {}),
     ...(deps.readIndex ? { readIndex: deps.readIndex } : {}),
+    ...(deps.watchLogs === undefined ? {} : { watchLogs: deps.watchLogs }),
   });
   const themeOf = (kind: vscode.ColorThemeKind): TreeIconTheme => {
     switch (kind) {
@@ -375,18 +379,22 @@ export const registerVariantsView = (context: vscode.ExtensionContext, deps: Vie
     setContext("variant.noVariants", store.status() === "empty");
   };
   store.onDidChange(syncContexts);
+  if (deps.watchLogs !== undefined) {
+    const watchLogs = deps.watchLogs;
+    store.onDidChange(() => watchLogs.sync(store.records()));
+  }
 
   /**
    * Records an action, then runs it. A failure is recorded with its message and rethrown.
    * Cancelling before this is called leaves no finished entry.
    */
   const record = async (name: string, task: () => Promise<void>, fields?: Record<string, unknown>): Promise<void> => {
-    log?.info(name, fields);
+    log?.info(withUiOrigin(name), fields);
     try {
       await task();
-      log?.info(`${name} finished`, fields);
+      log?.info(withUiOrigin(`${name} finished`), fields);
     } catch (error) {
-      log?.error(`${name} failed`, error, fields);
+      log?.error(withUiOrigin(`${name} failed`), error, fields);
       throw error;
     }
   };
@@ -406,7 +414,7 @@ export const registerVariantsView = (context: vscode.ExtensionContext, deps: Vie
       return;
     }
     if (slug !== "main" && !(await confirmImplode(slug))) {
-      log?.info("implode cancelled", { slug });
+      log?.info(withUiOrigin("implode cancelled"), { slug });
       return;
     }
     return attempt("implode", () => store.run(slug, () => actions.implode(slug)), { slug });
@@ -490,7 +498,7 @@ export const registerVariantsView = (context: vscode.ExtensionContext, deps: Vie
       if (worktree !== undefined) {
         const report = await implodeReport(slug, loadClient, store.records());
         if (report.length > 0) {
-          log?.info(report);
+          log?.info(withUiOrigin(report));
         }
       }
       const choice = await vscode.window.showWarningMessage(
@@ -499,7 +507,7 @@ export const registerVariantsView = (context: vscode.ExtensionContext, deps: Vie
         "Force",
       );
       if (choice !== "Force") {
-        log?.info("implode cancelled", { slug });
+        log?.info(withUiOrigin("implode cancelled"), { slug });
         return;
       }
       return attempt("implode", () => store.run(slug, () => actions.implode(slug, { force: true })), { slug });

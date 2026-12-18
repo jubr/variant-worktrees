@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createHttpTransport } from "variant-ui";
 import { describeTransportContract } from "variant-ui/testing";
@@ -34,7 +34,7 @@ describeTransportContract("http, against the real server", async (initial) => {
     backoff: { initialMs: 20, maxMs: 50 },
     fetch: (input, init) => {
       const url = String(input);
-      const slug = /\/api\/variants\/([^/]+)\/log/.exec(url)?.[1];
+      const slug = /\/api\/variants\/([^/]+)\/log(?:\?|$)/.exec(url)?.[1];
       if (slug) {
         logFetches.push(slug);
       }
@@ -61,6 +61,11 @@ describeTransportContract("http, against the real server", async (initial) => {
       ...logFetches.map((slug) => ({ action: "showOutput" as const, slug })),
     ],
     failNext: client.failNext,
+    appendLog: (slug, text) => {
+      const path = join(directory, `${slug}.follow.log`);
+      appendFileSync(path, text);
+      client.records = client.records.map((variant) => (variant.slug === slug ? { ...variant, log: path } : variant));
+    },
     dispose: async () => {
       transport.close();
       await server.close();

@@ -109,6 +109,7 @@ export const openEvents = (
             const block = buffer.slice(0, end);
             buffer = buffer.slice(end + 2);
             const parsed: ServerEvent = { event: "message", data: "" };
+            const data: string[] = [];
             for (const line of block.split("\n")) {
               if (line.startsWith(":")) {
                 parsed.event = ":";
@@ -116,8 +117,11 @@ export const openEvents = (
               } else if (line.startsWith("event:")) {
                 parsed.event = line.slice(6).trim();
               } else if (line.startsWith("data:")) {
-                parsed.data += line.slice(5).trim();
+                data.push(line.slice(5).replace(/^ /, ""));
               }
+            }
+            if (data.length > 0) {
+              parsed.data = data.join("\n");
             }
             events.push(parsed);
             for (const waiter of [...waiters]) {
@@ -204,6 +208,7 @@ export const withServer = async (
     abbr: options.abbr ?? "vw",
     staticDir: options.app?.(directory) ?? staticDir,
     ...(options.keepAliveMs === undefined ? {} : { keepAliveMs: options.keepAliveMs }),
+    directory,
   });
   const origin = `http://127.0.0.1:${server.port}`;
   const call: TestServer["call"] = (method, path, callOptions = {}) =>

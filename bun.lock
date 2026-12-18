@@ -121,6 +121,8 @@
       "dependencies": {
         "variant-api": "workspace:*",
         "variant-config": "workspace:*",
+        "variant-ipc": "workspace:*",
+        "variant-log": "workspace:*",
         "variant-ui": "workspace:*",
       },
     },
@@ -131,6 +133,7 @@
         "@vscode/codicons": "^0.0.36",
         "react": "^19.0.0",
         "react-dom": "^19.0.0",
+        "variant-config": "workspace:*",
       },
       "devDependencies": {
         "@happy-dom/global-registrator": "^17.0.0",

@@ -960,7 +960,7 @@ describe("inline actions", () => {
     await command("variant.implode")(node("demo"));
 
     expect(fake.calls).toEqual([]);
-    expect(entries).toEqual(['implode cancelled {"slug":"demo"}']);
+    expect(entries).toEqual(['implode cancelled @ui {"slug":"demo"}']);
   });
 
   it("shows a non-modal force warning and does not implode before a choice", async () => {
@@ -1047,7 +1047,7 @@ describe("inline actions", () => {
     ]);
     expect(fake.calls).toEqual([]);
     expect(view.store.records().map((entry) => entry.slug)).toContain("demo");
-    expect(entries).toEqual(['implode cancelled {"slug":"demo"}']);
+    expect(entries).toEqual(['implode cancelled @ui {"slug":"demo"}']);
   });
 
   it("leaves the variant and logs implode cancelled when the force warning is dismissed", async () => {
@@ -1067,7 +1067,7 @@ describe("inline actions", () => {
     ]);
     expect(fake.calls).toEqual([]);
     expect(view.store.records().map((entry) => entry.slug)).toContain("demo");
-    expect(entries).toEqual(['implode cancelled {"slug":"demo"}']);
+    expect(entries).toEqual(['implode cancelled @ui {"slug":"demo"}']);
   });
 
   it("implodes with force and skips the clean modal when Force is chosen", async () => {
@@ -1095,7 +1095,12 @@ describe("inline actions", () => {
     const reported = fake.calls[0]?.options as { log?: (line: string) => void } | undefined;
     reported?.log?.("nothing was started");
 
-    expect(entries).toEqual(['watch {"slug":"demo"}', 'watch finished {"slug":"demo"}', "nothing was started {}"]);
+    expect(entries).toEqual([
+      'watch @ui {"slug":"demo"}',
+      'watch finished @ui {"slug":"demo"}',
+      "nothing was started @ui {}",
+    ]);
+    expect(entries.join("")).not.toContain(" [ui]");
   });
 
   it("shows the message of a failing action as an error notification", async () => {
@@ -1113,7 +1118,7 @@ describe("inline actions", () => {
     await command("variant.implode")(node("demo"));
 
     expect(showErrorMessage).toHaveBeenCalledWith("Variant demo is not merged into main");
-    expect(entries).toEqual(['implode failed Variant demo is not merged into main {"slug":"demo"}']);
+    expect(entries).toEqual(['implode failed @ui Variant demo is not merged into main {"slug":"demo"}']);
   });
 
   it("shows a non-modal error when watch fails and logs that failure", async () => {
@@ -1130,7 +1135,7 @@ describe("inline actions", () => {
     await command("variant.play")(node("demo"));
 
     expect(showErrorMessage).toHaveBeenCalledWith("mise failed");
-    expect(entries).toEqual(['watch failed mise failed {"slug":"demo"}']);
+    expect(entries).toEqual(['watch failed @ui mise failed {"slug":"demo"}']);
   });
 
   it("shows a non-modal error when down fails and logs that failure", async () => {
@@ -1147,7 +1152,7 @@ describe("inline actions", () => {
     await command("variant.stop")(node("demo"));
 
     expect(showErrorMessage).toHaveBeenCalledWith("no such variant");
-    expect(entries).toEqual(['stop failed no such variant {"slug":"demo"}']);
+    expect(entries).toEqual(['stop failed @ui no such variant {"slug":"demo"}']);
   });
 
   it("shows a non-modal error when a forced implode fails and logs that failure", async () => {
@@ -1166,7 +1171,7 @@ describe("inline actions", () => {
     await command("variant.implodeDirty")(node("demo"));
 
     expect(showErrorMessage).toHaveBeenCalledWith("worktree is locked");
-    expect(entries).toEqual(['implode failed worktree is locked {"slug":"demo"}']);
+    expect(entries).toEqual(['implode failed @ui worktree is locked {"slug":"demo"}']);
   });
 
   it("shows a progress icon and no actions on the item while the action runs", async () => {
@@ -1199,7 +1204,28 @@ describe("inline actions", () => {
   });
 
   it("open URL opens the record's URL in the external browser", async () => {
-    const { command, node } = await open([record("demo", { url: "http://demo.vw.localhost:62100" })]);
+    const { command, node } = await open([
+      record("demo", {
+        watches: { fe: { alive: true, url: "http://demo.vw.localhost:62100" } },
+      }),
+    ]);
+
+    await command("variant.openUrl")(node("demo"));
+
+    expect(String(openExternal.mock.calls[0]?.[0])).toBe("http://demo.vw.localhost:62100");
+  });
+
+  it("opens the alive watch url and not a dead one", async () => {
+    const { command, node } = await open([
+      record("demo", {
+        mode: "watch",
+        url: "http://dead.example",
+        watches: {
+          be: { alive: false, url: "http://dead.example" },
+          fe: { alive: true, url: "http://demo.vw.localhost:62100" },
+        },
+      }),
+    ]);
 
     await command("variant.openUrl")(node("demo"));
 
@@ -1207,7 +1233,11 @@ describe("inline actions", () => {
   });
 
   it("opens the row URL in the external browser and does not open a Cursor browser tab", async () => {
-    const { command, node } = await open([record("demo", { url: "http://demo.vw.localhost:62100" })]);
+    const { command, node } = await open([
+      record("demo", {
+        watches: { fe: { alive: true, url: "http://demo.vw.localhost:62100" } },
+      }),
+    ]);
 
     await command("variant.openUrlExternal")(node("demo"));
 
@@ -1216,7 +1246,11 @@ describe("inline actions", () => {
   });
 
   it("opens the row URL in a Cursor browser tab and does not open the external browser", async () => {
-    const { command, node } = await open([record("demo", { url: "http://demo.vw.localhost:62100" })]);
+    const { command, node } = await open([
+      record("demo", {
+        watches: { fe: { alive: true, url: "http://demo.vw.localhost:62100" } },
+      }),
+    ]);
 
     await command("variant.openUrlCursor")(node("demo"));
 
