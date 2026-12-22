@@ -61,16 +61,18 @@ Database connection settings autodetect from `mise.local.toml`, then environment
 - Override mise env vars with `mise x -- env FOO=bar bash -c 'echo $FOO'`.
 - **Humans** with `eval "$(mise activate bash)"` in shell rc: run directly.
 - **AI agents**
-  1. Run each command as `ai-exec cmd args`. If defined → last-set dir + env ok.
-
-     Echoes command and exit status to stderr, so no `set -x`, no `echo '---what---'`.
-     Quote a chain, pipe or redirect as one string, eg.
-     `ai-exec git status -sb; ai-exec 'git branch -av | head -5'`
-  2. If `ai-exec` not defined → run cmd below once separately, then retry step 1:
-     ```bash
-     cd path/to/folder && eval "$(mise hook-env -s bash)"; ai-exec() { echo -e "\n〉${@}" >&2; eval "${@}"; echo "⮑ $?" >&2; }
-     ```
-     Do NOT run this before each command!
+  1. MUST run each command as `ai-exec cmd args`, quietly trust it is defined, no `cd` before every cmd!
+     - If `ai-exec` defined → cwd is same as last last cmd + env ok. If not: do step 2.
+     - Echoes command and exit status to stderr, so no `set -x`, no `echo '---what---'`.
+     - To quote a chain, pipe or redirect as one string: `ai-exec git status -sb; ai-exec 'git branch -av | head -5'`
+  2. If `ai-exec` not defined →
+     - MUST run cmd below in separate exec block ONCE: Do NOT run this before each command!
+       ```bash
+       cd path/to/folder && eval "$(mise hook-env -s bash)"; ai-exec() { echo -e "\n〉${@}" >&2; eval "${@}"; echo "⮑ $?" >&2; }
+       ```
+     - then retry step 1 in new block, TRUST you are in the correct dir:
+       - NOT: `cd path/to/folder && ai-exec ...`
+       - YES: `ai-exec ...`
 
 ## Variant commands
 
