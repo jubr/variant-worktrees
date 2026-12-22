@@ -127,6 +127,56 @@ export const chatPhaseVariant = async (
       outcome = { status: "failed", reason: error instanceof Error ? error.message : String(error) };
     }
   }
+  if (
+    reported === "wrapup-done" &&
+    config.variant.phase.titleEmoji === "update" &&
+    config.variant.phase.finalEmoji === "update" &&
+    options.setEmoji !== undefined
+  ) {
+    let cursor =
+      editor === "cursor" ? (recorded?.list ?? previous?.chats?.cursor ?? []) : (previous?.chats?.cursor ?? []);
+    let claude =
+      editor === "claudeCode"
+        ? (recorded?.list ?? previous?.chats?.claudeCode ?? [])
+        : (previous?.chats?.claudeCode ?? []);
+    if (title !== undefined && chatId !== undefined) {
+      cursor = cursor.map((chat) => (chat.id === chatId ? { ...chat, title } : chat));
+      claude = claude.map((chat) => (chat.id === chatId ? { ...chat, title } : chat));
+    }
+    let titlesChanged = false;
+    const quiet = async (list: Chat[]): Promise<Chat[]> => {
+      const next = [...list];
+      for (let index = 0; index < next.length; index += 1) {
+        const chat = next[index];
+        if (chat === undefined || chat.id === chatId) {
+          continue;
+        }
+        try {
+          const answer = await options.setEmoji?.(chat.id, config.variant.phase.emoji.final);
+          if (answer?.title !== undefined && answer.title !== chat.title) {
+            next[index] = { ...chat, title: answer.title };
+            titlesChanged = true;
+          }
+        } catch {
+          // A failed quiet does not undo wrapup-done.
+        }
+      }
+      return next;
+    };
+    cursor = await quiet(cursor);
+    claude = await quiet(claude);
+    if (titlesChanged) {
+      writeVariantRuntime(config, worktree, {
+        ...previous,
+        slug: previous?.slug ?? slug,
+        phase,
+        chats: {
+          ...(cursor.length === 0 ? {} : { cursor }),
+          ...(claude.length === 0 ? {} : { claudeCode: claude }),
+        },
+      });
+    }
+  }
   return {
     slug,
     reported,

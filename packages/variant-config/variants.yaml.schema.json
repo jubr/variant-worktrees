@@ -125,7 +125,8 @@
                   "pipeline",
                   "pipeline-done",
                   "wrapup",
-                  "wrapup-done"
+                  "wrapup-done",
+                  "final"
                 ]
               },
               "additionalProperties": {
@@ -140,6 +141,13 @@
               ]
             },
             "titleEmoji": {
+              "type": "string",
+              "enum": [
+                "update",
+                "ignore"
+              ]
+            },
+            "finalEmoji": {
               "type": "string",
               "enum": [
                 "update",

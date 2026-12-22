@@ -154,9 +154,12 @@ The phases are resolved according to the following table:
 | `start` | ▶️ |  | `start-done` | ⏯️ |
 | `iterate` | 🔨 |  | `iterate-done` | 🧪 |
 | `pipeline` | 🚦 |  | `pipeline-done` | 🟢 |
-| `wrapup` | 📦 |  | `wrapup-done` | 🎁 |
+| `wrapup` | 📦 |  | `wrapup-done` | 🎁 ✔️ |
 
 [`variant.phase.emoji`](./configuration#variant-phase-emoji) in `variants.yaml` replaces the emoji of any of these phases.
+When `wrapup-done` is recorded, the reporting chat keeps 🎁 and every other chat listed in `state.yaml` gets the quiet mark, ✔️ by default.
+[`variant.phase.emoji.final`](./configuration#variant-phase-emoji) overrides that mark.
+[`variant.phase.finalEmoji`](./configuration#variant-phase-finalemoji) `ignore` leaves those earlier titles alone.
 
 The command records the phase for the variant of `-s`, else of the current worktree, and keeps the highest phase reached and the chats that reported it: Cursor chats and Claude Code sessions, each in a list of its own.
 The command never needs to be told the editor: the id of `CLAUDE_CODE_SESSION_ID` is a Claude Code session, and any other id is a session when a list of the variant holds it as one or a transcript `projects/<project>/<id>.jsonl` exists in the Claude Code config home (`CLAUDE_CONFIG_DIR`, else `~/.claude`), and a Cursor chat otherwise.

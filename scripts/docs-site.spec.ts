@@ -1442,6 +1442,20 @@ describe("follow-up edits of the pages", () => {
     expect(layout).toContain("linked worktrees");
   });
 
+  test("the wrapup-done cell of the CLI chat table names the present and the quiet mark", () => {
+    const html = sectionOf(page("guide/cli.html"), "variant-chat");
+    const rows = [...html.matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map((match) =>
+      [...(match[1] ?? "").matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/g)].map((cell) =>
+        decodeEntities((cell[1] ?? "").replace(/<[^>]+>/g, "")).trim(),
+      ),
+    );
+    const row = rows.find((cells) => cells.includes("wrapup-done") || cells.some((cell) => cell.includes("wrapup-done")));
+    expect(row, "wrapup-done row").toBeDefined();
+    expect(row?.at(-1) ?? "").toContain("🎁");
+    expect(row?.at(-1) ?? "").toContain("✔️");
+    expect(row?.indexOf("wrapup-done") ?? -1).toBeGreaterThan(1);
+  });
+
   test("the CLI page ends with the command lists, CLI-only commands and Global flags, and has no Slug section", () => {
     const h2 = headingsOf(page("guide/cli.html"))
       .filter((heading) => heading.level === 2)

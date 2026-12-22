@@ -22,7 +22,7 @@ Close out `$slug` after implementation CI green.
 
 - Not in `mise hook-env`: always `mise x -- …` for `openspec`, `task`, `bun`, other project tools.
   Applies to all commands in this file. `mise` manages env vars for child processes.
-- Define `ai-exec` per `AGENTS.md`, run each command as `ai-exec cmd args`; no `set -x`, no `echo '---what---'`.
+- Shell: define `ai-exec` once (`AGENTS.md`). Later commands: only `ai-exec cmd args`. Never `cd`/`eval`/redefine. No `set -x`, no `echo '---what---'`. `set -x` in main shell (unprotected by subshell) WILL result in many lines of unintended shell definition output.
 - GitHub CLI should already be authenticated from `vw-spec-start`; if not, follow that skill's `gh` step.
 - `variant -s $slug down` stops watches, leaves schemas and worktree. `variant -s $slug deprovision` also drops that slug's schemas. `variant -s $slug implode` deprovisions, then removes worktree. Stop watch before sync-archive so tree is quiet.
 - After `main` in primary checkout contains merge, implode from that checkout. `--branch-rm=no` optional, keeps local branch. Omitted: implode removes that branch. `--force` only when user explicitly allows. No `git worktree remove` by hand, no Taskfile task for implode.

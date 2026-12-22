@@ -353,9 +353,10 @@ export const VariantImplodeSchema = z.strictObject({
   maxDiffLines: z.number().int().nonnegative().optional(),
 });
 
-/** The emoji of some spec phases; the phases left out keep their default. */
+/** The emoji of some spec phases, and of the quiet mark `final`; the keys left out keep their default. */
+const PHASE_EMOJI_KEYS = [...SPEC_PHASES, "final"] as const;
 const PhaseEmojiSchema = z.partialRecord(
-  z.enum(SPEC_PHASES),
+  z.enum(PHASE_EMOJI_KEYS),
   z.string().refine(isSingleEmoji, { message: "must be exactly one emoji" }),
 );
 
@@ -367,6 +368,8 @@ const VariantPhaseSchema = z.strictObject({
   treeEmoji: z.enum(["show", "hide"]).optional(),
   /** Whether a phase edits chat titles; `ignore` gates every such edit. */
   titleEmoji: z.enum(["update", "ignore"]).optional(),
+  /** Whether `wrapup-done` quiets the other listed chats; `ignore` leaves those titles alone. */
+  finalEmoji: z.enum(["update", "ignore"]).optional(),
 });
 
 export const VariantRuntimeSchema = z
@@ -626,12 +629,14 @@ export type ResolvedVariant = Omit<
   baseBranch: string;
   branchPrefixes: string[];
   phase: {
-    /** The emoji of all eight spec phases: the defaults, with `variant.phase.emoji` applied. */
+    /** The emoji of all eight spec phases and the quiet mark `final`: the defaults, with `variant.phase.emoji` applied. */
     emoji: SpecPhaseEmojiTable;
     /** `hide` takes the phase emoji out of the views. Default `show`. */
     treeEmoji: "show" | "hide";
     /** `ignore` stops every edit of a chat title for a phase. Default `update`. */
     titleEmoji: "update" | "ignore";
+    /** `ignore` leaves the titles of earlier chats alone after `wrapup-done`. Default `update`. */
+    finalEmoji: "update" | "ignore";
   };
   open: boolean;
   ports: { range: string; low: number; high: number };

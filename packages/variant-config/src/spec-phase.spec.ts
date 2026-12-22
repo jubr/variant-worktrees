@@ -57,7 +57,7 @@ describe("spec phases", () => {
   });
 
   it("resolves overrides over the default table without changing it", () => {
-    expect(resolveSpecPhaseEmoji(undefined)).toEqual(SPEC_PHASE_EMOJI);
+    expect(resolveSpecPhaseEmoji(undefined)).toEqual({ ...SPEC_PHASE_EMOJI, final: "✔️" });
     expect(resolveSpecPhaseEmoji({ start: "🏁" }).start).toBe("🏁");
     expect(SPEC_PHASE_EMOJI.start).toBe("▶️");
   });

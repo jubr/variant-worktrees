@@ -27,20 +27,32 @@ export const SPEC_PHASE_EMOJI: Readonly<Record<SpecPhase, string>> = {
   "wrapup-done": "🎁",
 };
 
-/** The emoji of every phase, as configured through `variant.phase.emoji`. */
-export type SpecPhaseEmojiTable = Readonly<Record<SpecPhase, string>>;
+/** The default quiet mark of earlier chats after `wrapup-done`. Not a spec phase. */
+export const DEFAULT_FINAL_EMOJI = "✔️";
+
+/** The emoji of every phase, plus the quiet mark `final`, as configured through `variant.phase.emoji`. */
+export type SpecPhaseEmojiTable = Readonly<Record<SpecPhase, string> & { final: string }>;
 
 /** The emoji of a phase in `table`, the default table when none is given. */
-export const specPhaseEmoji = (phase: SpecPhase, table: SpecPhaseEmojiTable = SPEC_PHASE_EMOJI): string => table[phase];
+export const specPhaseEmoji = (
+  phase: SpecPhase,
+  table: Readonly<Record<SpecPhase, string>> = SPEC_PHASE_EMOJI,
+): string => table[phase];
 
 /** The default table with the phases of `overrides` replaced: always all eight phases. */
 /** The phase whose emoji in `table` is `emoji`, or none when no phase uses it. */
-export const specPhaseOfEmoji = (emoji: string, table: SpecPhaseEmojiTable = SPEC_PHASE_EMOJI): SpecPhase | undefined =>
-  SPEC_PHASES.find((phase) => table[phase] === emoji);
+export const specPhaseOfEmoji = (
+  emoji: string,
+  table: Readonly<Record<SpecPhase, string>> = SPEC_PHASE_EMOJI,
+): SpecPhase | undefined => SPEC_PHASES.find((phase) => table[phase] === emoji);
 
 export const resolveSpecPhaseEmoji = (
-  overrides: Readonly<Partial<Record<SpecPhase, string>>> | undefined,
-): SpecPhaseEmojiTable => ({ ...SPEC_PHASE_EMOJI, ...overrides });
+  overrides: Readonly<Partial<Record<SpecPhase | "final", string>>> | undefined,
+): SpecPhaseEmojiTable => ({
+  ...SPEC_PHASE_EMOJI,
+  final: DEFAULT_FINAL_EMOJI,
+  ...overrides,
+});
 
 const PICTOGRAPHIC = /^(?:\p{Extended_Pictographic}|\p{Regional_Indicator})/u;
 

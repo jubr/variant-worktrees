@@ -125,7 +125,21 @@ describe("phase emoji setting", () => {
 
     expect(emoji.iterate).toBe("🔨");
     expect(emoji["wrapup-done"]).toBe("🎁");
-    expect(Object.keys(emoji)).toHaveLength(8);
+    expect(Object.keys(emoji)).toHaveLength(9);
+  });
+
+  it("resolves the default quiet mark when variant.phase.emoji.final is not set", () => {
+    const { emoji } = loaded("db:\n  type: sqlite\n").variant.phase;
+
+    expect(emoji.final).toBe("✔️");
+  });
+
+  it("overrides the quiet mark and keeps the default of the phases", () => {
+    const { emoji } = loaded('variant:\n  phase:\n    emoji:\n      final: "☑️"\n').variant.phase;
+
+    expect(emoji.final).toBe("☑️");
+    expect(emoji.iterate).toBe("🔨");
+    expect(emoji["wrapup-done"]).toBe("🎁");
   });
 
   it("overrides the phases it names and keeps the default of the others", () => {
@@ -135,7 +149,7 @@ describe("phase emoji setting", () => {
     expect(emoji.iterate).toBe("🛠️");
     expect(emoji["pipeline-done"]).toBe("✅");
     expect(emoji.pipeline).toBe("🚦");
-    expect(Object.keys(emoji)).toHaveLength(8);
+    expect(Object.keys(emoji)).toHaveLength(9);
   });
 
   it("accepts a flag, a skin tone and a zero-width-joined sequence", () => {
@@ -147,7 +161,7 @@ describe("phase emoji setting", () => {
   it("warns about an unknown phase and ignores it", () => {
     expect(warned({ phase: { emoji: { finished: "🏁" } } })).toEqual(["phase.emoji.finished"]);
     const { emoji } = loaded('variant:\n  phase:\n    emoji:\n      finished: "🏁"\n').variant.phase;
-    expect(Object.keys(emoji)).toHaveLength(8);
+    expect(Object.keys(emoji)).toHaveLength(9);
     expect(emoji).not.toHaveProperty("finished");
   });
 
@@ -156,11 +170,12 @@ describe("phase emoji setting", () => {
     expect(variant({ phase: {} })).toBe(true);
   });
 
-  it("shows the emoji in the tree and updates chat titles by default", () => {
+  it("shows the emoji in the tree, updates chat titles, and quiets earlier chats by default", () => {
     const { phase } = loaded("db:\n  type: sqlite\n").variant;
 
     expect(phase.treeEmoji).toBe("show");
     expect(phase.titleEmoji).toBe("update");
+    expect(phase.finalEmoji).toBe("update");
   });
 
   it("carries treeEmoji hide and titleEmoji ignore, beside the emoji table", () => {
@@ -173,12 +188,31 @@ describe("phase emoji setting", () => {
     expect(phase.emoji.iterate).toBe("🛠️");
   });
 
+  it("carries finalEmoji ignore", () => {
+    const { phase } = loaded("variant:\n  phase:\n    finalEmoji: ignore\n").variant;
+
+    expect(phase.finalEmoji).toBe("ignore");
+    expect(phase.titleEmoji).toBe("update");
+  });
+
   it("rejects other values of treeEmoji and titleEmoji", () => {
     expect(variant({ phase: { treeEmoji: "off" } })).toBe(false);
     expect(variant({ phase: { treeEmoji: true } })).toBe(false);
     expect(variant({ phase: { titleEmoji: "no" } })).toBe(false);
     expect(variant({ phase: { titleEmoji: false } })).toBe(false);
     expect(variant({ phase: { treeEmoji: "show", titleEmoji: "update" } })).toBe(true);
+  });
+
+  it("rejects other values of finalEmoji", () => {
+    expect(variant({ phase: { finalEmoji: "off" } })).toBe(false);
+    expect(variant({ phase: { finalEmoji: true } })).toBe(false);
+    expect(variant({ phase: { finalEmoji: "update" } })).toBe(true);
+    expect(variant({ phase: { finalEmoji: "ignore" } })).toBe(true);
+  });
+
+  it("rejects a quiet mark that is not exactly one emoji", () => {
+    expect(variant({ phase: { emoji: { final: "ok" } } })).toBe(false);
+    expect(variant({ phase: { emoji: { final: "✔️" } } })).toBe(true);
   });
 
   it("rejects a value that is not exactly one emoji", () => {

@@ -112,7 +112,7 @@ The full lookup order is in [Runtime](./runtime#environment-through-mise).
 ### `variant.phase`
 
 The spec phases that [`variant chat`](./cli#variant-chat) records.
-Its options are [`variant.phase.emoji`](#variant-phase-emoji), [`variant.phase.titleEmoji`](#variant-phase-titleemoji) and [`variant.phase.treeEmoji`](#variant-phase-treeemoji).
+Its options are [`variant.phase.emoji`](#variant-phase-emoji), [`variant.phase.finalEmoji`](#variant-phase-finalemoji), [`variant.phase.titleEmoji`](#variant-phase-titleemoji) and [`variant.phase.treeEmoji`](#variant-phase-treeemoji).
 
 ---
 
@@ -121,6 +121,7 @@ Its options are [`variant.phase.emoji`](#variant-phase-emoji), [`variant.phase.t
 Replaces the emoji of a spec phase: the row icon of the Variant Worktrees view, before the slug in the app, and in front of a chat title.
 Name only the phases you change, each with one emoji; the others keep the default table of that command.
 The keys are `start`, `start-done`, `iterate`, `iterate-done`, `pipeline`, `pipeline-done`, `wrapup` and `wrapup-done`.
+`final` is the quiet mark that `wrapup-done` puts on the other chats listed in `state.yaml`; it is not a spec phase, and the default is ✔️.
 A value that is not exactly one emoji fails the load, and an unknown key is reported and ignored.
 
 ```yaml
@@ -129,10 +130,26 @@ variant:
     emoji:
       iterate: 🛠️
       pipeline-done: ✅
+      final: ✔️
 ```
 
 A new emoji applies to the next phase that is recorded and to every view at once.
 A chat title keeps its old emoji until its phase rises again.
+
+---
+
+### `variant.phase.finalEmoji`
+
+`update` (default) or `ignore`.
+`update` puts the quiet mark of [`variant.phase.emoji`](#variant-phase-emoji) `final` on every other chat listed for the variant when `wrapup-done` is recorded.
+`ignore` leaves those earlier titles alone; the reporting chat still gets 🎁 when [`variant.phase.titleEmoji`](#variant-phase-titleemoji) is `update`.
+`titleEmoji: ignore` still leaves every title alone, including 🎁 and the quiet mark.
+
+```yaml
+variant:
+  phase:
+    finalEmoji: ignore
+```
 
 ---
 
