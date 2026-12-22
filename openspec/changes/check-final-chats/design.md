@@ -35,7 +35,7 @@ Alternative: store a synthetic phase `quiet`. That would change the state schema
 
 ### 3. The reporting chat is the present
 
-The chat of the `wrapup-done` report is the final chat and keeps 🎁, even when it is not the first entry before the call (`chatPhase` moves it to the front). Every other listed chat, in both editor lists, gets the quiet mark. When the report has no chat, every listed chat gets the quiet mark: there is no present to keep 🎁.
+The chat of the `wrapup-done` report is the final chat and keeps 🎁, even when it is not the first entry before the call (`chatPhase` moves it to the front). Every other listed chat, in both editor lists, gets the quiet mark. When no chat id is given, the existing fallback still names the present, which keeps 🎁, and the other listed chats get the quiet mark.
 
 A later `wrapup-done` from another chat makes that chat the present and quiets the previous one. Repeating `wrapup-done` is safe: the quiet mark on a title that already starts with it is a no-op rename.
 
