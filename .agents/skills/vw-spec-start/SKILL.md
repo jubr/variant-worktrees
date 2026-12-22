@@ -27,7 +27,7 @@ Scope unclear before proposing: MUST read skill `openspec-explore` first.
 
 - Not in `mise hook-env`: always `mise x -- …` for `openspec`, `task`, `bun`, other project tools.
   Applies to all commands in this file. `mise` manages env vars for child processes.
-- Define `ai-exec` per `AGENTS.md`, run each command as `ai-exec cmd args`; no `set -x`, no `echo '---what---'`.
+- Shell: define `ai-exec` once (`AGENTS.md`). Later commands: only `ai-exec cmd args`. Never `cd`/`eval`/redefine. No `set -x`, no `echo '---what---'`. `set -x` in main shell (unprotected by subshell) WILL result in many lines of unintended shell definition output.
 - `variant create` options:
   - `--from={branch}` only when caller names a start
   - `--pull-ff` fast-forwards that start branch before new variant branch is created

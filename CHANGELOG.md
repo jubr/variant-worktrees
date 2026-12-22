@@ -11,7 +11,7 @@
 
 ### Changed
 
-- The shell prefix agents run is `cd <dir> && eval "$(mise hook-env -s bash)"` without `set -x`; agents define the shell function `ai-exec` (in `AGENTS.md`, after the prefix) and run each command as `ai-exec cmd args`, which writes the command and its exit status to stderr, and a command in another directory as `mise -C <dir> x -- cmd`. `AGENTS.md` and the spec skills say so, and `AGENTS.md`, `CONTRIBUTING.md` and the skills are worded tersely.
+- The shell prefix agents run is `cd <dir> && eval "$(mise hook-env -s bash)"` without `set -x`; agents define the shell function `ai-exec` once (in `AGENTS.md`, after the prefix) and then run each later command as only `ai-exec cmd args`, which writes the command and its exit status to stderr, and a command in another directory as `mise -C <dir> x -- cmd`. After that define they never `cd`, `eval`, or redefine. `set -x` in the main shell (unprotected by a subshell) traces the mise shell definitions. `AGENTS.md` and the four `vw-spec-*` skills say so, and `AGENTS.md`, `CONTRIBUTING.md` and the skills are worded tersely.
 
 ## [0.2.0] - 2026-12-16
 

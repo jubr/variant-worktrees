@@ -20,7 +20,7 @@ Ship `$slug` through GitHub Actions. Assume local `task check:full` passed (`vw-
 
 - Not in `mise hook-env`: always `mise x -- …` for `openspec`, `task`, `bun`, other project tools.
   Applies to all commands in this file. `mise` manages env vars for child processes.
-- Define `ai-exec` per `AGENTS.md`, run each command as `ai-exec cmd args`; no `set -x`, no `echo '---what---'`.
+- Shell: define `ai-exec` once (`AGENTS.md`). Later commands: only `ai-exec cmd args`. Never `cd`/`eval`/redefine. No `set -x`, no `echo '---what---'`. `set -x` in main shell (unprotected by subshell) WILL result in many lines of unintended shell definition output.
 - `variant -s $slug watch` may be required for live stack. `variant -s $slug down` stops watches, leaves schemas. `variant -s $slug deprovision` also drops that slug's schemas. No deprovision or implode in this skill.
 - Git: commit only when user asked or when fixing CI needs new commit; never `--no-verify` unless explicitly requested. Non-trivial uncommitted work present: stop and ask. Product-code pushes never use `[skip ci]`.
 

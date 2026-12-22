@@ -265,6 +265,40 @@ describe("the shell prefix agents run", () => {
     expect(skillText(`vw-spec-${skill}`)).toContain("`ai-exec cmd args`");
   });
 
+  test.each(["start", "iterate", "pipeline", "wrapup"])(
+    "vw-spec-%s defines ai-exec once and never cds, evals or redefines after that",
+    (skill) => {
+      const text = skillText(`vw-spec-${skill}`);
+
+      expect(text).toContain("define `ai-exec` once");
+      expect(text).toContain("only `ai-exec cmd args`");
+      expect(text).toContain("Never `cd`/`eval`/redefine");
+    },
+  );
+
+  test("tells agents in AGENTS.md to define ai-exec once and then only run ai-exec", () => {
+    const text = readFileSync(join(root, "AGENTS.md"), "utf8");
+
+    expect(text).toContain("define `ai-exec` once");
+    expect(text).toContain("only `ai-exec cmd args`");
+    expect(text).toContain("Never `cd`/`eval`/redefine");
+  });
+
+  test("warns in AGENTS.md that set -x in the main shell dumps unintended shell definition output", () => {
+    const text = readFileSync(join(root, "AGENTS.md"), "utf8");
+
+    expect(text).toContain("`set -x` in main shell (unprotected by subshell) WILL result in many lines of unintended shell definition output");
+  });
+
+  test.each(["start", "iterate", "pipeline", "wrapup"])(
+    "vw-spec-%s warns that set -x in the main shell dumps unintended shell definition output",
+    (skill) => {
+      expect(skillText(`vw-spec-${skill}`)).toContain(
+        "`set -x` in main shell (unprotected by subshell) WILL result in many lines of unintended shell definition output",
+      );
+    },
+  );
+
   test.each(documents)("%s never traces inside the substitution or the eval string", (file) => {
     const text = readFileSync(join(root, file), "utf8");
 
