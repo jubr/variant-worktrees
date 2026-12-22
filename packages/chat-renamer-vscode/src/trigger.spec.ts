@@ -17,6 +17,13 @@ import { vscodeMock } from "./test/vscode-mock";
 
 type Disposable = { dispose(): void };
 
+/** Polls until `done` holds, so a loaded machine slows the test and does not fail it; the expectation after it still fails when `done` never holds. */
+const until = async (done: () => boolean, timeoutMs = 3000): Promise<void> => {
+  for (let waited = 0; !done() && waited < timeoutMs; waited += 10) {
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+};
+
 describe("trigger", () => {
   let listeners: Array<(change: { sessionId: string; title?: string }) => void>;
   let registerUriHandler: ReturnType<typeof spyOn>;
@@ -1307,7 +1314,7 @@ describe("trigger", () => {
         for (const listener of configListeners) {
           listener({ affectsConfiguration: (section) => section === names.configSection });
         }
-        await settle();
+        await until(() => calls.length >= 2);
 
         expect(calls.map((call) => [call.window.days, call.window.trigger])).toEqual([
           [3, "startup"],
@@ -1348,7 +1355,7 @@ describe("trigger", () => {
       for (const listener of configListeners) {
         listener({ affectsConfiguration: (section) => section === names.configSection });
       }
-      await settle();
+      await until(() => renamed.length >= 3);
 
       expect(renamed).toHaveLength(3);
       expect(captured.lines.some((line) => line.includes("run started") && line.includes("setting changed"))).toBe(
@@ -1580,7 +1587,7 @@ describe("trigger", () => {
       for (const listener of configListeners) {
         listener({ affectsConfiguration: (section) => section === "variant" });
       }
-      await new Promise((resolve) => setTimeout(resolve, 25));
+      await until(() => renamed.length >= 1);
 
       expect(renamed).toEqual([{ sessionId: "old", title: "abc" }]);
     });
