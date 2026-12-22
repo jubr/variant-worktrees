@@ -410,6 +410,7 @@ const resolveVariant = (
       emoji: resolveSpecPhaseEmoji(phase?.emoji),
       treeEmoji: phase?.treeEmoji ?? "show",
       titleEmoji: phase?.titleEmoji ?? "update",
+      finalEmoji: phase?.finalEmoji ?? "update",
     },
     open: resolveOpen(variant.open, env),
     ports: resolvePorts(ports?.range),
@@ -683,6 +684,7 @@ export {
   variantsLocalJsonSchema,
 } from "./schema.js";
 export {
+  DEFAULT_FINAL_EMOJI,
   highestPhase,
   isSingleEmoji,
   resolveSpecPhaseEmoji,

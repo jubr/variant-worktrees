@@ -33,8 +33,10 @@ variant:
   phase: # the spec phases of `variant chat phase`
     treeEmoji: show # hide; show the phase emoji in the Variants view and the app. Default: show
     titleEmoji: update # ignore; ignore stops every edit of a chat title for a phase. Default: update
-    emoji: # replaces the emoji of a phase; name only the phases you change, one emoji each
+    finalEmoji: update # ignore; ignore leaves earlier chats' titles when wrapup-done is recorded. Default: update
+    emoji: # replaces the emoji of a phase or the quiet mark; name only the keys you change, one emoji each
       iterate: 🛠️ # start, start-done, iterate, iterate-done, pipeline, pipeline-done, wrapup, wrapup-done
+      final: ✔️ # quiet mark of earlier chats after wrapup-done. Default: ✔️
   containerEngine: docker # podman; CONTAINER_ENGINE wins. Absent: docker if installed, else podman
   open: true # false; open URLs in the browser after `up` and `watch`. VARIANT_OPEN=0 turns it off
   ports:
