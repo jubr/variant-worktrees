@@ -267,6 +267,186 @@ describe("client.chatPhase", () => {
 
         expect(readRuntime(directory, {})?.chats?.cursor).toEqual([{ id: "c1", title: "▶️ demo", phase: "start" }]);
       }));
+
+    it("asks the hook for the quiet mark on the earlier Cursor chat after wrapup-done", () =>
+      withProject(async ({ client, directory }) => {
+        const { calls, answering } = hook();
+        await client().chatPhase("demo", { phase: "iterate", chatId: "c1", title: "🔨 demo" });
+        await client().chatPhase("demo", { phase: "wrapup", chatId: "c2", title: "📦 demo2" });
+
+        await client().chatPhase("demo", { phase: "wrapup-done", chatId: "c2", setEmoji: answering() });
+
+        expect(calls).toEqual([
+          { chatId: "c2", emoji: "🎁" },
+          { chatId: "c1", emoji: "✔️" },
+        ]);
+        expect(readRuntime(directory, {})?.phase).toBe("wrapup-done");
+        expect(readRuntime(directory, {})?.chats?.cursor?.find((chat) => chat.id === "c1")?.phase).toBe("iterate");
+        expect((await client().list())[0]?.phaseEmoji).toBe("🎁");
+      }));
+
+    it("asks the hook for the quiet mark on a listed Claude Code session after wrapup-done", () =>
+      withProject(async ({ client }) => {
+        const { calls, answering } = hook();
+        await client().chatPhase("demo", { phase: "iterate", chatId: "s1", editor: "claudeCode" });
+        await client().chatPhase("demo", { phase: "wrapup", chatId: "c1" });
+
+        await client().chatPhase("demo", { phase: "wrapup-done", chatId: "c1", setEmoji: answering() });
+
+        expect(calls).toEqual([
+          { chatId: "c1", emoji: "🎁" },
+          { chatId: "s1", emoji: "✔️" },
+        ]);
+      }));
+
+    it("does not quiet the only chat of wrapup-done", () =>
+      withProject(async ({ client }) => {
+        const { calls, answering } = hook();
+
+        await client().chatPhase("demo", { phase: "wrapup-done", chatId: "c1", setEmoji: answering() });
+
+        expect(calls).toEqual([{ chatId: "c1", emoji: "🎁" }]);
+      }));
+
+    it("keeps the fallback chat as the present and quiets the others", () =>
+      withProject(async ({ client }) => {
+        const { calls, answering } = hook();
+        await client().chatPhase("demo", { phase: "iterate", chatId: "c1" });
+        await client().chatPhase("demo", { phase: "wrapup", chatId: "c2" });
+
+        await client().chatPhase("demo", { phase: "wrapup-done", setEmoji: answering() });
+
+        expect(calls).toEqual([
+          { chatId: "c2", emoji: "🎁" },
+          { chatId: "c1", emoji: "✔️" },
+        ]);
+      }));
+
+    it("does not quiet earlier chats when titleEmoji is ignore", () =>
+      withProject(async ({ client, directory }) => {
+        const { calls, answering } = hook();
+        await client().chatPhase("demo", { phase: "iterate", chatId: "c1" });
+        await client().chatPhase("demo", { phase: "wrapup", chatId: "c2" });
+
+        const result = await client().chatPhase("demo", {
+          phase: "wrapup-done",
+          chatId: "c2",
+          setEmoji: answering(),
+        });
+
+        expect(calls).toEqual([]);
+        expect(result.emoji).toEqual({ status: "skipped" });
+        expect(readRuntime(directory, {})?.phase).toBe("wrapup-done");
+        expect(readRuntime(directory, {})?.chats?.cursor?.map((chat) => chat.id)).toEqual(["c2", "c1"]);
+      }, "db:\n  type: sqlite\nvariant:\n  phase:\n    titleEmoji: ignore\n"));
+
+    it("still marks the reporting chat and leaves earlier titles when finalEmoji is ignore", () =>
+      withProject(async ({ client }) => {
+        const { calls, answering } = hook();
+        await client().chatPhase("demo", { phase: "iterate", chatId: "c1" });
+        await client().chatPhase("demo", { phase: "wrapup", chatId: "c2" });
+
+        await client().chatPhase("demo", { phase: "wrapup-done", chatId: "c2", setEmoji: answering() });
+
+        expect(calls).toEqual([{ chatId: "c2", emoji: "🎁" }]);
+      }, "db:\n  type: sqlite\nvariant:\n  phase:\n    finalEmoji: ignore\n"));
+
+    it("quiets earlier chats with the configured emoji.final", () =>
+      withProject(async ({ client }) => {
+        const { calls, answering } = hook();
+        await client().chatPhase("demo", { phase: "iterate", chatId: "c1" });
+        await client().chatPhase("demo", { phase: "wrapup", chatId: "c2" });
+
+        await client().chatPhase("demo", { phase: "wrapup-done", chatId: "c2", setEmoji: answering() });
+
+        expect(calls).toEqual([
+          { chatId: "c2", emoji: "🎁" },
+          { chatId: "c1", emoji: "☑️" },
+        ]);
+      }, 'db:\n  type: sqlite\nvariant:\n  phase:\n    emoji:\n      final: "☑️"\n'));
+
+    it("stores the title the hook answers for a quieted chat", () =>
+      withProject(async ({ client, directory }) => {
+        await client().chatPhase("demo", { phase: "iterate", chatId: "c1", title: "🔨 demo" });
+        await client().chatPhase("demo", { phase: "wrapup", chatId: "c2" });
+
+        await client().chatPhase("demo", {
+          phase: "wrapup-done",
+          chatId: "c2",
+          setEmoji: async (chatId, emoji) => ({ title: `${emoji} ${chatId === "c1" ? "demo" : "demo2"}` }),
+        });
+
+        expect(readRuntime(directory, {})?.chats?.cursor?.find((chat) => chat.id === "c1")).toEqual({
+          id: "c1",
+          title: "✔️ demo",
+          phase: "iterate",
+        });
+      }));
+
+    it("keeps wrapup-done and the reporting title when quieting an earlier chat fails", () =>
+      withProject(async ({ client, directory }) => {
+        await client().chatPhase("demo", { phase: "iterate", chatId: "c1" });
+        await client().chatPhase("demo", { phase: "wrapup", chatId: "c2" });
+
+        const result = await client().chatPhase("demo", {
+          phase: "wrapup-done",
+          chatId: "c2",
+          setEmoji: async (chatId, emoji) => {
+            if (chatId === "c1") {
+              throw new Error("no editor");
+            }
+            return { title: `${emoji} demo2` };
+          },
+        });
+
+        expect(result.emoji).toEqual({ status: "set" });
+        expect(readRuntime(directory, {})?.phase).toBe("wrapup-done");
+        expect(readRuntime(directory, {})?.chats?.cursor?.find((chat) => chat.id === "c2")?.title).toBe("🎁 demo2");
+      }));
+
+    it("does not quiet earlier chats for a phase other than wrapup-done", () =>
+      withProject(async ({ client }) => {
+        const { calls, answering } = hook();
+        await client().chatPhase("demo", { phase: "iterate", chatId: "c1" });
+        await client().chatPhase("demo", { phase: "pipeline", chatId: "c2" });
+
+        await client().chatPhase("demo", { phase: "pipeline-done", chatId: "c2", setEmoji: answering() });
+
+        expect(calls).toEqual([{ chatId: "c2", emoji: "🟢" }]);
+      }));
+
+    it("quiets the previous wrapup-done chat when a later chat reports wrapup-done", () =>
+      withProject(async ({ client }) => {
+        const { calls, answering } = hook();
+        await client().chatPhase("demo", { phase: "wrapup-done", chatId: "c2", title: "🎁 demo2" });
+
+        await client().chatPhase("demo", { phase: "wrapup-done", chatId: "c3", setEmoji: answering() });
+
+        expect(calls).toEqual([
+          { chatId: "c3", emoji: "🎁" },
+          { chatId: "c2", emoji: "✔️" },
+        ]);
+      }));
+
+    it("quiets the other listed chats when wrapup-done is backfilled", () =>
+      withProject(async ({ client, directory }) => {
+        const { calls, answering } = hook();
+        await client().chatPhase("demo", { phase: "iterate", chatId: "c1" });
+        await client().chatPhase("demo", { phase: "wrapup", chatId: "c2" });
+
+        await client().chatPhase("demo", {
+          phase: "wrapup-done",
+          chatId: "c2",
+          backfill: true,
+          setEmoji: answering(),
+        });
+
+        expect(calls).toEqual([
+          { chatId: "c2", emoji: "🎁" },
+          { chatId: "c1", emoji: "✔️" },
+        ]);
+        expect(readRuntime(directory, {})?.chats?.cursor?.map((chat) => chat.id)).toEqual(["c2", "c1"]);
+      }));
   });
 
   describe("records", () => {
