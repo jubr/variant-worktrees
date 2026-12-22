@@ -60,11 +60,16 @@ Database connection settings autodetect from `mise.local.toml`, then environment
 - Run single commands in other dir context: `mise -C path/to/folder x -- cmd`.
 - Override mise env vars with `mise x -- env FOO=bar bash -c 'echo $FOO'`.
 - **Humans** with `eval "$(mise activate bash)"` in shell rc: run directly.
-- **AI agents** MUST define `ai-exec` once, then run every later command as only `ai-exec cmd args`. Shell session keeps cwd and env. After that define: Never `cd`/`eval`/redefine. A new Shell call is not a new series.
-  1. Trust `ai-exec` is defined if this chat already ran the define. Quietly trust cwd is last command's cwd. No `cd` before every cmd.
-     - Echoes command and exit status to stderr, so no `set -x`, no `echo '---what---'`. `set -x` in main shell (unprotected by subshell) WILL result in many lines of unintended shell definition output.
+- **AI agents** MUST define `ai-exec` once, then run every later command as only `ai-exec cmd args`.
+  Shell session keeps cwd and env. After that define: Never `cd`/`eval`/redefine.
+  A new Shell call is not a new series.
+  1. Trust `ai-exec` is defined if this chat already ran the define.
+     Quietly trust cwd is last command's cwd. No `cd` before every cmd.
+     - Echoes command and exit status to stderr, so no `set -x`, no `echo '---what---'`.
+       `set -x` in main shell (unprotected by subshell) WILL result in many lines of unintended shell definition output.
      - Quote a chain, pipe or redirect as one string: `ai-exec git status -sb; ai-exec 'git branch -av | head -5'`
-  2. Only if `ai-exec` is missing (`command not found`): run the block below ONCE in its own exec. Do NOT run this before each command.
+  2. Only if `ai-exec` is missing (`command not found`): run the block below ONCE in its own exec.
+     Do NOT run this before each command.
        ```bash
        cd path/to/folder && eval "$(mise hook-env -s bash)"; ai-exec() { echo -e "\n〉${@}" >&2; eval "${@}"; echo "⮑ $?" >&2; }
        ```
