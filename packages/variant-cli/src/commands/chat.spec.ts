@@ -262,6 +262,74 @@ describe("variant chat phase", () => {
         expect(reported.emoji.reason).toBeString();
       }));
 
+    it("sends setChatEmoji with the quiet mark for the earlier chat after wrapup-done", () =>
+      withVariants(async (environment, directory) => {
+        await chat(environment, directory, ["iterate", "-s", "alpha", "--chat-id", "c1"]);
+        await chat(environment, directory, ["wrapup", "-s", "alpha", "--chat-id", "c2"]);
+        const listening = await editor(directory, (request) => ({
+          title: `${(request.args as { emoji: string }).emoji} demo`,
+        }));
+        try {
+          const result = await chat(environment, directory, ["wrapup-done", "-s", "alpha", "--chat-id", "c2"]);
+
+          expect(result.exitCode).toBe(0);
+          expect(listening.requests).toEqual([
+            { name: "setChatEmoji", args: { chatId: "c2", emoji: "🎁" } },
+            { name: "setChatEmoji", args: { chatId: "c1", emoji: "✔️" } },
+          ]);
+        } finally {
+          await listening.stop();
+        }
+      }));
+
+    it("sends nothing to the socket when titleEmoji is ignore and wrapup-done is recorded", () =>
+      withVariants(
+        async (environment, directory) => {
+          await chat(environment, directory, ["iterate", "-s", "alpha", "--chat-id", "c1"]);
+          await chat(environment, directory, ["wrapup", "-s", "alpha", "--chat-id", "c2"]);
+          const listening = await editor(directory, () => ({}));
+          try {
+            const result = await chat(environment, directory, ["wrapup-done", "-s", "alpha", "--chat-id", "c2"]);
+
+            expect(result.exitCode).toBe(0);
+            expect(listening.requests).toEqual([]);
+          } finally {
+            await listening.stop();
+          }
+        },
+        {},
+        "db:\n  type: sqlite\nvariant:\n  phase:\n    titleEmoji: ignore\n",
+      ));
+
+    it("still sends wrapup-done and skips the earlier chat when finalEmoji is ignore", () =>
+      withVariants(
+        async (environment, directory) => {
+          await chat(environment, directory, ["iterate", "-s", "alpha", "--chat-id", "c1"]);
+          await chat(environment, directory, ["wrapup", "-s", "alpha", "--chat-id", "c2"]);
+          const listening = await editor(directory, () => ({}));
+          try {
+            const result = await chat(environment, directory, ["wrapup-done", "-s", "alpha", "--chat-id", "c2"]);
+
+            expect(result.exitCode).toBe(0);
+            expect(listening.requests).toEqual([{ name: "setChatEmoji", args: { chatId: "c2", emoji: "🎁" } }]);
+          } finally {
+            await listening.stop();
+          }
+        },
+        {},
+        "db:\n  type: sqlite\nvariant:\n  phase:\n    finalEmoji: ignore\n",
+      ));
+
+    it("records wrapup-done and exits 0 when another chat is listed and no socket exists", () =>
+      withVariants(async (environment, directory) => {
+        await chat(environment, directory, ["iterate", "-s", "alpha", "--chat-id", "c1"]);
+
+        const result = await chat(environment, directory, ["wrapup-done", "-s", "alpha", "--chat-id", "c2"]);
+
+        expect(result.exitCode).toBe(0);
+        expect(recorded(directory)?.phase).toBe("wrapup-done");
+      }));
+
     it("may fail the request: the exit code is 0 and the emoji is not set", () =>
       withVariants(async (environment, directory) => {
         const listening = await editor(directory, () => {
@@ -338,6 +406,22 @@ describe("variant chat phase", () => {
         const result = await chat(environment, directory, ["iterate", "-s", "alpha", debug]);
 
         expect(result.stderr).toContain("[debug] chat chatId=c2 from the last chat of the variant\n");
+      }));
+
+    it("shows the quieting request of wrapup-done", () =>
+      withVariants(async (environment, directory) => {
+        await chat(environment, directory, ["iterate", "-s", "alpha", "--chat-id", "c1"]);
+        await chat(environment, directory, ["wrapup", "-s", "alpha", "--chat-id", "c2"]);
+        const listening = await editor(directory, () => ({ title: "ok" }));
+        try {
+          const result = await chat(environment, directory, ["wrapup-done", "-s", "alpha", "--chat-id", "c2", debug]);
+
+          expect(result.stderr).toContain(
+            '[debug] ipc send: {"name":"setChatEmoji","args":{"chatId":"c1","emoji":"✔️"}}',
+          );
+        } finally {
+          await listening.stop();
+        }
       }));
 
     it("shows the request to the editor and its answer", () =>

@@ -1313,4 +1313,65 @@ describe("variant_chat_phase", () => {
         rmSync(parent, { recursive: true, force: true });
       }
     }));
+
+  it("quiets the earlier chat when wrapup-done is recorded", () =>
+    withChatProject(async (directory, configPath) => {
+      mkdirSync(join(directory, ".cache", "variant"), { recursive: true });
+      writeFileSync(
+        join(directory, ".cache", "variant", "state.yaml"),
+        "slug: demo\nphase: wrapup\nchats:\n  cursor:\n    - id: c2\n      phase: wrapup\n    - id: c1\n      phase: iterate\n",
+      );
+      const requests: IpcRequest[] = [];
+      const listener = createListener(socketPaths(directory)[0] as string, (request) => {
+        if (request.name === "setChatEmoji") {
+          requests.push(request);
+        }
+        return { title: "ok" };
+      });
+      await listener.start();
+      try {
+        const result = await mcp(
+          [...initMessages(), chatPhaseCall(2, { slug: "demo", phase: "wrapup-done", chatId: "c2" })],
+          configPath,
+          { cwd: directory, env: { CURSOR_CONVERSATION_ID: "" } },
+        );
+        const text = byId(result, 2)?.result?.content?.[0]?.text ?? "";
+
+        expect(failedCall(result, 2)).toBe(false);
+        expect(JSON.parse(text)).toMatchObject({ phase: "wrapup-done", chat: { id: "c2" } });
+        expect(requests).toEqual([
+          { name: "setChatEmoji", args: { chatId: "c2", emoji: "🎁" } },
+          { name: "setChatEmoji", args: { chatId: "c1", emoji: "✔️" } },
+        ]);
+      } finally {
+        await listener.stop();
+      }
+    }));
+
+  it("returns JSON when wrapup-done is recorded and no editor is listening", () =>
+    withChatProject(async (directory, configPath) => {
+      mkdirSync(join(directory, ".cache", "variant"), { recursive: true });
+      writeFileSync(
+        join(directory, ".cache", "variant", "state.yaml"),
+        "slug: demo\nphase: wrapup\nchats:\n  cursor:\n    - id: c2\n      phase: wrapup\n    - id: c1\n      phase: iterate\n",
+      );
+      const result = await mcp(
+        [...initMessages(), chatPhaseCall(2, { slug: "demo", phase: "wrapup-done", chatId: "c2" })],
+        configPath,
+        { cwd: directory, env: { CURSOR_CONVERSATION_ID: "" } },
+      );
+      const text = byId(result, 2)?.result?.content?.[0]?.text ?? "";
+
+      expect(failedCall(result, 2)).toBe(false);
+      expect(JSON.parse(text)).toMatchObject({ phase: "wrapup-done" });
+      expect(readRuntime(directory, {})).toMatchObject({
+        phase: "wrapup-done",
+        chats: {
+          cursor: [
+            { id: "c2", phase: "wrapup-done" },
+            { id: "c1", phase: "iterate" },
+          ],
+        },
+      });
+    }));
 });
